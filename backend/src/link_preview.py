@@ -52,7 +52,6 @@ _FILLER = {
 
 
 def tidy_title(title: str | None) -> str | None:
-    """A page title cut down to a name: invite phrasing and site boilerplate go."""
     if not title:
         return None
     if match := _DISCORD_INVITE.match(title.strip()):

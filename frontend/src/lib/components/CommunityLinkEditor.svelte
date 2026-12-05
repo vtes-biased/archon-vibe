@@ -45,7 +45,6 @@
   };
   const sortedCountries = getSortedCountries();
   const reference = getCommunityLinkReference();
-  const bareNames = new Set([...reference.types, ...Object.values(LABELS), "twitter"].map((n) => n.toLowerCase()));
 
   // Snapshot at open: an SSE frame must not rewrite the form mid-edit.
   /* svelte-ignore state_referenced_locally */
@@ -101,12 +100,13 @@
   );
 
   const linkKey = $derived(url.trim().startsWith("http") ? detectCommunityLink(url.trim()).key : "");
-  const urlTaken = $derived(takenUrls.includes(url.trim()));
+  const takenKeys = $derived(new Set(takenUrls.map((taken) => detectCommunityLink(taken).key)));
+  const urlTaken = $derived(!!linkKey && takenKeys.has(linkKey));
   const claimedBy = $derived.by(() => {
     const holder = linkKey ? holders.get(linkKey) : undefined;
     return holder && holder.uid !== ownerUid && holder.uid !== currentOwner?.uid ? holder : null;
   });
-  const nameMissing = $derived(!label.trim() || (label.trim() !== original?.label && bareNames.has(label.trim().toLowerCase())));
+  const nameMissing = $derived(!label.trim() || (label.trim() !== original?.label && reference.bareNames.has(label.trim().toLowerCase())));
   const needsLanguage = $derived(isContent && languages.length === 0);
   const dropsPin = $derived(!!original?.moderation && url.trim() !== original.url);
   const showChoice = $derived(choosing || placement === null);

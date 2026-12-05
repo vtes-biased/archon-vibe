@@ -12,6 +12,7 @@ pub mod arg {
     pub const ASK: &str = "ask";
     pub const ATTRIBUTION: &str = "attribution";
     pub const AUTHOR: &str = "author";
+    pub const BARE_NAMES: &str = "bare_names";
     pub const BANNED: &str = "banned";
     pub const BASELINE: &str = "baseline";
     pub const CAN_ORGANIZE_LEAGUE_UIDS: &str = "can_organize_league_uids";

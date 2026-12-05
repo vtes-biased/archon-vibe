@@ -2,9 +2,7 @@
 
 use crate::model::arg;
 
-/// `(type, placement, media, ask)`: `ask` marks platforms serving a club and a
-/// person alike, where the editor asks instead of assuming `placement`. A type
-/// without `media` cannot be content.
+/// `(type, placement, media, ask)`.
 pub const LINK_TYPES: &[(&str, &str, &str, bool)] = &[
     ("discord", "channel", "", false),
     ("telegram", "channel", "", false),
@@ -27,6 +25,9 @@ pub const PLACEMENTS: &[&str] = &["channel", "content", "profile"];
 
 pub const MEDIA_KINDS: &[&str] = &["watch", "read", "social"];
 
+/// Refused as a link's name, besides every type name.
+const BARE_NAMES: &[&str] = &["twitter", "link"];
+
 pub fn community_link_reference_json() -> String {
     let mut types = json::JsonValue::new_array();
     for (link_type, placement, media, ask) in LINK_TYPES {
@@ -48,6 +49,7 @@ pub fn community_link_reference_json() -> String {
         arg::TYPES => types,
         arg::PLACEMENTS => PLACEMENTS.to_vec(),
         arg::MEDIA_KINDS => MEDIA_KINDS.to_vec(),
+        arg::BARE_NAMES => LINK_TYPES.iter().map(|t| t.0).chain(BARE_NAMES.iter().copied()).collect::<Vec<_>>(),
     }
     .dump()
 }
@@ -90,8 +92,6 @@ fn address(url: &str) -> Address<'_> {
     }
 }
 
-/// The identity two members' links are compared on: scheme, `www.`, a trailing
-/// slash, the fragment and tracking parameters do not make a different site.
 pub fn link_key(url: &str) -> String {
     let a = address(url);
     let mut key = format!("{}{}", a.host, a.path);

@@ -683,7 +683,7 @@ async def get_user_by_uid(
 
 
 async def get_community_link_holders() -> list[User]:
-    """Every live member listing a community link — a few dozen rows."""
+    """Every live member listing a community link."""
     async with get_connection() as conn:
         result = await conn.execute(
             'SELECT "full" FROM objects '

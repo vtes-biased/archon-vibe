@@ -317,6 +317,7 @@ export interface CommunityLinkReference {
   placement: Record<CommunityLinkType, LinkPlacement>;
   media: Record<CommunityLinkType, LinkMedia | null>;
   ask: Record<CommunityLinkType, boolean>;
+  bareNames: Set<string>;
 }
 
 let communityLinkReference: CommunityLinkReference | null = null;
@@ -332,6 +333,7 @@ export function getCommunityLinkReference(): CommunityLinkReference {
     placement: byType<LinkPlacement>("placement"),
     media: byType<LinkMedia | null>("media"),
     ask: byType<boolean>("ask"),
+    bareNames: new Set(raw.bare_names),
   };
   return communityLinkReference;
 }
@@ -340,8 +342,6 @@ export function linkPlacement(link: CommunityLink): LinkPlacement {
   return link.placement ?? getCommunityLinkReference().placement[link.type];
 }
 
-/** What an address settles on its own (null where it cannot tell), and the key two members'
- * links are compared on. */
 export function detectCommunityLink(url: string): {
   type: CommunityLinkType | null;
   placement: LinkPlacement | null;

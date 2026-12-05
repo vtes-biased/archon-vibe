@@ -9,6 +9,7 @@ from litestar.exceptions import HTTPException
 
 from . import db, permissions
 from .models import (
+    LINK_BARE_NAMES,
     LINK_DEFAULT_PLACEMENT,
     LINK_MEDIA,
     CommunityLink,
@@ -23,8 +24,6 @@ logger = logging.getLogger(__name__)
 _engine = PyEngine()
 
 MAX_LANGUAGES = 5
-
-_BARE_NAMES = {t.value for t in CommunityLinkType} | {"twitter", "link"}
 
 
 class CommunityLinkInput(msgspec.Struct):
@@ -206,7 +205,7 @@ def validated_label(raw: str, prior: CommunityLink | None) -> str:
     label = raw.strip()
     if prior is not None and label == prior.label:
         return label
-    if not label or label.casefold() in _BARE_NAMES:
+    if not label or label.casefold() in LINK_BARE_NAMES:
         raise HTTPException(
             status_code=422, detail="Give the link a name people will recognise"
         )

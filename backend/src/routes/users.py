@@ -474,7 +474,6 @@ async def edit_community_link(
             status_code=409, detail=f"{owner.name} already lists this address"
         )
     logger.info(f"{current_user.uid} moved {data.url} from {target.uid} to {owner.uid}")
-    # The receiver is saved first: a failure in between leaves a duplicate, never a loss.
     owner.community_links = [*owner.community_links, edited]
     owner.modified = datetime.now(UTC)
     broadcast_precomputed(await db_save_user(owner))

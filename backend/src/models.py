@@ -146,6 +146,7 @@ if set(_LINK_REFERENCE["placements"]) != set(LinkPlacement):
 LINK_MEDIA: dict[CommunityLinkType, str | None] = {
     CommunityLinkType(t["type"]): t["media"] for t in _LINK_REFERENCE["types"]
 }
+LINK_BARE_NAMES: frozenset[str] = frozenset(_LINK_REFERENCE["bare_names"])
 
 
 class LinkModeration(StrEnum):
