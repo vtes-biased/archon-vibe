@@ -8,6 +8,7 @@
   import * as m from '#lib/paraglide/messages.js';
 
   interface LinkEntry { user: UserListItem; link: CommunityLink }
+  interface City { key: string; name: string; princes: UserListItem[] }
 
   interface Props {
     code: string;
@@ -39,16 +40,31 @@
 
   let allLinks = $state(false);
   let allCities = $state(false);
-  let chosen = $state<UserListItem | null>(null);
-  let nearest = $state<UserListItem | null>(null);
+  let chosen = $state<string | null>(null);
+  let nearest = $state<string | null>(null);
 
   const others = $derived(officials.filter(o => o.uid !== reader?.uid));
   const coordinators = $derived(others.filter(o => o.roles?.includes("NC")));
   const princes = $derived(others.filter(o => o.roles?.includes("Prince")));
   const cityKnown = $derived(!!reader?.city_geoname_id);
   const local = $derived(!visiting && !readerLeads);
-  const lead = $derived(chosen ?? (local ? nearest : null) ?? coordinators[0] ?? princes[0] ?? null);
-  const otherCities = $derived(princes.filter(p => p.uid !== lead?.uid));
+  const cities = $derived.by(() => {
+    const byKey = new Map<string, City>();
+    for (const prince of princes) {
+      const key = prince.city_geoname_id ? String(prince.city_geoname_id) : prince.city || prince.uid;
+      const city = byKey.get(key);
+      if (city) city.princes.push(prince);
+      else byKey.set(key, { key, name: prince.city || prince.name, princes: [prince] });
+    }
+    return [...byKey.values()];
+  });
+  const leadCity = $derived(
+    cities.find(c => c.key === chosen)
+      ?? (local ? cities.find(c => c.key === nearest) : undefined)
+      ?? (coordinators[0] ? undefined : cities[0]),
+  );
+  const leads = $derived(leadCity ? leadCity.princes : coordinators.slice(0, 1));
+  const otherCities = $derived(cities.filter(c => c.key !== leadCity?.key));
   const links = $derived([...pinned, ...groups]);
 
   $effect(() => {
@@ -61,14 +77,14 @@
       const at = new Map(cities.map(c => [c.geoname_id, c]));
       const origin = at.get(home);
       if (!origin) { nearest = null; return; }
-      let best: { prince: UserListItem; km: number } | null = null;
+      let best: { key: string; km: number } | null = null;
       for (const prince of candidates) {
         const place = at.get(prince.city_geoname_id!);
         if (!place) continue;
         const km = distanceKm(origin.latitude, origin.longitude, place.latitude, place.longitude);
-        if (km <= NEAR_KM && (!best || km < best.km)) best = { prince, km };
+        if (km <= NEAR_KM && (!best || km < best.km)) best = { key: String(prince.city_geoname_id), km };
       }
-      nearest = best?.prince ?? null;
+      nearest = best?.key ?? null;
     });
     return () => { cancelled = true; };
   });
@@ -84,7 +100,7 @@
     official.roles?.includes("NC")
       ? m.community_role_nc()
       : official.city
-        ? (local && official.uid === nearest?.uid
+        ? (local && String(official.city_geoname_id) === nearest
           ? m.community_role_prince_local({ city: official.city })
           : m.community_role_prince_of({ city: official.city }))
         : m.community_role_prince();
@@ -124,7 +140,7 @@
     </div>
   </div>
 
-  {#if showOfficials && lead}
+  {#if showOfficials && leads.length > 0}
     <div class="rounded-lg border border-line bg-surface-card p-4 mb-3">
       {#if local && !cityKnown && princes.length > 0}
         <div class="flex items-center justify-between gap-3 mb-3 p-3 rounded border text-sm banner-info">
@@ -132,8 +148,10 @@
           <a href="/profile" class="min-h-11 inline-flex items-center shrink-0 font-medium underline">{m.community_set_city()}</a>
         </div>
       {/if}
-      {@render contact(lead)}
-      {#if !lead.roles?.includes("NC") && coordinators[0]}
+      {#each leads as official, i (official.uid)}
+        <div class={i > 0 ? "mt-3 pt-3 border-t border-line" : ""}>{@render contact(official)}</div>
+      {/each}
+      {#if leadCity && coordinators[0]}
         <a href="/users/{coordinators[0].uid}" class="mt-3 pt-3 border-t border-line flex items-center justify-between gap-2 min-h-11 text-sm text-ink hover:text-link">
           <span>{m.community_role_nc()} · <strong class="font-medium">{coordinators[0].name}</strong></span>
           <ChevronRight class="w-4 h-4 text-ink-faint" />
@@ -177,15 +195,15 @@
     {/if}
   {/if}
 
-  {#if links.length === 0 && !(showOfficials && lead) && !(curating && suggestions.length > 0)}
+  {#if links.length === 0 && !(showOfficials && leads.length > 0) && !(curating && suggestions.length > 0)}
     <p class="text-sm text-ink-muted">{m.community_scene_empty({ country: name })}</p>
   {/if}
 
   {#if showOfficials && otherCities.length > 0}
     <div class="flex flex-wrap items-center gap-2 mt-4">
       <span class="w-full text-sm text-ink-muted">{m.community_other_cities({ country: name })}</span>
-      {#each (allCities ? otherCities : otherCities.slice(0, SHOWN_CITIES)) as prince (prince.uid)}
-        <button type="button" onclick={() => { chosen = prince; }} class={chip}>{prince.city || prince.name}</button>
+      {#each (allCities ? otherCities : otherCities.slice(0, SHOWN_CITIES)) as city (city.key)}
+        <button type="button" onclick={() => { chosen = city.key; }} class={chip}>{city.name}</button>
       {/each}
       {#if !allCities && otherCities.length > SHOWN_CITIES}
         <button type="button" onclick={() => { allCities = true; }} class="{chip} text-link">
