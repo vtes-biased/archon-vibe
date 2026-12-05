@@ -6,7 +6,7 @@
   import { apiRequest } from "#lib/api.ts";
   import { updateProfile } from "#lib/stores/auth.svelte.ts";
   import { showToast } from "#lib/stores/toast.svelte.ts";
-  import { isOfficial as engineIsOfficial, contactFloor, breaksContactFloor } from "#lib/engine.ts";
+  import { isOfficial as engineIsOfficial, contactFloor, breaksContactFloor, linkPlacement } from "#lib/engine.ts";
   import { COUNTRY_LANGUAGE } from "#lib/data/country-language.ts";
   import { getLocale } from "#lib/paraglide/runtime.js";
   import type { CommunityLink } from "#lib/types.ts";
@@ -154,7 +154,9 @@
           {/if}
           {#if link.unreachable_since}
             <p class="flex items-start gap-1.5 px-1 pb-1 text-xs text-ink-muted">
-              <Unlink class="w-3.5 h-3.5 shrink-0 mt-px" /> {m.community_link_unreachable_notice({ date: since(link.unreachable_since) })}
+              <Unlink class="w-3.5 h-3.5 shrink-0 mt-px" /> {linkPlacement(link) === "profile"
+                ? m.community_link_unreachable({ date: since(link.unreachable_since) })
+                : m.community_link_unreachable_notice({ date: since(link.unreachable_since) })}
             </p>
           {/if}
         </div>

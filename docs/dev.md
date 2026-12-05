@@ -509,6 +509,9 @@ needs `DISCORD_CLIENTID`, `DISCORD_SECRET` and `DISCORD_REDIRECT_URI`, plus
 
 **External syncs** — `JUDGE_SYNC_ENABLED` ([vekn](vekn.md#feature-flags)).
 
+**Community link checks** — `LINK_CHECKS_ENABLED`, on unless `false`
+([architecture](architecture.md#community-links)).
+
 **Web Push** — `VAPID_PRIVATE_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT`; generate
 with `mise run vapid-keys`. The private key is a deploy secret. The
 public key is served at runtime, never baked into the build
