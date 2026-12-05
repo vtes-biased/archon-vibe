@@ -47,33 +47,37 @@ test.describe('App loads correctly', () => {
 });
 
 test.describe('Community tab', () => {
-  test('places a global pin, the reader country card and the content pool', async ({ page }) => {
+  test('places a global pin, the reader country section and the content pool', async ({ page }) => {
     await page.goto('/login');
     await loginAsOrganizer(page);
     await page.goto('/users');
     await waitForSync(page);
-    // The seeded Discord is pinned globally, so it sits in the Global card
-    // whatever its platform; the language-tagged YouTube falls to the pool.
-    await expect(page.getByText('Global Resources')).toBeVisible({ timeout: 3_000 });
+    // The seeded Discord is pinned globally, so it sits in Start here whatever
+    // its platform; the language-tagged YouTube falls to the content pool.
+    await expect(page.getByRole('heading', { name: 'Start here' })).toBeVisible({ timeout: 3_000 });
     await expect(page.getByRole('link', { name: /VTES Global/ })).toBeVisible();
-    await expect(page.getByText('Your country')).toBeVisible();
-    await expect(page.getByText('Content', { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: /United States/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Content' })).toBeVisible();
     await expect(page.getByRole('link', { name: /VTES Channel/ })).toBeVisible();
   });
 
-  test('country search materializes that country card', async ({ page }) => {
+  test('country search opens that country section', async ({ page }) => {
     await page.goto('/login');
     await loginAsOrganizer(page);
     await page.goto('/users');
     await waitForSync(page);
-    await expect(page.getByText('Global Resources')).toBeVisible({ timeout: 3_000 });
+    await expect(page.getByRole('heading', { name: 'Start here' })).toBeVisible({ timeout: 3_000 });
     await expect(page.getByRole('link', { name: /VTES Germany/ })).not.toBeVisible();
 
+    await page.getByRole('button', { name: 'Search all countries' }).click();
     await page.getByPlaceholder('Search countries...').fill('Germany');
-    await page.getByRole('button', { name: /Germany/ }).click();
-    // The German NC's unpinned Telegram is a channel, so it lands in the card.
+    // Germany may also be a suggested chip; the search result renders after it.
+    await page.getByRole('button', { name: /Germany/ }).last().click();
+    // The German NC's unpinned Telegram is a channel, so it lands in the section,
+    // and an IC reader sees the NC first.
+    await expect(page.getByRole('heading', { name: /Germany/ })).toBeVisible();
     await expect(page.getByRole('link', { name: /VTES Germany/ })).toBeVisible();
-    await expect(page.getByText('Officials', { exact: true })).toBeVisible();
+    await expect(page.getByText('National Coordinator', { exact: true })).toBeVisible();
   });
 });
 
