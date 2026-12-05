@@ -615,12 +615,17 @@ mod wasm {
             sanctions_json: &str,
             decks_json: &str,
         ) -> Result<String, String> {
+            let guard = self
+                .cards
+                .read()
+                .map_err(|_| super::EngineError::internal("cards lock poisoned").to_json())?;
             js_str(super::tournament::process_tournament_event(
                 tournament_json,
                 event_json,
                 actor_json,
                 sanctions_json,
                 decks_json,
+                guard.as_ref(),
             ))
         }
 
@@ -978,12 +983,16 @@ mod python {
             sanctions_json: &str,
             decks_json: &str,
         ) -> PyResult<String> {
+            let guard = self.cards.read().map_err(|_| {
+                PyValueError::new_err(super::EngineError::internal("cards lock poisoned").to_json())
+            })?;
             py_str(super::tournament::process_tournament_event(
                 tournament_json,
                 event_json,
                 actor_json,
                 sanctions_json,
                 decks_json,
+                guard.as_ref(),
             ))
         }
 

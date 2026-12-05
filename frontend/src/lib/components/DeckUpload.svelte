@@ -114,7 +114,6 @@
     try {
       const { tournamentAction } = await import('#lib/tournament-actions.ts');
       const { fetchDeckFromUrl, parseDeckText } = await import('#lib/deck-fetch.ts');
-      const { getCards } = await import('#lib/cards.ts');
 
       let deck: { name: string; comments: string; cards: Record<string, number>; warnings?: string[] };
       if (mode === 'text') {
@@ -122,21 +121,6 @@
       } else {
         deck = await fetchDeckFromUrl(deckUrl);
       }
-
-      const uploadWarnings: string[] = [...(deck.warnings ?? [])];
-
-      try {
-        const cardsDb = await getCards();
-        if (cardsDb.size > 0) {
-          const unknownIds: string[] = [];
-          for (const id of Object.keys(deck.cards)) {
-            if (!cardsDb.has(parseInt(id))) unknownIds.push(id);
-          }
-          if (unknownIds.length > 0) {
-            uploadWarnings.push(m.deck_unknown_cards({ count: unknownIds.length, ids: unknownIds.join(', ') }));
-          }
-        }
-      } catch { /* card DB unavailable — skip check */ }
 
       if (deckName) deck.name = deckName;
 
@@ -156,9 +140,7 @@
       });
 
       success = true;
-      warnings = uploadWarnings;
-      // Store-and-warn: the upload is already saved (never gated); validation
-      // renders inline below so problems surface now, not at check-in.
+      warnings = deck.warnings ?? [];
       try {
         const t = await getTournament(tournamentUid);
         validationErrors = await validateDeck(

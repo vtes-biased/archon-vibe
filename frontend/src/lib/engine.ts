@@ -1,5 +1,6 @@
 import type { CommunityLink, CommunityLinkType, DeckAttribution, DeckObject, LinkMedia, LinkPlacement, RafflePool, RatingCategory, Sanction, SanctionCategory, SanctionLevel, SanctionSubcategory, Tournament, User } from './types';
 import { getAllLeagues } from './db';
+import { loadEngineCards } from './cards';
 import { callEngine, getEngine, initEngine } from './engine-instance';
 import * as m from './paraglide/messages.js';
 
@@ -249,6 +250,7 @@ export async function processTournamentEvent(
   decks: DeckObject[] = []
 ): Promise<EngineResult> {
   const engine = await initEngine();
+  if (event.type === 'UpsertDeck') await loadEngineCards();
 
   const tournamentJson = JSON.stringify(tournament);
   const eventJson = JSON.stringify(event);
@@ -815,7 +817,6 @@ export async function validateDeck(
 ): Promise<ValidationError[] | null> {
   const engine = await initEngine();
   try {
-    const { loadEngineCards } = await import('./cards');
     await loadEngineCards();
 
     const deckJson = JSON.stringify({ name: deck.name || '', cards: deck.cards });

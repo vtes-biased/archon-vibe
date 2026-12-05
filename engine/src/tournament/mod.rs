@@ -41,6 +41,7 @@ pub fn lcg_shuffle<T>(items: &mut [T], mut rng: u64) {
     }
 }
 
+use crate::cards::CardMap;
 use crate::error::EngineError;
 use helpers::{
     all_rounds_finished, collect_previous_rounds, compute_deck_finalist, compute_deck_public,
@@ -346,6 +347,7 @@ pub fn process_tournament_event(
     actor_json: &str,
     sanctions_json: &str,
     decks_json: &str,
+    cards: Option<&CardMap>,
 ) -> Result<String, EngineError> {
     let mut tournament = json::parse(tournament_json)?;
     let event_value = json::parse(event_json)?;
@@ -365,6 +367,7 @@ pub fn process_tournament_event(
         &sanctions,
         &decks,
         &mut deck_ops,
+        cards,
     )?;
     if was_finished || tournament[tournament::STATE].as_str() == Some("Finished") {
         recompute_deck_publication(&tournament, &decks, &mut deck_ops);
@@ -447,6 +450,7 @@ fn apply_event(
     sanctions: &JsonValue,
     decks: &JsonValue,
     deck_ops: &mut JsonValue,
+    cards: Option<&CardMap>,
 ) -> Result<(), EngineError> {
     let state =
         TournamentState::from_str(tournament[tournament::STATE].as_str().unwrap_or("Planned"))
@@ -2618,6 +2622,18 @@ fn apply_event(
             }
             if !actor.is_organizer && actor.uid != *player_uid {
                 return Err(EngineError::DeckUploadForbidden);
+            }
+            if tournament[tournament::FORMAT].as_str() == Some("V5") {
+                let cards = cards.ok_or_else(|| EngineError::internal("cards not loaded"))?;
+                let ids = deck[deck_object::CARDS]
+                    .entries()
+                    .filter_map(|(id, _)| id.parse::<u32>().ok());
+                let off = crate::deck::off_v5_cards(ids, cards);
+                if !off.is_empty() {
+                    return Err(EngineError::DeckNotV5Legal {
+                        cards: off.join(", "),
+                    });
+                }
             }
             let idx = find_player_index(&tournament[tournament::PLAYERS], player_uid)
                 .ok_or(EngineError::NotRegistered)?;

@@ -29,6 +29,7 @@ from ..broadcast import (
     broadcast_precomputed,
     entitled_level,
 )
+from ..card_data import cards_json_text
 from ..db import (
     BroadcastData,
     allocate_next_vekn_id,
@@ -125,6 +126,10 @@ _RATING_IRRELEVANT_ACTIONS = frozenset(
 )
 
 _engine = PyEngine()
+_cards_text = cards_json_text()
+if _cards_text is None:
+    raise RuntimeError("Cards data not available. Run: mise run cards")
+_engine.load_cards(_cards_text)
 
 SERVER_OWNED_TOURNAMENT_FIELDS = frozenset(
     {

@@ -79,7 +79,8 @@ rank axis never gates TWDA), no event code yet, no place (neither a country nor
 the online flag, which would publish an empty place line — setting one submits),
 GitHub App unconfigured, or the winner has no deck the engine's `validate_deck`
 accepts under the event's format — none stored, or one it reports an error on, an
-empty list or a short library among them; its warnings do not count — or
+empty list, a short library or a card outside the V5 pool of a V5 event among
+them; its warnings do not count — or
 `failed`, whose reason is
 `step[:http-status]`: the call that failed (`deck`, `config`, `auth`, `fork_sync`, `fork_ref`, `branch`,
 `commit`, `pull_request`, or `internal` for an unexpected error) and what the API

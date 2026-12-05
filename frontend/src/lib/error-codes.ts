@@ -133,6 +133,7 @@ const ENGINE_MESSAGES: Record<string, (p: Record<string, string>) => string> = {
   'user.email_exists': () => m.err_user_email_exists(),
   'vekn.link_same_person': () => m.err_vekn_link_same_person(),
   'deck.no_cards': () => m.err_deck_no_cards(),
+  'deck.not_v5_legal': (p) => m.err_deck_not_v5_legal({ cards: p.cards ?? '' }),
   'seating.min_players': () => m.err_seating_min_players(),
   'seating.min_rounds': () => m.err_seating_min_rounds(),
   'internal': () => m.err_internal(),

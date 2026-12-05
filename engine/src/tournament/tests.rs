@@ -51,6 +51,7 @@ fn run_event(
         &actor.dump(),
         &no_sanctions(),
         &no_decks(),
+        None,
     )?;
     let parsed = json::parse(&raw).unwrap();
     Ok(parsed["tournament"].dump())
@@ -68,6 +69,7 @@ fn run_event_with_decks(
         &actor.dump(),
         &no_sanctions(),
         decks_json,
+        None,
     )?;
     let parsed = json::parse(&raw).unwrap();
     Ok((parsed["tournament"].dump(), parsed["deck_ops"].clone()))
@@ -974,6 +976,48 @@ fn test_storyline_refuses_deck_upload() {
     let result = run_event_with_decks(&tournament, &event, &actor, "[]");
     assert!(result.is_err());
     assert!(result.unwrap_err().to_string().contains("no decklist"));
+}
+
+#[test]
+fn test_v5_refuses_off_set_deck() {
+    let cards = crate::cards::CardMap::load(
+        r#"{
+            "100001": {"id": 100001, "printed_name": ".44 Magnum", "unique_name": ".44 Magnum",
+                "full_name": ".44 Magnum", "kind": "library", "types": ["Equipment"],
+                "disciplines": [], "clan": "", "group": "", "capacity": 0, "adv": false,
+                "v5": true, "banned": "", "sets": [], "name_variants": []},
+            "100002": {"id": 100002, "printed_name": "419 Operation", "unique_name": "419 Operation",
+                "full_name": "419 Operation", "kind": "library", "types": ["Action"],
+                "disciplines": [], "clan": "", "group": "", "capacity": 0, "adv": false,
+                "v5": false, "banned": "", "sets": [], "name_variants": []}
+        }"#,
+    )
+    .unwrap();
+    let mut tournament = tournament_with_player("Waiting");
+    tournament["format"] = "V5".into();
+    let upsert = |cards_json: JsonValue| {
+        let event = json::object! {
+            type: "UpsertDeck",
+            player_uid: "player-1",
+            deck: { name: "Test", author: "", comments: "", cards: cards_json },
+            multideck: false,
+        };
+        process_tournament_event(
+            &tournament.dump(),
+            &event.dump(),
+            &make_organizer().dump(),
+            &no_sanctions(),
+            &no_decks(),
+            Some(&cards),
+        )
+    };
+    assert_eq!(
+        upsert(json::object! { "100001": 4, "100002": 2 }).unwrap_err(),
+        EngineError::DeckNotV5Legal {
+            cards: "419 Operation".into()
+        }
+    );
+    assert!(upsert(json::object! { "100001": 4 }).is_ok());
 }
 
 #[test]
@@ -2117,6 +2161,7 @@ fn test_dq_sanction_blocks_checkin() {
         &actor.dump(),
         &sanctions.dump(),
         &no_decks(),
+        None,
     );
     assert!(result.is_err());
     assert_eq!(result.unwrap_err(), EngineError::PlayerDisqualified);
@@ -2140,6 +2185,7 @@ fn test_suspension_blocks_checkin() {
         &actor.dump(),
         &sanctions.dump(),
         &no_decks(),
+        None,
     );
     assert!(result.is_err());
     assert!(result.unwrap_err().to_string().contains("suspended"));
@@ -2167,6 +2213,7 @@ fn test_expired_suspension_does_not_block_checkin() {
         &actor.dump(),
         &expired.dump(),
         &no_decks(),
+        None,
     );
     assert!(ok.is_ok(), "expired suspension must not block check-in");
 
@@ -2179,6 +2226,7 @@ fn test_expired_suspension_does_not_block_checkin() {
         &actor.dump(),
         &active.dump(),
         &no_decks(),
+        None,
     );
     assert!(
         err.is_err() && err.unwrap_err().to_string().contains("suspended"),
@@ -3822,6 +3870,7 @@ fn test_checkin_auto_register_blocked_by_dq() {
         &actor.dump(),
         sanctions,
         &no_decks(),
+        None,
     );
     assert!(raw.is_err());
     assert_eq!(raw.unwrap_err(), EngineError::PlayerDisqualified);
@@ -3844,6 +3893,7 @@ fn test_checkin_auto_register_blocked_by_suspension() {
         &actor.dump(),
         sanctions,
         &no_decks(),
+        None,
     );
     assert!(raw.is_err());
     assert!(raw.unwrap_err().to_string().contains("suspended"));

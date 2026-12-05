@@ -11,7 +11,7 @@ server (PyO3) behave identically.
 
 | Setting | Values | Notes |
 |---|---|---|
-| Format | Standard, V5, Limited, Storyline | V5 has its own decklist validation; Limited checks only unknown cards, the banned list and the 90-card library maximum (§7.2.1 ties the minimums to the booster count and drops the group rule), so draft events run as Limited; Storyline takes no decklist at all — below |
+| Format | Standard, V5, Limited, Storyline | V5 refuses a deck holding a card outside its card pool — below; Limited checks only unknown cards, the banned list and the 90-card library maximum (§7.2.1 ties the minimums to the booster count and drops the group rule), so draft events run as Limited; Storyline takes no decklist at all — below |
 | Rank | Standard, National, Continental | National and Continental earn the rating coefficient bonus and are engine-blocked from proxies and multideck, at create and at config edit |
 | Proxies | yes/no | Standard rank only |
 | Multideck | yes/no | Standard rank only; frozen once a round exists, since the flag re-keys every deck read |
@@ -675,6 +675,13 @@ outside multideck); only a first upload stays open. **Once Finished the owner
 corrects.** A player may add, replace, edit or delete any of their own decks,
 naming the round it was played in.
 `DeleteDeck` carries the same Storyline refusal as the upload.
+
+**A V5 event refuses an off-set deck** at upload, by player or organizer alike,
+naming the cards outside the V5 pool. Every other validation error — unknown
+cards, the construction rules — is stored and shown on the deck, an unknown card
+being as likely a set newer than the shipped catalog as a typo. A deck stored
+before, or in an event switched to V5 after its upload, is not rewritten: the
+deck view shows the error and the TWDA submission skips it ([vekn](vekn.md#outbound)).
 
 **An organizer sees a deck once it has been played**, never before: organizer
 eligibility is not enforced and they may be sitting at a table. On the roster a

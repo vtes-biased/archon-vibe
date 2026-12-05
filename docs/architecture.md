@@ -507,8 +507,11 @@ refusing the upload ([tournaments](tournaments.md#configuration)). The rest of
 the construction rules — crypt of at least 12, library of at least 60, one group
 or two consecutive ones ([the game](domain/vtes.md#deck-structure)) — apply under
 Standard and V5 only, Limited having no group rule and minimums that depend on the
-booster count the app does not record. Under V5, a card outside that set is a
-warning.
+booster count the app does not record. Under V5, a card outside that set is an
+error, and the one the engine refuses on upload rather than storing
+([tournaments](tournaments.md#engine-event-catalog)): `process_tournament_event`
+reads the same held catalog, so the backend's route engine loads it at import and
+the frontend hands it over before an `UpsertDeck`.
 
 **Three name forms**, all four fields being engine parser lookup keys:
 `printed_name` (bare, frontend display), `unique_name` (minimal group/advanced

@@ -497,22 +497,27 @@ pub fn validate_deck(deck: &Deck, card_map: &CardMap, format: &str) -> Vec<Valid
         }
     }
 
-    // V5 format: only V5-legal cards (legality precomputed at build time from the
-    // VEKN set allowlist + promo whitelist — see scripts/update_cards.py).
     if format == "V5" {
-        for &id in deck.cards.keys() {
-            if let Some(card) = card_map.by_id(id) {
-                if !card.v5 {
-                    errors.push(ValidationError {
-                        severity: Severity::Warning,
-                        message: format!("{} is not V5-legal", card.unique_name),
-                    });
-                }
-            }
+        for name in off_v5_cards(deck.cards.keys().copied(), card_map) {
+            errors.push(ValidationError {
+                severity: Severity::Error,
+                message: format!("{name} is not V5-legal"),
+            });
         }
     }
 
     errors
+}
+
+pub fn off_v5_cards(ids: impl IntoIterator<Item = u32>, card_map: &CardMap) -> Vec<String> {
+    let mut names: Vec<String> = ids
+        .into_iter()
+        .filter_map(|id| card_map.by_id(id))
+        .filter(|card| !card.v5)
+        .map(|card| card.unique_name.clone())
+        .collect();
+    names.sort();
+    names
 }
 
 /// Canonical TWDA library type ordering.
@@ -1059,29 +1064,27 @@ mod tests {
 
     #[test]
     fn test_v5_format_flags_non_v5_cards() {
-        // V5 format warns on cards not flagged v5-legal (flag precomputed at build);
-        // Standard never emits a V5 warning. Fixture marks 100001 v5:true, 100002 not.
+        // Fixture marks 100001 v5:true, 100002 not.
         let cm = CardMap::load(test_cards_json()).unwrap();
         let mut deck = Deck::new();
         deck.cards.insert(100001, 2);
         deck.cards.insert(100002, 2);
         let v5 = validate_deck(&deck, &cm, "V5");
-        let v5_msgs: Vec<&str> = v5.iter().map(|e| e.message.as_str()).collect();
         assert!(
-            v5_msgs
-                .iter()
-                .any(|m| m.contains("419 Operation") && m.contains("V5-legal")),
-            "non-v5 card warns"
+            v5.iter().any(|e| e.severity == Severity::Error
+                && e.message.contains("419 Operation")
+                && e.message.contains("V5-legal")),
+            "non-v5 card is an error"
         );
         assert!(
-            !v5_msgs.iter().any(|m| m.contains(".44 Magnum")),
-            "v5-legal card does not warn"
+            !v5.iter().any(|e| e.message.contains(".44 Magnum")),
+            "v5-legal card is not flagged"
         );
         assert!(
             !validate_deck(&deck, &cm, "Standard")
                 .iter()
                 .any(|e| e.message.contains("V5-legal")),
-            "Standard emits no V5 warning"
+            "Standard emits no V5 error"
         );
     }
 }

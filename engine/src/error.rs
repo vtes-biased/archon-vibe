@@ -91,6 +91,7 @@ pub enum EngineError {
     FormatForbidsRank,
     FormatForbidsDecks,
     DeckNoCards,
+    DeckNotV5Legal { cards: String },
     SeatingMinPlayers,
     SeatingMinRounds,
     SelfOrganizeDisabled,
@@ -200,6 +201,7 @@ impl EngineError {
             FormatForbidsRank => "tournament.format_forbids_rank",
             FormatForbidsDecks => "tournament.format_forbids_decks",
             DeckNoCards => "deck.no_cards",
+            DeckNotV5Legal { .. } => "deck.not_v5_legal",
             SeatingMinPlayers => "seating.min_players",
             SeatingMinRounds => "seating.min_rounds",
             SelfOrganizeDisabled => "tournament.self_organize_disabled",
@@ -229,6 +231,7 @@ impl EngineError {
             PlayerNotInSubset { player } => vec![("player", player.clone())],
             PlayerNotInRound { player } => vec![("player", player.clone())],
             SelfOrganizeIneligible { player } => vec![("player", player.clone())],
+            DeckNotV5Legal { cards } => vec![("cards", cards.clone())],
             MaxRoundsBelowCompleted { max, completed } => vec![
                 ("max", max.to_string()),
                 ("completed", completed.to_string()),
@@ -422,6 +425,9 @@ impl fmt::Display for EngineError {
                  special rules and custom cards no decklist can express"
             ),
             DeckNoCards => write!(f, "No cards found in deck list"),
+            DeckNotV5Legal { cards } => {
+                write!(f, "A V5 event takes only V5 cards, and this deck holds {cards}")
+            }
             SeatingMinPlayers => write!(f, "At least 4 players required"),
             SeatingMinRounds => write!(f, "At least 1 round required"),
             SelfOrganizeDisabled => {
