@@ -21,6 +21,7 @@ os.environ["DATABASE_URL"] = _TEST_DB_URL
 # A two-card subset of the real card database: engine/data/cards.json is a
 # generated artifact that CI never downloads, so tests pin their own.
 os.environ["CARDS_JSON_PATH"] = str(Path(__file__).parent / "fixtures" / "cards.json")
+os.environ["LINK_CHECKS_ENABLED"] = "false"
 
 
 def _ensure_test_db_exists() -> None:

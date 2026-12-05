@@ -4,6 +4,7 @@ or an official filing it for a member."""
 import asyncio
 import hashlib
 import logging
+import os
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
@@ -13,7 +14,7 @@ from litestar.exceptions import HTTPException
 
 from . import db, permissions
 from .broadcast import broadcast_precomputed
-from .link_preview import LinkPreviewError, fetch_link_image
+from .link_preview import LinkPreviewError, fetch_link_image, link_is_gone
 from .models import (
     LINK_BARE_NAMES,
     LINK_DEFAULT_PLACEMENT,
@@ -76,23 +77,38 @@ def needs_thumbnail(link: CommunityLink) -> bool:
     return placement_of(link) is LinkPlacement.CONTENT and not link.thumbnail
 
 
-_refreshing: set[asyncio.Task] = set()
+UNJUDGED = frozenset(
+    {
+        CommunityLinkType.FACEBOOK,
+        CommunityLinkType.INSTAGRAM,
+        CommunityLinkType.REDDIT,
+        CommunityLinkType.X,
+        CommunityLinkType.WHATSAPP,
+    }
+)
+CHECKS_ENABLED = os.getenv("LINK_CHECKS_ENABLED", "true").lower() == "true"
+_checking = asyncio.Semaphore(8)
+_following: set[asyncio.Task] = set()
 
 
-def refresh_thumbnails(owner_uid: str, urls: list[str]) -> None:
-    """Call after the save that wrote `urls`, never before it."""
-    if not urls:
+def follow_up(
+    owner_uid: str, thumbnails: list[str], checks: list[CommunityLink]
+) -> None:
+    """Call after the save that wrote these links, never before it."""
+    if not CHECKS_ENABLED:
+        checks = []
+    if not thumbnails and not checks:
         return
-    task = asyncio.create_task(_refresh_thumbnails(owner_uid, urls))
-    _refreshing.add(task)
-    task.add_done_callback(_refreshing.discard)
+    task = asyncio.create_task(_follow_up(owner_uid, thumbnails, checks))
+    _following.add(task)
+    task.add_done_callback(_following.discard)
 
 
 async def refresh_and_prune_thumbnails() -> None:
     for holder in await db.get_community_link_holders():
         urls = [link.url for link in holder.community_links if needs_thumbnail(link)]
         if urls:
-            await _refresh_thumbnails(holder.uid, urls)
+            await _follow_up(holder.uid, urls, [])
     keep = [
         thumbnail_key(link.url)
         for holder in await db.get_community_link_holders()
@@ -104,9 +120,30 @@ async def refresh_and_prune_thumbnails() -> None:
         logger.info(f"Pruned {dropped} unused link thumbnails")
 
 
-async def _refresh_thumbnails(owner_uid: str, urls: list[str]) -> None:
+async def check_all_links() -> None:
+    await asyncio.gather(
+        *(
+            _follow_up(holder.uid, [], holder.community_links)
+            for holder in await db.get_community_link_holders()
+        )
+    )
+
+
+async def _is_failing(link: CommunityLink) -> bool:
+    if link.type in UNJUDGED:
+        return False
+    async with _checking:
+        failing = await link_is_gone(link.url)
+    if failing:
+        logger.info(f"{link.url} does not answer")
+    return failing
+
+
+async def _follow_up(
+    owner_uid: str, thumbnails: list[str], checks: list[CommunityLink]
+) -> None:
     paths: dict[str, str] = {}
-    for url in urls:
+    for url in thumbnails:
         try:
             image = await fetch_link_image(url)
         except LinkPreviewError as e:
@@ -118,20 +155,37 @@ async def _refresh_thumbnails(owner_uid: str, urls: list[str]) -> None:
         await db.upsert_link_thumbnail(key, image)
         version = int(datetime.now(UTC).timestamp() * 1000)
         paths[url] = f"/api/link-thumbnails/{key}?v={version}"
-    if not paths:
+    verdicts = await asyncio.gather(*(_is_failing(link) for link in checks))
+    failing = {
+        link.url: verdict for link, verdict in zip(checks, verdicts, strict=True)
+    }
+    if not paths and not failing:
         return
     # Re-read after the fetches: an edit saved meanwhile must not be reverted.
     owner = await db.get_user_by_uid(owner_uid)
     if owner is None:
         return
-    owner.community_links = [
-        msgspec.structs.replace(link, thumbnail=paths[link.url])
-        if link.url in paths and needs_thumbnail(link)
-        else link
-        for link in owner.community_links
-    ]
-    owner.modified = datetime.now(UTC)
+    now = datetime.now(UTC)
+    links = [_followed(link, paths, failing, now) for link in owner.community_links]
+    if links == owner.community_links:
+        return
+    owner.community_links = links
+    owner.modified = now
     broadcast_precomputed(await db.save_user(owner))
+
+
+def _followed(
+    link: CommunityLink,
+    paths: dict[str, str],
+    failing: dict[str, bool],
+    now: datetime,
+) -> CommunityLink:
+    if link.url in paths and needs_thumbnail(link):
+        link = msgspec.structs.replace(link, thumbnail=paths[link.url])
+    if link.url in failing:
+        since = (link.unreachable_since or now) if failing[link.url] else None
+        link = msgspec.structs.replace(link, unreachable_since=since)
+    return link
 
 
 def placement_of(link: CommunityLink) -> LinkPlacement:
@@ -271,6 +325,7 @@ def build_link(
             label=validated_label(data.label, prior),
             note=validated_note(data.note),
             thumbnail=prior.thumbnail if prior else None,
+            unreachable_since=prior.unreachable_since if prior else None,
             languages=languages,
             country=country,
             moderation=mod,

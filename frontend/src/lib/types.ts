@@ -34,6 +34,7 @@ export interface CommunityLink {
   country?: string | null; // a channel's served country, a content link's pinning one; absent = the owner's
   moderation?: LinkModeration | null;
   placement?: LinkPlacement | null; // absent = the type's default, see linkPlacement() in #lib/engine.ts
+  unreachable_since?: string | null;
 }
 
 export type SanctionLevel = "caution" | "warning" | "standings_adjustment" | "disqualification" | "suspension" | "probation";

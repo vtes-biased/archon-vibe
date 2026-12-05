@@ -473,7 +473,7 @@ async def edit_community_link(
         target.modified = datetime.now(UTC)
         broadcast_precomputed(await db_save_user(target))
         await community_links.record_hides([edited])
-        community_links.refresh_thumbnails(target.uid, fetch)
+        community_links.follow_up(target.uid, fetch, [])
         return Response(content=b'{"success": true}', media_type="application/json")
 
     owner = await get_user_by_uid(data.owner_uid)
@@ -493,7 +493,7 @@ async def edit_community_link(
     owner.modified = datetime.now(UTC)
     broadcast_precomputed(await db_save_user(owner))
     await community_links.record_hides([edited])
-    community_links.refresh_thumbnails(owner.uid, fetch)
+    community_links.follow_up(owner.uid, fetch, [])
     target.community_links = [
         link for link in target.community_links if link.url != data.url
     ]
@@ -536,8 +536,10 @@ async def add_community_link_for_member(
     target.modified = datetime.now(UTC)
     broadcast_precomputed(await db_save_user(target))
     await community_links.record_hides([link])
-    community_links.refresh_thumbnails(
-        target.uid, [link.url] if community_links.needs_thumbnail(link) else []
+    community_links.follow_up(
+        target.uid,
+        [link.url] if community_links.needs_thumbnail(link) else [],
+        [link],
     )
     return Response(
         content=msgspec.json.encode(link),

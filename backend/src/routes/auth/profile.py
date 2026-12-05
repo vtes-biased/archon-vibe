@@ -18,11 +18,11 @@ from ...community_links import (
     CommunityLinkInput,
     build_link,
     claimed_by,
+    follow_up,
     link_key,
     needs_thumbnail,
     placement_of,
     record_hides,
-    refresh_thumbnails,
     refuse_claimed,
 )
 from ...db import (
@@ -201,8 +201,15 @@ async def update_current_user(
         await record_hides(
             user.community_links, [link for link in before if link.url not in kept]
         )
-        refresh_thumbnails(
-            user.uid, [url for url in fetch if not _fetch_quota_exceeded(user.uid)]
+        follow_up(
+            user.uid,
+            [url for url in fetch if not _fetch_quota_exceeded(user.uid)],
+            [
+                link
+                for link in user.community_links
+                if link.url not in existing_by_url
+                and not _fetch_quota_exceeded(user.uid)
+            ],
         )
 
     user.calendar_token = await get_calendar_token(user.uid)
@@ -298,10 +305,10 @@ async def remove_auth_method(method_uid: FromPath[str], request: Request) -> Non
 
 
 # In-process (per-worker) quota on a member's fetches of addresses they typed:
-# link titles and new content links' preview images. Generous enough to edit a
-# full set of links in one sitting.
-_FETCH_BURST = 10
-_FETCH_DAILY_CAP = 100
+# link titles, new content links' preview images and new links' first check.
+# Generous enough to add a full set of links in one sitting.
+_FETCH_BURST = 15
+_FETCH_DAILY_CAP = 150
 _fetch_calls: dict[str, list[float]] = {}
 
 

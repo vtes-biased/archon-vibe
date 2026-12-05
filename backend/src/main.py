@@ -234,6 +234,13 @@ async def run_link_thumbnails() -> None:
         logger.error(f"Error refreshing link thumbnails: {e}", exc_info=True)
 
 
+async def run_link_checks() -> None:
+    try:
+        await community_links.check_all_links()
+    except Exception as e:
+        logger.error(f"Error checking community links: {e}", exc_info=True)
+
+
 async def run_oauth_cleanup() -> None:
     """Clean up expired OAuth authorization codes, revoked tokens, and transient tokens."""
     try:
@@ -367,6 +374,18 @@ async def lifespan(app: Litestar) -> AsyncIterator[None]:
         replace_existing=True,
     )
     logger.info("Link thumbnail refresh scheduled daily at 03:30 UTC")
+
+    if community_links.CHECKS_ENABLED:
+        _scheduler.add_job(
+            run_link_checks,
+            trigger=CronTrigger(hour="*/6", minute=15, timezone="UTC"),
+            id="link_checks",
+            name="Link Checks",
+            replace_existing=True,
+        )
+        logger.info("Community link checks scheduled every six hours")
+    else:
+        logger.info("Community link checks are disabled")
 
     # Always at startup: until a file exists /snapshot 503s, blocking bootstrap for
     # the minutes the full sync chain would otherwise take. A fresh process holds no

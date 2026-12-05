@@ -310,7 +310,8 @@ async def list_community_links() -> Stream:
     """Every member's community links, one line per link.
 
     Lines for one member arrive together; their order within a member carries no
-    meaning. A link a moderator has hidden is not served.
+    meaning. A link a moderator has hidden is not served, nor one that has
+    stopped answering until it answers again.
     """
     sql = (
         "SELECT o.uid, link.idx, jsonb_build_object("
@@ -325,6 +326,7 @@ async def list_community_links() -> Stream:
         "AND o.\"full\"->'community_links' <> '[]'::jsonb "
         'AND o."api" IS NOT NULL AND o.deleted_at IS NULL '
         "AND coalesce(link.value->>'moderation', '') <> 'hidden' "
+        "AND link.value->>'unreachable_since' IS NULL "
         "AND ({keyset}) ORDER BY o.uid DESC, link.idx DESC LIMIT %s"
     )
     return _ndjson(

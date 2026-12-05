@@ -66,6 +66,7 @@ services:
     environment:
       DATABASE_URL: postgresql://archon:archon_dev_password@db-test:5432/archon
       ENVIRONMENT: development
+      LINK_CHECKS_ENABLED: "false"
     depends_on:
       db-test:
         condition: service_healthy

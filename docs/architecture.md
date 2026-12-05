@@ -1033,9 +1033,29 @@ for a site that was down or had no image — then drops images no link points at
 and that are more than a day old. Tiles show the image as the cover and the row's icon,
 and fall back to the platform's tone and mark when there is none or it fails to
 load; the service worker leaves these URLs to the HTTP cache, so offline shows the
-ones already seen. These, with the title, are the only fetches of an address a
-member typed, and `link_preview.py` holds the guards
+ones already seen. These, with the title and the check below, are the only
+fetches of an address a member typed, and `link_preview.py` holds the guards
 ([hazards](hazards.md#outbound-fetches)).
+
+**A link that stops working leaves the Community tab at once.** Every link is
+checked every six hours and once right after the save that adds it, and the
+first failure writes `unreachable_since`; the tab, the content pool and
+`/v1/community-links` drop the link while it is set, its owner's profile keeps
+it with the date, and the first check that finds it answering clears it. No
+grace period: a dead link costs every reader a wasted tap, and recovery being
+automatic is what makes acting on one failure safe. Gone means a 404 or 410, a
+domain that no longer resolves, or — since a dead Discord invite page answers
+200 like a live one — Discord's invite API answering 404 (`Unknown Invite`). A
+timeout, a 5xx or a refused or reset connection gets one retry ten seconds later
+in the same check, then counts as gone. Anything else, a 401, 403, 429, a TLS
+error or a login-wall redirect among them, counts as answering, and Facebook,
+Instagram, Reddit, X and WhatsApp links are never judged, since they wall a bot
+whatever the link's state. The field is server-written like `thumbnail`: a
+resave keeps it, a rewritten URL starts clear, and the check and the thumbnail
+fetch share one follow-up per owner, re-reading the owner before writing so an
+edit saved meanwhile stands. The save-time check counts against the owner's
+fetch quota. `LINK_CHECKS_ENABLED=false` turns both off, as the test suites do:
+their seeds carry Discord invites that are dead today.
 
 ### Calendar
 
@@ -1250,6 +1270,7 @@ Override tab.
 | Promo stock recompute | daily, 02:00 UTC | `promo_stock.py` |
 | Rating recompute (ratings, then Hall of Fame wins) | daily, 02:30 UTC | `ratings.py` |
 | Link thumbnails: fetch missing, prune unused (outbound fetches) | daily, 03:30 UTC | `community_links.py` |
+| Community link checks (outbound fetches) | every six hours, at :15 UTC, own flag | `community_links.py` |
 | Judge directory sync | daily, 05:30 UTC, own flag | `judge_directory.py` |
 
 **A restart serves within seconds**: the lifespan awaits only the schema load and

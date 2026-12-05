@@ -61,7 +61,7 @@
     const all: LinkEntry[] = [];
     for (const user of allUsersWithLinks) {
       for (const link of user.community_links || []) {
-        if (link.moderation === "hidden" || linkPlacement(link) === "profile") continue;
+        if (link.moderation === "hidden" || link.unreachable_since || linkPlacement(link) === "profile") continue;
         all.push({ user, link });
       }
     }
@@ -72,7 +72,8 @@
     for (const user of allUsersWithLinks) {
       for (const link of user.community_links || []) {
         const entry = { user, link };
-        if (link.moderation === "hidden" && linkPlacement(link) !== "profile" && canModerate(linkCountry(entry))) all.push(entry);
+        const off = link.moderation === "hidden" || !!link.unreachable_since;
+        if (off && linkPlacement(link) !== "profile" && canModerate(linkCountry(entry))) all.push(entry);
       }
     }
     return all;

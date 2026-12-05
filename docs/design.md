@@ -588,7 +588,9 @@ page — so a curator's page reads like a player's until
 they ask for the tools. Hidden links show only there, dimmed at the scene's foot with
 an **Unhide** beside each; their owner sees the hide on their own profile, never
 through a notification, since a hide is reversible and a message would read as a
-reprimand. The link editor saves an existing link as it is edited, with the URL
+reprimand. A link that stopped answering waits in that same foot list, marked with
+when it stopped and with no Unhide, since only the next good check brings it back;
+its owner's profile carries the same date under the link. The link editor saves an existing link as it is edited, with the URL
 committed on blur so a half-typed address never drops a pin; adding a link is the
 one explicit action, since nothing exists to save into until it is valid.
 

@@ -4,7 +4,7 @@
   import { getCountryFlag, loadCities } from "#lib/geonames.ts";
   import type { CommunityLink } from "#lib/types.ts";
   import type { UserListItem } from "#lib/db.ts";
-  import { ChevronRight, EyeOff, Pin } from "@lucide/svelte";
+  import { ChevronRight, EyeOff, Pin, Unlink } from "@lucide/svelte";
   import * as m from '#lib/paraglide/messages.js';
 
   interface LinkEntry { user: UserListItem; link: CommunityLink }
@@ -39,6 +39,8 @@
   const NEAR_KM = 100;
   const SHOWN_LINKS = 4;
   const SHOWN_CITIES = 3;
+  const since = (iso: string) =>
+    new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
   let allLinks = $state(false);
   let allCities = $state(false);
@@ -207,14 +209,23 @@
       <div class="space-y-2">
         {#each hidden as entry (entry.user.uid + entry.link.url)}
           <div class="flex items-center gap-2">
-            <div class="flex-1 min-w-0 opacity-60">
-              <CommunityLinkTile link={entry.link} ownerName={entry.user.name}
-                onEdit={canEdit(entry) ? () => onEdit(entry) : undefined} />
+            <div class="flex-1 min-w-0">
+              <div class="opacity-60">
+                <CommunityLinkTile link={entry.link} ownerName={entry.user.name}
+                  onEdit={canEdit(entry) ? () => onEdit(entry) : undefined} />
+              </div>
+              {#if entry.link.unreachable_since}
+                <p class="flex items-center gap-1.5 px-1 pt-1 text-xs text-ink-muted">
+                  <Unlink class="w-3.5 h-3.5 shrink-0" /> {m.community_link_unreachable({ date: since(entry.link.unreachable_since) })}
+                </p>
+              {/if}
             </div>
-            <button type="button" onclick={() => onUnhide(entry)}
-              class="min-h-11 px-3 rounded-full text-sm font-medium bg-surface-hover text-ink hover:bg-surface-active transition-colors">
-              {m.community_unhide()}
-            </button>
+            {#if entry.link.moderation === "hidden"}
+              <button type="button" onclick={() => onUnhide(entry)}
+                class="min-h-11 px-3 rounded-full text-sm font-medium bg-surface-hover text-ink hover:bg-surface-active transition-colors">
+                {m.community_unhide()}
+              </button>
+            {/if}
           </div>
         {/each}
       </div>

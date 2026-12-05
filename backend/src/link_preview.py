@@ -1,4 +1,5 @@
-"""Read a member-supplied URL's title and preview image for its community link.
+"""Read a member-supplied URL's title and preview image, and whether it still
+answers, for its community link.
 
 The only place the server fetches an address a user typed, so every guard against
 pointing it at our own network, and against the image it serves, lives here.
@@ -22,6 +23,8 @@ from PIL import Image
 MAX_REDIRECTS = 3
 MAX_PAGE_BYTES = 2 * 1024 * 1024
 TIMEOUT_S = 5.0
+CHECK_TIMEOUT_S = 15.0
+RETRY_AFTER_S = 10.0
 MAX_TITLE = 200
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_IMAGE_PIXELS = 25_000_000
@@ -30,7 +33,9 @@ IMAGE_FORMATS = ("JPEG", "PNG", "WEBP", "GIF")
 
 
 class LinkPreviewError(Exception):
-    pass
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status
 
 
 _DISCORD_INVITE = re.compile(r"^join the (.+?) discord server!?$", re.IGNORECASE)
@@ -145,11 +150,11 @@ class _PublicResolver(AbstractResolver):
         await self._inner.close()
 
 
-def _session() -> aiohttp.ClientSession:
+def _session(timeout: float = TIMEOUT_S) -> aiohttp.ClientSession:
     return aiohttp.ClientSession(
         connector=aiohttp.TCPConnector(resolver=_PublicResolver(), use_dns_cache=False),
         cookie_jar=aiohttp.DummyCookieJar(),
-        timeout=aiohttp.ClientTimeout(total=TIMEOUT_S),
+        timeout=aiohttp.ClientTimeout(total=timeout),
         headers={"User-Agent": "ArchonBot/1.0 (+https://archon.vekn.net)"},
     )
 
@@ -167,7 +172,7 @@ async def _get(
                 url = urljoin(url, location)
                 continue
             if r.status >= 400:
-                raise LinkPreviewError(f"The page answered {r.status}")
+                raise LinkPreviewError(f"The page answered {r.status}", r.status)
             yield r, url
             return
     raise LinkPreviewError("Too many redirects")
@@ -192,6 +197,42 @@ async def fetch_link_title(url: str) -> str | None:
             return (await _read_page(response)).best()
     except (aiohttp.ClientError, TimeoutError, UnicodeError, ValueError) as e:
         raise LinkPreviewError(f"Could not read that page: {e}") from e
+
+
+_DISCORD_INVITE_URL = re.compile(
+    r"^https?://(?:www\.)?(?:discord\.gg|discord(?:app)?\.com/invite)/([\w-]+)",
+    re.IGNORECASE,
+)
+
+
+async def probe(session: aiohttp.ClientSession, url: str) -> bool | None:
+    """Whether the address is gone: ``None`` when the failure may be passing."""
+    if match := _DISCORD_INVITE_URL.match(url):
+        url = f"https://discord.com/api/v10/invites/{match.group(1)}"
+    try:
+        async with _get(session, url):
+            return False
+    except LinkPreviewError as e:
+        if e.status in (404, 410):
+            return True
+        return None if e.status is not None and e.status >= 500 else False
+    except aiohttp.ClientConnectorDNSError:
+        return True
+    except aiohttp.ClientSSLError:
+        return False
+    except (TimeoutError, aiohttp.ClientOSError, aiohttp.ServerDisconnectedError):
+        return None
+    except (aiohttp.ClientError, UnicodeError, ValueError):
+        return False
+
+
+async def link_is_gone(url: str) -> bool:
+    async with _session(CHECK_TIMEOUT_S) as session:
+        gone = await probe(session, url)
+        if gone is None:
+            await asyncio.sleep(RETRY_AFTER_S)
+            gone = await probe(session, url)
+    return gone is not False
 
 
 async def fetch_link_image(url: str) -> bytes | None:

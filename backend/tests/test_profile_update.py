@@ -3,6 +3,7 @@
 from datetime import UTC, datetime
 from uuid import uuid7
 
+import msgspec
 import pytest
 from httpx import AsyncClient
 from src import db
@@ -280,3 +281,32 @@ async def test_link_names_and_profile_placement(test_client: AsyncClient, test_d
         assert response.status_code == status
     saved = response.json()["user"]["community_links"][0]
     assert (saved["placement"], saved["country"]) == ("profile", None)
+
+
+@pytest.mark.asyncio
+async def test_a_resave_keeps_a_failing_links_date(test_client: AsyncClient, test_db):
+    """The failure date is server-written: only a check clears it, never the
+    owner resubmitting the array, while a rewritten address starts clear."""
+    since = datetime(2026, 12, 1, 6, 15, tzinfo=UTC)
+    dead = CommunityLink(
+        type="discord", url="https://discord.gg/gone", label="Old club", country="FR"
+    )
+    owner = await _insert_user(
+        roles=[],
+        vekn_id="1000020",
+        community_links=[msgspec.structs.replace(dead, unreachable_since=since)],
+    )
+
+    response = await test_client.patch(
+        "/auth/me",
+        json={
+            "community_links": [
+                {"type": "discord", "url": dead.url, "label": "Old club"},
+                {"type": "discord", "url": "https://discord.gg/new", "label": "Club"},
+            ]
+        },
+        headers=make_auth_header(owner.uid),
+    )
+    assert response.status_code == 200
+    saved = (await db.get_user_by_uid(owner.uid)).community_links
+    assert [link.unreachable_since for link in saved] == [since, None]

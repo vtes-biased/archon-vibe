@@ -198,6 +198,13 @@ class CommunityLink(msgspec.Struct, kw_only=True, frozen=True):
             "Null when no moderator has acted."
         ),
     ] = None
+    unreachable_since: Annotated[
+        datetime | None,
+        msgspec.Meta(
+            description="UTC instant the link was first found not to answer, kept "
+            "until a check finds it answering again. Null while it answers."
+        ),
+    ] = None
 
 
 class TimerState(msgspec.Struct, kw_only=True):

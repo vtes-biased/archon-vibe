@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { EyeOff, Plus, Pencil } from "@lucide/svelte";
+  import { EyeOff, Plus, Pencil, Unlink } from "@lucide/svelte";
   import CommunityLinkEditor from "#lib/components/CommunityLinkEditor.svelte";
   import CommunityLinkPills from "#lib/components/CommunityLinkPills.svelte";
   import InlineNotice from "#lib/components/InlineNotice.svelte";
@@ -26,6 +26,8 @@
   const floor = $derived(contactFloor(user));
 
   const editLinks = $derived<CommunityLink[]>(user.community_links ?? []);
+  const since = (iso: string) =>
+    new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   let editing = $state<{ link: CommunityLink | null } | null>(null);
 
   const defaultLanguage = $derived(COUNTRY_LANGUAGE[user.country] || getLocale());
@@ -148,6 +150,11 @@
           {#if link.moderation === "hidden"}
             <p class="flex items-start gap-1.5 px-1 pb-1 text-xs text-ink-muted">
               <EyeOff class="w-3.5 h-3.5 shrink-0 mt-px" /> {m.community_link_hidden_notice()}
+            </p>
+          {/if}
+          {#if link.unreachable_since}
+            <p class="flex items-start gap-1.5 px-1 pb-1 text-xs text-ink-muted">
+              <Unlink class="w-3.5 h-3.5 shrink-0 mt-px" /> {m.community_link_unreachable_notice({ date: since(link.unreachable_since) })}
             </p>
           {/if}
         </div>
