@@ -10,7 +10,7 @@ these are player-facing lines, not developer notes.
 
 <!-- New entries go directly below this line. -->
 
-## Unreleased
+## v1.6.5 — 2026-12-06
 
 - A V5 tournament now refuses a deck holding cards outside the V5 set, and names them.
 - Winning decks sent to the TWDA now give the region the archive's way and no longer undo its maintainers' edits.
