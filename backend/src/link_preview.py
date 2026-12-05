@@ -20,7 +20,7 @@ from aiohttp.resolver import ThreadedResolver
 from PIL import Image
 
 MAX_REDIRECTS = 3
-MAX_BYTES = 64 * 1024
+MAX_PAGE_BYTES = 2 * 1024 * 1024
 TIMEOUT_S = 5.0
 MAX_TITLE = 200
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
@@ -70,7 +70,7 @@ def tidy_title(title: str | None) -> str | None:
     return " – ".join(kept) or None
 
 
-class _HeadParser(HTMLParser):
+class _PageParser(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.og_title: str | None = None
@@ -78,7 +78,6 @@ class _HeadParser(HTMLParser):
         self.og_image: str | None = None
         self.twitter_image: str | None = None
         self._in_title = False
-        self.done = False
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag == "title":
@@ -99,8 +98,6 @@ class _HeadParser(HTMLParser):
     def handle_endtag(self, tag: str) -> None:
         if tag == "title":
             self._in_title = False
-        elif tag == "head":
-            self.done = True
 
     def handle_data(self, data: str) -> None:
         if self._in_title and not self.title:
@@ -151,6 +148,7 @@ class _PublicResolver(AbstractResolver):
 def _session() -> aiohttp.ClientSession:
     return aiohttp.ClientSession(
         connector=aiohttp.TCPConnector(resolver=_PublicResolver(), use_dns_cache=False),
+        cookie_jar=aiohttp.DummyCookieJar(),
         timeout=aiohttp.ClientTimeout(total=TIMEOUT_S),
         headers={"User-Agent": "ArchonBot/1.0 (+https://archon.vekn.net)"},
     )
@@ -175,21 +173,23 @@ async def _get(
     raise LinkPreviewError("Too many redirects")
 
 
-async def _read_head(response: aiohttp.ClientResponse) -> _HeadParser:
-    parser = _HeadParser()
-    async for chunk in response.content.iter_chunked(8192):
-        parser.feed(chunk.decode("utf-8", errors="replace"))
-        if parser.done or response.content.total_bytes > MAX_BYTES:
+async def _read_page(response: aiohttp.ClientResponse) -> _PageParser:
+    data = bytearray()
+    async for chunk in response.content.iter_chunked(65536):
+        data += chunk
+        if len(data) >= MAX_PAGE_BYTES:
             break
+    parser = _PageParser()
+    # One feed: CPython 3.14 drops what follows a <script> split across feeds.
+    parser.feed(data[:MAX_PAGE_BYTES].decode("utf-8", errors="replace"))
     return parser
 
 
 async def fetch_link_title(url: str) -> str | None:
-    """The page's title, read out of its first 64 KB; ``None`` when it declares
-    none."""
+    """The page's title; ``None`` when it declares none."""
     try:
         async with _session() as session, _get(session, url) as (response, _):
-            return (await _read_head(response)).best()
+            return (await _read_page(response)).best()
     except (aiohttp.ClientError, TimeoutError, UnicodeError, ValueError) as e:
         raise LinkPreviewError(f"Could not read that page: {e}") from e
 
@@ -200,8 +200,8 @@ async def fetch_link_image(url: str) -> bytes | None:
     try:
         async with _session() as session:
             async with _get(session, url) as (response, final):
-                head = await _read_head(response)
-            source = head.og_image or head.twitter_image
+                page = await _read_page(response)
+            source = page.og_image or page.twitter_image
             if not source:
                 return None
             async with _get(session, urljoin(final, source)) as (response, _):
