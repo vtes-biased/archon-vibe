@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getUserListItems, type UserListItem } from "#lib/db.ts";
+  import { getFilteredTournaments, getUserListItems, type UserListItem } from "#lib/db.ts";
   import { syncManager } from "#lib/sync.ts";
   import { getAuthState, updateProfile } from "#lib/stores/auth.svelte.ts";
   import { getCountries, getCountryFlag } from "#lib/geonames.ts";
@@ -10,11 +10,12 @@
   import { canModerateLink, canPromoteLinkNational, getCommunityLinkReference, linkPlacement } from "#lib/engine.ts";
   import { getLocale } from "#lib/paraglide/runtime.js";
   import type { CommunityLink, LinkMedia } from "#lib/types.ts";
-  import CommunityLinkPills from "./CommunityLinkPills.svelte";
+  import CommunityLinkTile from "./CommunityLinkTile.svelte";
   import CommunityCountryCard from "./CommunityCountryCard.svelte";
+  import CommunityScene from "./CommunityScene.svelte";
   import CommunityContentPool from "./CommunityContentPool.svelte";
   import CommunityLinkEditor from "./CommunityLinkEditor.svelte";
-  import { Globe, Pencil, Search, Users, Video } from "@lucide/svelte";
+  import { CalendarDays, ChevronRight, Search, Users } from "@lucide/svelte";
   import * as m from '#lib/paraglide/messages.js';
 
   // Sponsor mode (?sponsor=1): the visitor came to find an official to sponsor them for a VEKN ID —
@@ -33,7 +34,9 @@
   let loadError = $state<string | null>(null);
   let searchQuery = $state("");
   let pickedCountry = $state<string | null>(null);
-  // Codes whose expansion differs from the default (own and picked open).
+  let searching = $state(false);
+  let upcoming = $state(0);
+  // Sponsor mode only: codes whose expansion differs from the default (own open).
   let toggledCards = $state<Set<string>>(new Set());
   let selectedLanguages = $state<string[]>([]);
   let selectedMedia = $state<LinkMedia | null>(null);
@@ -46,7 +49,8 @@
   const isOwn = (e: LinkEntry) => e.user.uid === auth.user?.uid;
   const canPinContent = (e: LinkEntry) =>
     !e.link.moderation && linkPlacement(e.link) === "content" && canPromoteNational(ownCountry);
-  const canEdit = (e: LinkEntry) => isOwn(e) || canModerate(linkCountry(e)) || canPinContent(e);
+  const canEdit = (e: LinkEntry, curating = true) =>
+    isOwn(e) || (curating && (canModerate(linkCountry(e)) || canPinContent(e)));
 
   const pinScope = (l: CommunityLink) =>
     l.moderation === "global" || l.moderation === "national" ? l.moderation : null;
@@ -92,7 +96,6 @@
   // Officials carry contact info — gate it behind sign-in so it isn't shown directly to
   // logged-out visitors; the public projection still ships the data, this is a display-only gate.
   const showOfficials = $derived(auth.isAuthenticated);
-  const showLinks = $derived(!sponsorMode);
 
   function cardFor(code: string) {
     const inCountry = (e: LinkEntry) => (linkCountry(e) || "??") === code;
@@ -122,15 +125,31 @@
   });
 
   const ownCountry = $derived(auth.user?.country ?? null);
-  const displayedCards = $derived.by(() => {
-    if (sponsorMode) {
-      const own = ownCountry && officialsByCountry.has(ownCountry) ? [ownCountry] : null;
-      return (own ?? [...officialsByCountry.keys()].sort((a, b) =>
-        (countries[a]?.name || a).localeCompare(countries[b]?.name || b)
-      )).map(cardFor);
-    }
-    const codes = [ownCountry, pickedCountry].filter((c): c is string => !!c);
-    return [...new Set(codes)].map(cardFor);
+  const sponsorCards = $derived.by(() => {
+    if (!sponsorMode) return [];
+    const own = ownCountry && officialsByCountry.has(ownCountry) ? [ownCountry] : null;
+    return (own ?? [...officialsByCountry.keys()].sort((a, b) =>
+      (countries[a]?.name || a).localeCompare(countries[b]?.name || b)
+    )).map(cardFor);
+  });
+
+  const sceneCode = $derived(pickedCountry ?? ownCountry);
+  const scene = $derived(sceneCode ? cardFor(sceneCode) : null);
+  const reader = $derived(auth.user as UserListItem | null);
+  const readerLeads = $derived(!!auth.user?.roles?.some(r => r === "IC" || r === "NC" || r === "Prince"));
+  const suggestions = $derived.by(() => {
+    if (!sceneCode || !canPromoteNational(sceneCode)) return [];
+    const local = [...channelLinks.filter(e => linkCountry(e) === sceneCode),
+      ...contentLinks.filter(e => e.user.country === sceneCode)];
+    return local.slice(0, 3);
+  });
+
+  const topCountries = $derived.by(() => {
+    const weight = new Map<string, number>();
+    const add = (code: string | null) => { if (code && code !== sceneCode) weight.set(code, (weight.get(code) ?? 0) + 1); };
+    for (const e of [...nationalLinks, ...channelLinks]) add(linkCountry(e));
+    for (const o of officials) add(o.country);
+    return [...weight.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([code]) => code);
   });
 
   const poolLanguages = $derived.by(() => {
@@ -161,6 +180,8 @@
 
   async function loadData() {
     try {
+      const country = auth.user?.country;
+      upcoming = (await getFilteredTournaments({ tab: "upcoming", countries: country ? [country] : undefined }, 0, 1)).total;
       const allUsers = await getUserListItems();
       allUsersWithLinks = allUsers.filter(u => !u.deleted_at && u.community_links?.length);
       // Officials directory: NC/Prince reachable by contact info — independent of
@@ -179,8 +200,7 @@
     }
   }
 
-  const isExpanded = (code: string) =>
-    (code === ownCountry || code === pickedCountry) !== toggledCards.has(code);
+  const isExpanded = (code: string) => (code === ownCountry) !== toggledCards.has(code);
 
   function toggleCard(code: string) {
     const next = new Set(toggledCards);
@@ -232,11 +252,31 @@
     }
   }
 
+  async function pin(entry: LinkEntry) {
+    if (isOwn(entry)) {
+      const links = ownLinks.map(l => (l.url === entry.link.url ? { ...l, state: "national" } : l));
+      if (!(await updateProfile({ community_links: links }))) {
+        showToast({ type: "error", message: m.profile_save_error() });
+      }
+      return;
+    }
+    try {
+      await apiRequest(`/api/users/${entry.user.uid}/community-link-moderation`, {
+        method: "PATCH",
+        body: JSON.stringify({ url: entry.link.url, state: "national" }),
+      });
+      await loadData();
+    } catch (e: any) {
+      showToast({ type: "error", message: e.detail || m.community_moderation_failed() });
+    }
+  }
+
   let languageSeeded = false;
   $effect(() => {
-    if (languageSeeded || poolLanguages.length === 0) return;
+    if (languageSeeded || poolLanguages.length === 0 || auth.isLoading) return;
     languageSeeded = true;
-    if (poolLanguages.includes(getLocale())) selectedLanguages = [getLocale()];
+    const spoken = new Set([getLocale(), COUNTRY_LANGUAGE[ownCountry ?? ""]]);
+    selectedLanguages = poolLanguages.filter(l => spoken.has(l));
   });
 
   $effect(() => {
@@ -274,95 +314,126 @@
     </div>
   {/if}
 
-  {#if showLinks && globalLinks.length > 0}
-    <div class="bg-surface-card rounded-lg shadow border border-line p-5 mb-6">
-      <div class="flex items-center gap-2 mb-3">
-        <Globe class="w-5 h-5 text-accent" />
-        <h2 class="text-lg font-medium text-ink-strong">{m.community_global_resources()}</h2>
-      </div>
-      <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+  {#if sponsorMode}
+    <div class="mb-8 space-y-2">
+      {#each sponsorCards as card (card.code)}
+        <CommunityCountryCard
+          code={card.code}
+          name={card.name}
+          officials={card.officials}
+          isOwnCountry={card.code === ownCountry}
+          expanded={isExpanded(card.code)}
+          {showOfficials}
+          onToggle={() => toggleCard(card.code)}
+        />
+      {/each}
+    </div>
+  {:else}
+    <section class="mb-8" aria-labelledby="start-title">
+      <h2 id="start-title" class="text-lg font-medium text-ink-strong mb-3">{m.community_start_here()}</h2>
+      <div class="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 gap-2">
         {#each globalLinks as entry (entry.user.uid + entry.link.url)}
-          <div class="flex items-center gap-1">
-            <CommunityLinkPills links={[entry.link]} ownerName={entry.user.name} />
-            {#if canEdit(entry)}
-              <button type="button" onclick={() => { editing = entry; }}
-                aria-label={m.community_edit_link()}
-                class="grid place-items-center w-11 h-11 shrink-0 text-ink-faint hover:text-link transition-colors">
-                <Pencil class="w-4 h-4" />
-              </button>
-            {/if}
-          </div>
+          <CommunityLinkTile link={entry.link} ownerName={entry.user.name}
+            onEdit={canEdit(entry) ? () => { editing = entry; } : undefined} />
         {/each}
       </div>
-    </div>
-  {/if}
+      {#if upcoming > 0}
+        {@const country = ownCountry ? countries[ownCountry]?.name : null}
+        <a href="/tournaments" class="mt-2 flex items-center gap-3 p-3 min-h-14 rounded-lg bg-accent-strong text-white hover:opacity-90 transition-opacity">
+          <CalendarDays class="w-6 h-6 shrink-0" />
+          <span class="flex-1 min-w-0 flex flex-col">
+            <strong class="text-sm font-semibold">
+              {country
+                ? (upcoming === 1 ? m.community_tournaments_in_one({ count: "1", country }) : m.community_tournaments_in_many({ count: String(upcoming), country }))
+                : (upcoming === 1 ? m.community_tournaments_one({ count: "1" }) : m.community_tournaments_many({ count: String(upcoming) }))}
+            </strong>
+            <span class="text-sm opacity-90">{m.community_tournaments_hint()}</span>
+          </span>
+          <ChevronRight class="w-5 h-5 shrink-0" />
+        </a>
+      {/if}
+    </section>
 
-  <div class="mb-8 space-y-2">
-    {#each displayedCards as card (card.code)}
-      <CommunityCountryCard
-        code={card.code}
-        name={card.name}
-        pinned={card.pinned}
-        groups={card.groups}
-        officials={card.officials}
-        isOwnCountry={card.code === ownCountry}
-        expanded={isExpanded(card.code)}
-        {showLinks}
-        {showOfficials}
-        canPromoteNational={canPromoteNational(card.code)}
-        {canEdit}
-        onToggle={() => toggleCard(card.code)}
-        onEdit={(entry) => { editing = entry; }}
-      />
-    {/each}
+    {#if scene}
+      {#key scene.code}
+        <CommunityScene
+          code={scene.code}
+          name={scene.name}
+          pinned={scene.pinned}
+          groups={scene.groups}
+          officials={scene.officials}
+          {suggestions}
+          {reader}
+          {readerLeads}
+          visiting={scene.code !== ownCountry}
+          {showOfficials}
+          canCurate={canPromoteNational(scene.code)}
+          {canEdit}
+          onEdit={(entry) => { editing = entry; }}
+          onPin={pin}
+          onBack={() => { pickedCountry = null; }}
+        />
+      {/key}
+    {/if}
 
-    <div class="relative">
-      <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-faint" />
-      <input
-        type="text"
-        bind:value={searchQuery}
-        placeholder={m.community_search_countries()}
-        class="w-full pl-9 pr-3 py-2 border border-line-strong rounded-lg bg-surface-card text-ink-bright text-sm focus:ring-2 focus:ring-accent focus:border-transparent"
-      />
-      {#if searchMatches.length > 0}
-        <div class="absolute z-10 w-full mt-1 bg-surface-card border border-line-strong rounded-lg shadow-lg max-h-60 overflow-auto">
-          {#each searchMatches as match}
-            <button
-              onclick={() => { pickedCountry = match.code; searchQuery = ""; }}
-              class="w-full flex items-center gap-2 px-3 min-h-11 text-left text-sm text-ink-bright hover:bg-surface-muted transition-colors"
-            >
-              <span>{getCountryFlag(match.code)}</span>
-              <span>{match.name}</span>
-            </button>
-          {/each}
+    <section class="mb-8" aria-labelledby="countries-title">
+      <h2 id="countries-title" class="text-lg font-medium text-ink-strong mb-3">{m.community_other_countries()}</h2>
+      <div class="flex flex-wrap items-center gap-2">
+        {#each topCountries as code (code)}
+          <button type="button" onclick={() => { pickedCountry = code === ownCountry ? null : code; }}
+            class="px-3 min-h-11 rounded-full text-sm font-medium bg-surface-hover text-ink hover:bg-surface-active transition-colors">
+            <span aria-hidden="true">{getCountryFlag(code)}</span> {countries[code]?.name || code}
+          </button>
+        {/each}
+        <button type="button" onclick={() => { searching = !searching; }} aria-expanded={searching}
+          aria-label={m.community_search_all_countries()}
+          class="grid place-items-center w-11 h-11 rounded-full bg-surface-hover text-ink hover:bg-surface-active transition-colors">
+          <Search class="w-4 h-4" />
+        </button>
+      </div>
+      {#if searching}
+        <div class="relative mt-2">
+          <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-faint" />
+          <!-- svelte-ignore a11y_autofocus -->
+          <input
+            type="text"
+            bind:value={searchQuery}
+            autofocus
+            placeholder={m.community_search_countries()}
+            class="w-full pl-9 pr-3 min-h-11 border border-line-strong rounded-lg bg-surface-card text-ink-bright text-sm focus:ring-2 focus:ring-accent focus:border-transparent"
+          />
+          {#if searchMatches.length > 0}
+            <div class="absolute z-10 w-full mt-1 bg-surface-card border border-line-strong rounded-lg shadow-lg max-h-60 overflow-auto">
+              {#each searchMatches as match}
+                <button
+                  onclick={() => { pickedCountry = match.code === ownCountry ? null : match.code; searchQuery = ""; searching = false; }}
+                  class="w-full flex items-center gap-2 px-3 min-h-11 text-left text-sm text-ink-bright hover:bg-surface-muted transition-colors"
+                >
+                  <span>{getCountryFlag(match.code)}</span>
+                  <span>{match.name}</span>
+                </button>
+              {/each}
+            </div>
+          {/if}
         </div>
       {/if}
-    </div>
-  </div>
+    </section>
 
-  {#if showLinks}
-    <div class="mb-8">
-      <div class="flex items-center gap-2 mb-3">
-        <Video class="w-5 h-5 text-accent" />
-        <h2 class="text-lg font-medium text-ink-strong">{m.community_section_content()}</h2>
-      </div>
-
-      <CommunityContentPool
-        items={poolItems}
-        languages={poolLanguages}
-        mediaKinds={reference.mediaKinds}
-        {selectedLanguages}
-        {selectedMedia}
-        {canEdit}
-        onToggleLanguage={toggleLanguage}
-        onSelectMedia={(kind) => { selectedMedia = kind; }}
-        onClearFilters={() => { selectedLanguages = []; selectedMedia = null; }}
-        onEdit={(entry) => { editing = entry; }}
-      />
-    </div>
+    <CommunityContentPool
+      items={poolItems}
+      languages={poolLanguages}
+      mediaKinds={reference.mediaKinds}
+      {selectedLanguages}
+      {selectedMedia}
+      canEdit={(entry) => canEdit(entry)}
+      onToggleLanguage={toggleLanguage}
+      onSelectMedia={(kind) => { selectedMedia = kind; }}
+      onClearFilters={() => { selectedLanguages = []; selectedMedia = null; }}
+      onEdit={(entry) => { editing = entry; }}
+    />
   {/if}
 
-  {#if displayedCards.length === 0 && globalLinks.length === 0 && poolItems.length === 0}
+  {#if sponsorMode && sponsorCards.length === 0}
     <div class="text-center py-12">
       <Users class="mx-auto h-12 w-12 text-ink-faint mb-4" />
       <h3 class="text-lg font-medium text-ink-strong mb-2">{m.community_no_officials()}</h3>

@@ -24,12 +24,14 @@ logger = logging.getLogger(__name__)
 _engine = PyEngine()
 
 MAX_LANGUAGES = 5
+MAX_NOTE = 80
 
 
 class CommunityLinkInput(msgspec.Struct):
     type: str
     url: str
     label: str = ""
+    note: str = ""
     languages: list[str] = []
     country: str | None = None
     state: str | None = None
@@ -165,6 +167,7 @@ def build_link(
         type=link_type,
         url=data.url,
         label=validated_label(data.label, prior),
+        note=validated_note(data.note),
         languages=languages,
         country=country,
         moderation=mod,
@@ -210,6 +213,15 @@ def validated_label(raw: str, prior: CommunityLink | None) -> str:
             status_code=422, detail="Give the link a name people will recognise"
         )
     return label
+
+
+def validated_note(raw: str) -> str:
+    note = raw.strip()
+    if len(note) > MAX_NOTE:
+        raise HTTPException(
+            status_code=422, detail=f"Keep the note under {MAX_NOTE} characters"
+        )
+    return note
 
 
 def validated_languages(

@@ -38,8 +38,9 @@ ALLOWED = {
     "frontend/src/lib/roles.ts": "badge classes, labels, filter expansion",
     "frontend/src/lib/db.ts": "role filter expansion",
     "frontend/src/lib/displayContext.ts": "role filter expansion",
-    "frontend/src/lib/components/CommunityTab.svelte": "official sort order + directory",
+    "frontend/src/lib/components/CommunityTab.svelte": "official order + directory, who leads the scene",
     "frontend/src/lib/components/CommunityCountryCard.svelte": "official badges + NC-before-Princes grouping",
+    "frontend/src/lib/components/CommunityScene.svelte": "which official leads the local scene",
     "frontend/src/routes/profile/ProfileContact.svelte": "which contact-visibility note to show",
 }
 

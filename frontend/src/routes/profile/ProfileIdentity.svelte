@@ -192,7 +192,7 @@
   </div>
 
   <div>
-    <label for="edit-city" class="block text-sm font-medium text-ink-muted mb-1">{m.common_city()}</label>
+    <label for="edit-city" class="block text-sm font-medium text-ink-muted mb-1">{m.city_nearest()}</label>
     <CityAutocomplete id="edit-city" bind:value={editCity} bind:geonameId={editCityGeonameId} countryCode={editCountry} disabled={!editCountry} onselect={handleCitySelect} />
     {#if !editCountry}
       <p class="mt-1 text-xs text-ink-faint">{m.city_select_country_first()}</p>

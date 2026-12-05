@@ -350,6 +350,7 @@ USER = {
             "url": "https://discord.gg/vampire-the-eternal-struggle-official-887471681277399091",
             "type": "discord",
             "label": "VTES Discord",
+            "note": "The main community hangout",
             "country": "GB",
             "languages": [],
             "moderation": "global",

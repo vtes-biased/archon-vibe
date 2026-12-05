@@ -60,6 +60,12 @@ ALLOW = {
         "a native <details>: closed it is an icon, open it floats over the row beside it"
     ),
     "frontend/src/routes/rankings/+page.svelte": "pagination arrows, not a disclosure",
+    "frontend/src/lib/components/CommunityTab.svelte": (
+        "a link row's trailing arrow, not a disclosure"
+    ),
+    "frontend/src/lib/components/CommunityScene.svelte": (
+        "a link row's trailing arrow, not a disclosure"
+    ),
     "frontend/src/routes/tournaments/[uid]/TableRoomsEditor.svelte": (
         "row reorder arrows, not a disclosure"
     ),

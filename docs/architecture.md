@@ -885,7 +885,8 @@ upload also resolves any open signature request in the same write.
 Member-contributed links to external community resources, with moderator
 oversight. `community_links` is a field on `User`, defaulting to `[]`.
 
-`CommunityLink`: `type`, `url`, `label`, `languages` (ISO 639-1, capped at 5),
+`CommunityLink`: `type`, `url`, `label`, `note` (one line under the name, at most
+80 characters), `languages` (ISO 639-1, capped at 5),
 `country`, `placement`, and `moderation` — **one value, not a record**: `hidden`, `national`
 (NC) or `global` (IC), null when no moderator has acted. Who moderated and when
 is logged, never stored: nothing read it back, and an audit field on a synced
@@ -945,19 +946,21 @@ the owner's otherwise.
 
 **Placement follows the pins, not the platform**, because platform does not
 determine function: an NC's Instagram is an announcements channel and a player's
-is content. A global pin puts a link in the Global card and a national pin in its
-country's card whatever its platform; only an unpinned link falls back to its
-placement, a channel into its country's card and content into the pool. The page
-shows the Global card, the reader's country, a country search that materializes
-one further card, and the content pool filtered by a language multiselect —
-seeded once from the reader's locale, never re-asserted — and a media facet.
-Officials sit inside their country's card, behind sign-in, the NCs open and the
-Princes folded behind their count — a visitor came for the coordinator, and a
-country with a dozen Princes buries them. A card with nothing
-pinned and no groups says so to whoever can pin there, since getting each NC to
-pin a few links is what actually launches the page. `?sponsor=1` hides every link
-section and narrows the cards to the visitor's country, falling back to every
-country with a reachable official.
+is content. A global pin puts a link in **Start here** and a national pin at the
+head of its country's scene whatever its placement; only an unpinned link falls
+back to its placement, a channel into its country's scene and content into the
+pool. The page shows Start here, one scene — the reader's country, or the one they
+picked from Other countries (the three with most links and officials, plus a
+search) — and the content pool, filtered by media and by languages seeded once
+from the reader's locale and country language, never re-asserted
+([design](design.md#community-page)). A scene's lead contact is the Prince nearest
+the reader's city within 100 km, measured on GeoNames coordinates, for a reader
+holding no official role; otherwise, or with no such Prince, the NC. Officials and
+their contact details sit behind sign-in. A curator whose scene has nothing pinned
+is offered its country's links to pin, since getting each NC to pin a few links is
+what actually launches the page. `?sponsor=1` hides every link section and narrows
+the officials cards to the visitor's country, falling back to every country with a
+reachable official.
 
 A content link must declare a language, since the pool filters on one. A
 language-less link predating that rule may be resubmitted unchanged — the whole

@@ -1,43 +1,28 @@
 <script lang="ts">
   import Badge from "#lib/components/Badge.svelte";
-  import CommunityLinkPills from "./CommunityLinkPills.svelte";
   import DiscordContact from "./DiscordContact.svelte";
   import { deobfuscateContact } from "#lib/contact.ts";
   import { getCountryFlag } from "#lib/geonames.ts";
   import { getRoleTone } from "#lib/roles.ts";
-  import type { CommunityLink } from "#lib/types.ts";
   import type { UserListItem } from "#lib/db.ts";
-  import { ChevronDown, ChevronRight, Pencil } from "@lucide/svelte";
+  import { ChevronDown, ChevronRight } from "@lucide/svelte";
   import FoldableSection from "#lib/components/FoldableSection.svelte";
   import * as m from '#lib/paraglide/messages.js';
-
-  interface LinkEntry { user: UserListItem; link: CommunityLink }
 
   interface Props {
     code: string;
     name: string;
-    pinned: LinkEntry[];
-    groups: LinkEntry[];
     officials: UserListItem[];
     isOwnCountry: boolean;
     expanded: boolean;
-    showLinks: boolean;
     showOfficials: boolean;
-    canPromoteNational: boolean;
-    canEdit: (entry: LinkEntry) => boolean;
     onToggle: () => void;
-    onEdit: (entry: LinkEntry) => void;
   }
   let {
-    code, name, pinned, groups, officials, isOwnCountry, expanded, showLinks,
-    showOfficials, canPromoteNational, canEdit,
-    onToggle, onEdit,
+    code, name, officials, isOwnCountry, expanded, showOfficials, onToggle,
   }: Props = $props();
 
-  const count = $derived(
-    (showLinks ? pinned.length + groups.length : 0) + (showOfficials ? officials.length : 0)
-  );
-  const curatorPrompt = $derived(showLinks && canPromoteNational && pinned.length === 0 && groups.length === 0);
+  const count = $derived(showOfficials ? officials.length : 0);
 
   const coordinators = $derived(officials.filter(o => o.roles?.includes("NC")));
   const princes = $derived(officials.filter(o => !o.roles?.includes("NC")));
@@ -75,23 +60,6 @@
   </div>
 {/snippet}
 
-{#snippet entries(list: LinkEntry[])}
-  <div class="flex flex-wrap gap-2">
-    {#each list as entry (entry.user.uid + entry.link.url)}
-      <div class="flex items-center gap-1">
-        <CommunityLinkPills links={[entry.link]} ownerName={entry.user.name} />
-        {#if canEdit(entry)}
-          <button type="button" onclick={() => onEdit(entry)}
-            aria-label={m.community_edit_link()}
-            class="grid place-items-center w-11 h-11 shrink-0 text-ink-faint hover:text-link transition-colors">
-            <Pencil class="w-4 h-4" />
-          </button>
-        {/if}
-      </div>
-    {/each}
-  </div>
-{/snippet}
-
 <div class="bg-surface-card rounded-lg shadow border border-line overflow-hidden">
   <button
     onclick={onToggle}
@@ -114,26 +82,6 @@
 
   {#if expanded}
     <div class="border-t border-line divide-y divide-line/50">
-      {#if showLinks && pinned.length > 0}
-        <div class="p-4 space-y-2">
-          <h3 class="text-sm font-medium text-ink-strong">{m.community_card_pinned()}</h3>
-          {@render entries(pinned)}
-        </div>
-      {/if}
-
-      {#if showLinks && groups.length > 0}
-        <div class="p-4 space-y-2">
-          <h3 class="text-sm font-medium text-ink-strong">{m.community_card_groups()}</h3>
-          {@render entries(groups)}
-        </div>
-      {/if}
-
-      {#if curatorPrompt}
-        <div class="p-4">
-          <p class="p-3 rounded border text-sm banner-info">{m.community_curator_empty_prompt({ country: name })}</p>
-        </div>
-      {/if}
-
       {#if showOfficials && officials.length > 0}
         <div class="p-4 space-y-2">
           <h3 class="text-sm font-medium text-ink-strong">{m.community_card_officials()}</h3>

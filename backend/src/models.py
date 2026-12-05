@@ -159,6 +159,10 @@ class CommunityLink(msgspec.Struct, kw_only=True, frozen=True):
     type: CommunityLinkType
     url: str
     label: str = ""
+    note: Annotated[
+        str,
+        msgspec.Meta(description="One line on what the link is for, under its name."),
+    ] = ""
     languages: Annotated[
         list[str],
         msgspec.Meta(

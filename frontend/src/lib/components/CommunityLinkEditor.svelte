@@ -54,10 +54,11 @@
   let type = $state<CommunityLinkType>(original?.type ?? "website");
   let url = $state(original?.url ?? "");
   let label = $state(original?.label ?? "");
+  let note = $state(original?.note ?? "");
   // svelte-ignore state_referenced_locally
   let languages = $state<string[]>([...(original?.languages ?? (original ? [] : [defaultLanguage]))]);
   // svelte-ignore state_referenced_locally
-  let country = $state(original?.country ?? currentOwner?.country ?? "");
+  let country = $state(original?.country ?? currentOwner?.country ?? getAuthState().user?.country ?? "");
   let placement = $state<LinkPlacement | null>(original ? linkPlacement(original) : null);
   let choosing = $state(false);
   let newOwner = $state<Owner | null>(null);
@@ -164,6 +165,7 @@
         type,
         url: url.trim(),
         label: label.trim(),
+        note: note.trim(),
         languages: placement === "profile" ? [] : languages,
         country: isChannel ? country || null : null,
         placement,
@@ -234,6 +236,12 @@
           {#if touched && nameMissing}
             <p class="mt-1 text-xs text-link">{m.community_link_name_required()}</p>
           {/if}
+        </div>
+
+        <div>
+          <label for="link-note" class="block text-sm font-medium text-ink-muted mb-1">{m.community_link_note()}</label>
+          <input id="link-note" type="text" bind:value={note} maxlength="80" class={inputClass} />
+          <p class="mt-1 text-xs text-ink-faint">{m.community_link_note_hint()}</p>
         </div>
 
         {#if showChoice}

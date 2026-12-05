@@ -407,7 +407,7 @@
           for="edit-city"
           class="block text-sm font-medium text-ink-muted mb-1"
         >
-          {m.common_city()}
+          {m.city_nearest()}
         </label>
         <CityAutocomplete
           id="edit-city"

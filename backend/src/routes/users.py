@@ -381,6 +381,7 @@ class LinkEditRequest(msgspec.Struct):
     country: str | None = None
     state: str | None = None
     placement: str | None = None
+    note: str | None = None
     owner_uid: str | None = None
 
 
@@ -436,6 +437,9 @@ async def edit_community_link(
         label=prior.label
         if data.label is None
         else community_links.validated_label(data.label, prior),
+        note=prior.note
+        if data.note is None
+        else community_links.validated_note(data.note),
         languages=languages,
         country=country,
         moderation=mod,
