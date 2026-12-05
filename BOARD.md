@@ -24,5 +24,4 @@ the docs; asks live here. Bulky context for an in-flight line goes in
 
 Board changes ride the commit that earns them.
 
-- Give Community link tiles server-side cached `og:image` thumbnails, fetched through the SSRF-guarded link preview module into a binary-asset side table, shown as the content cover cards' cover and the tiles' icon, with the styled platform fallback kept for missing images and offline mode. Done when existing links are backfilled or lazily cached without broken images in both themes on mobile and desktop, `mise run test` passes, and `docs/architecture.md`, `docs/hazards.md` and `docs/sync.md` are updated.
 - Once the link model is live, curate production's community links through the editor: mark personal profiles (vtesdecks users, personal Instagram/X) as profile links, retype the vtesdecks and urbanarcanegames links filed as Discord, untag VTES Discord and r/VTES from `fr`, and move each of the three shared sites (forum.vekn.de, vtes.es, ec27.vtes.de) to one owner. Done when no two members list one site and no personal profile shows on the Community tab.

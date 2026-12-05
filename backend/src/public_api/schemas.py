@@ -106,6 +106,7 @@ _API_NOTES = {
         "city": _CITY_NOTE,
         "city_geoname_id": _CITY_NOTE,
     },
+    "CommunityLink": {"thumbnail": "Append it to this API's base URL."},
 }
 
 

@@ -239,7 +239,7 @@ being none to capture).
 what a sentinel like an empty `rank` means — and `schema_components()` carries it
 into the reference, so pruning a field takes its documentation with it and the two
 cannot drift. `schemas.py` adds only what is true of *this API* rather than of
-the stored field — that `banner_path` is relative to the API's base URL, that
+the stored field — that `banner_path` and a link's `thumbnail` are relative to the API's base URL, that
 `vekn_id` is the only way to address a member here — and **appends** it rather
 than replacing the field's own sentence, which is what kept the two from saying
 the same thing twice. Those few remain keyed by component and field name, so
@@ -390,9 +390,10 @@ whole process rather than serve on doubled budgets. A streaming route is one tha
 declares the stream budget itself — **a new streaming route must declare it** or it
 is throttled as a lookup ([access](access.md#deployment-gate)).
 
-Three locations are proxied to the **app** rather than the API process:
+Four locations are proxied to the **app** rather than the API process:
 `/oauth/token` and `/oauth/revoke`, so minting, revoking and reading share a
-hostname, and the tournament banner path, so `banner_path` resolves. All three
+hostname, the tournament banner path, so `banner_path` resolves, and the link
+preview path, so a community link's `thumbnail` does. All four
 keep the app's path verbatim; a rewrite here would be a second place to change
 when any of them moves.
 

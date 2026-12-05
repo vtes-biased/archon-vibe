@@ -19,6 +19,7 @@ from ...community_links import (
     build_link,
     claimed_by,
     link_key,
+    refresh_thumbnails,
     refuse_claimed,
 )
 from ...db import (
@@ -176,6 +177,8 @@ async def update_current_user(
 
     bd = await save_user(user)
     broadcast_precomputed(bd)
+    if data.community_links is not None:
+        refresh_thumbnails(user.uid)
 
     user.calendar_token = await get_calendar_token(user.uid)
     user.agenda_hidden, user.agenda_added = await get_agenda(user.uid)

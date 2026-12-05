@@ -41,7 +41,8 @@ server {
   }
 
   # Proxied to the app, at the app's own path: a third party never types a
-  # second hostname, and a rewritten path here would drift from `banner_path`.
+  # second hostname, and a rewritten path here would drift from `banner_path`
+  # and a link's `thumbnail`.
 {% for path in ("= /oauth/token", "= /oauth/revoke") %}
   location {{ path }} {
     limit_req zone={{ zone }}_token burst=5 nodelay;
@@ -49,6 +50,10 @@ server {
   }
 {% endfor %}
   location ~ ^/api/tournaments/[0-9a-fA-F-]+/banner$ {
+    limit_req zone={{ zone }}_read burst=100 nodelay;
+    proxy_pass http://127.0.0.1:{{ backend_port }};
+  }
+  location ~ ^/api/link-thumbnails/[0-9a-f]+$ {
     limit_req zone={{ zone }}_read burst=100 nodelay;
     proxy_pass http://127.0.0.1:{{ backend_port }};
   }

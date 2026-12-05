@@ -178,6 +178,10 @@ class CommunityLink(msgspec.Struct, kw_only=True, frozen=True):
             "owner's country."
         ),
     ] = None
+    thumbnail: Annotated[
+        str | None,
+        msgspec.Meta(description="Served path of the link's preview image, if any."),
+    ] = None
     placement: Annotated[
         LinkPlacement | None,
         msgspec.Meta(

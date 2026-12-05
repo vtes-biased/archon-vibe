@@ -21,6 +21,7 @@ dependencies = [
     "krcg>=5.12",
     "fpdf2>=2.8.8",
     "litestar>=2.18",
+    "pillow>=13.0",
 ]
 
 [build-system]

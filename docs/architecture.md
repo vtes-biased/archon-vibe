@@ -812,6 +812,7 @@ a short TTL. No client-side cache-busting is needed.
 | User avatar | `avatars` | `avatar_path` | member | `POST/GET/DELETE /api/users/{uid}/avatar` |
 | Tournament banner | `banners` | `banner_path` | public | `POST/GET/DELETE /api/tournaments/{uid}/banner` |
 | Promo image | `promo_images` | `image_path` | public, **unauthenticated** GET | `POST/GET/DELETE /api/promos/{uid}/image` |
+| Link preview | `link_thumbnails` | a community link's `thumbnail` | public, **unauthenticated** GET | `GET /api/link-thumbnails/{key}` |
 
 URL shape `/api/{users|tournaments|promos}/{uid}/{avatar|banner|image}?v=<epoch-ms>`.
 `banner_path` is public so it can serve as the `og:image` for share links.
@@ -1010,7 +1011,21 @@ identity moderation is keyed on, and rewriting it would let a moderator point a
 member's link somewhere else.
 
 `GET /auth/me/link-title` reads the target's `og:title`, else its `<title>`, to
-seed an editable name. It is the only place the server fetches an address a
+seed an editable name.
+
+**A content link carries its site's preview image.** After a save that touches
+links — the owner's, or a member's link filed by an official — the server fetches
+the page's `og:image` (else `twitter:image`) for every content link without one,
+stores it shrunk to a 480 px WebP in `link_thumbnails` keyed by a hash of the
+link's site, and saves the owner again with the versioned path in `thumbnail`.
+Edits and moves keep it, the site being the same. Channels and profiles get none
+and lose any they had: Discord and WhatsApp serve one generic banner for every
+invite, worse than the platform's mark. The nightly purge job fetches what is
+still missing — the backfill, and the retry for a site that was down — then drops
+images no link points at. Tiles show the image as the cover and the row's icon,
+and fall back to the platform's tone and mark when there is none or it fails to
+load; the service worker leaves these URLs to the HTTP cache, so offline shows the
+ones already seen. These, with the title, are the only fetches of an address a
 member typed, and `link_preview.py` holds the guards
 ([hazards](hazards.md#outbound-fetches)).
 

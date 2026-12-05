@@ -29,6 +29,7 @@ export interface CommunityLink {
   url: string;
   label: string;
   note?: string;
+  thumbnail?: string | null;
   languages?: string[]; // ISO 639-1 codes; empty/absent = shows under every filter
   country?: string | null; // a channel's served country, a content link's pinning one; absent = the owner's
   moderation?: LinkModeration | null;

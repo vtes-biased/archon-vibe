@@ -28,7 +28,7 @@ from litestar.status_codes import HTTP_500_INTERNAL_SERVER_ERROR
 # Before the local imports: several of them read their env at import.
 load_dotenv()
 
-from . import http_client
+from . import community_links, http_client
 from .broadcast import (
     SSEConnection,
     _sse_connections,
@@ -46,6 +46,7 @@ from .db import (
     close_db,
     compute_access_version,
     delete_sanction_hard,
+    get_community_link_holders,
     get_connection,
     get_expired_sanctions,
     get_league_public_projection,
@@ -55,6 +56,7 @@ from .db import (
     get_tournament_uid_by_archon_uid,
     get_user_by_uid,
     init_db,
+    prune_link_thumbnails,
     purge_deleted_objects,
     save_sanction,
     stream_objects_new,
@@ -88,6 +90,7 @@ from .routes import (
     calendar,
     feedback,
     leagues,
+    link_thumbnails,
     nda,
     oauth,
     promos,
@@ -217,11 +220,22 @@ async def run_snapshot_generation() -> None:
 
 
 async def run_purge_deleted_objects() -> None:
-    """Hard-delete objects that were soft-deleted more than 30 days ago."""
+    """Hard-delete objects that were soft-deleted more than 30 days ago, fetch the
+    link preview images still missing and drop those no live link points at."""
     try:
         count = await purge_deleted_objects(days=30)
         if count:
             logger.info(f"Purged {count} soft-deleted objects")
+        await community_links.refresh_all_thumbnails()
+        keep = [
+            community_links.thumbnail_key(link.url)
+            for holder in await get_community_link_holders()
+            for link in holder.community_links
+            if link.thumbnail
+        ]
+        dropped = await prune_link_thumbnails(keep)
+        if dropped:
+            logger.info(f"Pruned {dropped} unused link thumbnails")
     except Exception as e:
         logger.error(f"Error purging deleted objects: {e}", exc_info=True)
 
@@ -1144,6 +1158,7 @@ app = Litestar(
         oauth.router,
         leagues.router,
         promos.router,
+        link_thumbnails.router,
         calendar.router,
         push.router,
         feedback.router,

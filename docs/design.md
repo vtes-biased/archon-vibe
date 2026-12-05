@@ -573,7 +573,8 @@ subtitle under a title, which only restated it.
 its owner's note, else the platform. Tiles sit in a grid sized by **container queries**, so a
 tile set in a narrow column — a guide mockup — lays out as on a phone: one column,
 up to three when wide. Content tiles are rows when narrow and **cover cards** when
-wide, the cover being the platform's tone and mark; the switch is the width, never a
+wide, the cover being the site's own preview image, else the platform's tone and
+mark; the switch is the width, never a
 toggle, because the filters already fill the bar.
 
 **A scene leads with a person.** A player sees the Prince nearest their city first

@@ -968,6 +968,7 @@ Not all persistent server state flows through the projection pipeline.
 |---|---|
 | `avatars`, `banners` | binary blobs, served directly with a path string on the object |
 | `promo_images` | same, but served unauthenticated and cached cache-first by the service worker for offline raffle display |
+| `link_thumbnails` | same, keyed by the link's site; the server sets a content link's `thumbnail` path in a save of its own after the member's, so the image arrives as a second user broadcast |
 | `push_subscriptions` | send credentials — routing them through the pipeline would broadcast per-device push endpoints to every client |
 | `oauth_*` | OAuth state and token management |
 | `promo_ledger` | append-mostly inventory audit trail, officials-only, online-only back office |

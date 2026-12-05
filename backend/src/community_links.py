@@ -1,13 +1,18 @@
 """The rules a community link obeys, whoever writes it: its owner, a moderator,
 or an official filing it for a member."""
 
+import asyncio
+import hashlib
 import logging
+from datetime import UTC, datetime
 
 import msgspec
 from archon_engine import PyEngine
 from litestar.exceptions import HTTPException
 
 from . import db, permissions
+from .broadcast import broadcast_precomputed
+from .link_preview import LinkPreviewError, fetch_link_image
 from .models import (
     LINK_BARE_NAMES,
     LINK_DEFAULT_PLACEMENT,
@@ -40,6 +45,70 @@ class CommunityLinkInput(msgspec.Struct):
 
 def link_key(url: str) -> str:
     return _engine.community_link_key(url)
+
+
+def thumbnail_key(url: str) -> str:
+    return hashlib.sha256(link_key(url).encode()).hexdigest()[:20]
+
+
+_refreshing: set[asyncio.Task] = set()
+
+
+def refresh_thumbnails(owner_uid: str) -> None:
+    """After the save that called this, fetch the preview image of every content
+    link of `owner_uid` that has none, and drop it from links that are no longer
+    content."""
+    task = asyncio.create_task(_refresh_thumbnails(owner_uid))
+    _refreshing.add(task)
+    task.add_done_callback(_refreshing.discard)
+
+
+def _wants_thumbnail(link: CommunityLink) -> bool:
+    return placement_of(link) is LinkPlacement.CONTENT
+
+
+async def refresh_all_thumbnails() -> None:
+    for holder in await db.get_community_link_holders():
+        await _refresh_thumbnails(holder.uid)
+
+
+async def _refresh_thumbnails(owner_uid: str) -> None:
+    owner = await db.get_user_by_uid(owner_uid)
+    if owner is None:
+        return
+    paths: dict[str, str | None] = {}
+    for link in owner.community_links:
+        if not _wants_thumbnail(link):
+            if link.thumbnail:
+                paths[link.url] = None
+            continue
+        if link.thumbnail:
+            continue
+        try:
+            image = await fetch_link_image(link.url)
+        except LinkPreviewError as e:
+            logger.info(f"No thumbnail for {link.url}: {e}")
+            continue
+        if image is None:
+            continue
+        key = thumbnail_key(link.url)
+        await db.upsert_link_thumbnail(key, image)
+        version = int(datetime.now(UTC).timestamp() * 1000)
+        paths[link.url] = f"/api/link-thumbnails/{key}?v={version}"
+    if not paths:
+        return
+    # Re-read after the fetches: an edit saved meanwhile must not be reverted.
+    owner = await db.get_user_by_uid(owner_uid)
+    if owner is None:
+        return
+    owner.community_links = [
+        msgspec.structs.replace(link, thumbnail=paths[link.url])
+        if link.url in paths and _wants_thumbnail(link) == (link.thumbnail is None)
+        else link
+        for link in owner.community_links
+    ]
+    owner.modified = datetime.now(UTC)
+    broadcast_precomputed(await db.save_user(owner))
 
 
 def placement_of(link: CommunityLink) -> LinkPlacement:
@@ -168,6 +237,7 @@ def build_link(
         url=data.url,
         label=validated_label(data.label, prior),
         note=validated_note(data.note),
+        thumbnail=prior.thumbnail if prior else None,
         languages=languages,
         country=country,
         moderation=mod,

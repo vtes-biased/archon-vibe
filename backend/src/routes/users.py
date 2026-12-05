@@ -521,6 +521,7 @@ async def add_community_link_for_member(
     target.community_links = [*target.community_links, link]
     target.modified = datetime.now(UTC)
     broadcast_precomputed(await db_save_user(target))
+    community_links.refresh_thumbnails(target.uid)
     return Response(
         content=msgspec.json.encode(link),
         media_type="application/json",

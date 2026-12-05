@@ -19,18 +19,28 @@
   );
   const second = $derived(detail ?? (link.note || LABELS[link.type]));
   const pinned = $derived(link.moderation === "national");
+  let broken = $state(false);
+  const image = $derived(broken ? null : link.thumbnail ?? null);
 </script>
 
 <div class="relative flex {cover ? '@xl:flex-col' : ''} items-stretch rounded-lg border border-line bg-surface-card hover:border-line-strong transition-colors overflow-hidden">
   <a href={link.url} target="_blank" rel="noopener noreferrer"
     class="flex-1 min-w-0 flex {cover ? '@xl:flex-col @xl:items-stretch' : ''} items-center gap-3 p-2.5 min-h-14 focus-visible:outline-2 focus-visible:outline-accent">
     {#if cover}
-      <span class="hidden @xl:grid place-items-center aspect-[1.91/1] -m-2.5 mb-0 {COLORS[link.type]}" aria-hidden="true">
-        <CommunityLinkIcon type={link.type} class="w-10 h-10 opacity-80" />
+      <span class="hidden @xl:grid place-items-center aspect-[1.91/1] -m-2.5 mb-0 overflow-hidden {COLORS[link.type]}" aria-hidden="true">
+        {#if image}
+          <img src={image} alt="" loading="lazy" onerror={() => { broken = true; }} class="w-full h-full object-cover" />
+        {:else}
+          <CommunityLinkIcon type={link.type} class="w-10 h-10 opacity-80" />
+        {/if}
       </span>
     {/if}
-    <span class="{cover ? '@xl:hidden' : ''} grid place-items-center w-10 h-10 shrink-0 rounded-md {COLORS[link.type]}" aria-hidden="true">
-      <CommunityLinkIcon type={link.type} class="w-5 h-5" />
+    <span class="{cover ? '@xl:hidden' : ''} grid place-items-center w-10 h-10 shrink-0 rounded-md overflow-hidden {COLORS[link.type]}" aria-hidden="true">
+      {#if image}
+        <img src={image} alt="" loading="lazy" onerror={() => { broken = true; }} class="w-full h-full object-cover" />
+      {:else}
+        <CommunityLinkIcon type={link.type} class="w-5 h-5" />
+      {/if}
     </span>
     <span class="min-w-0 flex flex-col {onEdit ? 'pr-9' : ''}">
       <span class="flex items-center gap-1 text-sm font-medium text-ink-strong">

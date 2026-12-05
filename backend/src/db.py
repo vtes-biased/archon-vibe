@@ -1513,6 +1513,37 @@ async def upsert_avatar(
         )
 
 
+async def upsert_link_thumbnail(key: str, data: bytes) -> None:
+    async with get_connection() as conn:
+        await conn.execute(
+            """
+            INSERT INTO link_thumbnails (key, data, content_type, updated_at)
+            VALUES (%s, %s, 'image/webp', CURRENT_TIMESTAMP)
+            ON CONFLICT (key) DO UPDATE SET
+                data = EXCLUDED.data,
+                updated_at = CURRENT_TIMESTAMP
+            """,
+            (key, data),
+        )
+
+
+async def get_link_thumbnail(key: str) -> tuple[bytes, str] | None:
+    async with get_connection() as conn:
+        result = await conn.execute(
+            "SELECT data, content_type FROM link_thumbnails WHERE key = %s", (key,)
+        )
+        row = await result.fetchone()
+    return (row[0], row[1]) if row else None
+
+
+async def prune_link_thumbnails(keep: list[str]) -> int:
+    async with get_connection() as conn:
+        result = await conn.execute(
+            "DELETE FROM link_thumbnails WHERE NOT (key = ANY(%s))", (keep,)
+        )
+    return result.rowcount
+
+
 async def get_avatar(user_uid: str) -> tuple[bytes, str] | None:
     async with get_connection() as conn:
         result = await conn.execute(

@@ -508,26 +508,32 @@ its item at open time.
 
 ## Outbound fetches
 
-**`GET /auth/me/link-title` fetches an address a member typed** — the only place
-the server does, every other outbound call naming a hard-coded host.
-`link_preview.py` resolves the host and refuses any non-global address before
-connecting, re-checks on each redirect hop, and caps the body at 64 KB and the
-exchange at 5 s; the route itself is member-gated and holds a per-user quota, as
-`feedback.py` does for the other member-triggered outbound call. aiohttp resolves
-a second time, so a DNS rebind between the two resolutions stays reachable; what
-keeps that acceptable is that the response is a title rather than a body.
-Anything else that comes to fetch a user-supplied URL goes through that module
-instead of growing its own guard.
+**The server fetches addresses members typed** — a link's title for the editor
+(`GET /auth/me/link-title`) and a content link's preview image after a save — and
+nowhere else; every other outbound call names a hard-coded host. `link_preview.py`
+refuses any non-global address in the resolver aiohttp connects through, so the
+address checked is the address connected to and a DNS rebind has no second
+resolution to slip into; a literal IP skips resolvers, so the URL check refuses
+those itself. Every redirect hop is re-checked, the page read stops at 64 KB and
+each exchange at 5 s. The title route is member-gated and holds a per-user quota,
+as `feedback.py` does for the other member-triggered outbound call. Anything else
+that comes to fetch a user-supplied URL goes through that module instead of
+growing its own guard.
+
+**A stranger's image is decoded on the server.** The preview image is read whole
+only up to 5 MB, opened by Pillow restricted to JPEG, PNG, WebP and GIF, refused
+past 25 megapixels from its header before any pixel is decoded, and re-encoded as
+a small WebP in a worker thread, so nothing of the original file but its pixels is
+ever served. Widening the format list or serving the fetched bytes as they came
+is what this entry exists to stop.
 
 **`link_preview.py` builds its own `aiohttp.ClientSession` per fetch and must
 keep doing so** — it is the one caller exempt from the shared outbound session
-([architecture](architecture.md#outbound-http)). The guard resolves the host
-itself and then hands aiohttp a URL to connect to, with `allow_redirects=False`
-so every hop is re-checked; its correctness therefore rests on nothing between
-the check and the connect being carried over from an earlier request. A session
-created and closed inside the fetch guarantees that — an empty connection pool
-and an empty DNS cache on every call, and a pool that never mixes
-member-supplied hosts with the first-party ones. Folding it into the shared
+([architecture](architecture.md#outbound-http)). The guard is the session's own
+connector — its vetting resolver, no DNS cache — with `allow_redirects=False` so
+every hop is re-checked; the shared session carries neither. A session created and
+closed inside the fetch also means an empty connection pool on every call, one that
+never mixes member-supplied hosts with the first-party ones. Folding it into the shared
 session to "finish the job" is the mistake this entry exists to stop.
 
 ## Browser events
