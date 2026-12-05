@@ -4,7 +4,10 @@ One App installed twice: on our fork, which holds the branch and the deck commit
 and on the archive, which is asked for nothing but permission to open the PR.
 Config: TWDA_GITHUB_{CLIENT_ID,PRIVATE_KEY,INSTALLATION_ID,FORK_INSTALLATION_ID,FORK_OWNER}."""
 
+import asyncio
 import base64
+import collections
+import io
 import json
 import logging
 import os
@@ -14,6 +17,8 @@ from datetime import UTC, datetime
 import aiohttp
 import msgspec
 from archon_engine import PyEngine
+from krcg import loader as krcg_loader
+from krcg import parser as krcg_parser
 
 from . import github_app, http_client
 from .broadcast import broadcast_precomputed
@@ -77,6 +82,26 @@ def keep_curated_header(archived: str, ours: str) -> str:
     if _ISO_DATE.match(kept[2]):
         kept[2] = lines[2]
     return "\n".join(kept + lines[3:]) + ("\n" if ours.endswith("\n") else "")
+
+
+def same_archived_entry(archived: str, ours: str) -> bool:
+    """Same cards and winner as krcg reads them."""
+    cards = krcg_loader.load()
+
+    def read(text: str) -> tuple[collections.Counter, set[str]]:
+        deck = krcg_parser.deck_from_txt(io.StringIO(text), cards, twda=True)
+        counts: collections.Counter = collections.Counter()
+        for card in deck.cards:
+            counts[card.id] += card.count
+        return counts, set(_engine.fold_ascii(deck.player).lower().split())
+
+    archived_cards, archived_winner = read(archived)
+    our_cards, our_winner = read(ours)
+    return (
+        archived_cards == our_cards
+        and bool(archived_winner and our_winner)
+        and (archived_winner <= our_winner or our_winner <= archived_winner)
+    )
 
 
 async def submit_twda_pr(
@@ -168,15 +193,28 @@ async def submit_twda_pr(
             logger.error(f"Failed to read deck file: {file_status} {file_text}")
             return "", f"commit:{file_status}"
 
+        pr_status, pr_text = await _req(
+            "GET",
+            f"/repos/{TWDA_TARGET_REPO}/pulls",
+            archive_token,
+            params={"head": head, "state": "open"},
+        )
+        if pr_status != 200:
+            logger.error(f"Failed to list TWDA PRs: {pr_status} {pr_text}")
+            return "", f"pull_request:{pr_status}"
+        open_prs = json.loads(pr_text)
+
         verb = "Update" if file_status == 200 else "Add"
         if file_status == 200:
             archived = base64.b64decode(json.loads(file_text)["content"]).decode()
-            deck_text = keep_curated_header(archived, deck_text)
-            if deck_text == archived:
+            if not open_prs and await asyncio.to_thread(
+                same_archived_entry, archived, deck_text
+            ):
                 return (
                     f"https://github.com/{TWDA_TARGET_REPO}/blob/master/{file_path}",
                     "",
                 )
+            deck_text = keep_curated_header(archived, deck_text)
 
         ref_status, _ = await _req(
             "GET",
@@ -223,18 +261,10 @@ async def submit_twda_pr(
             logger.error(f"Failed to commit deck file: {put_status} {put_text}")
             return "", f"commit:{put_status}"
 
-        pr_status, pr_text = await _req(
-            "GET",
-            f"/repos/{TWDA_TARGET_REPO}/pulls",
-            archive_token,
-            params={"head": head, "state": "open"},
-        )
-        if pr_status == 200:
-            prs = json.loads(pr_text)
-            if prs:
-                pr_url = prs[0]["html_url"]
-                logger.info(f"TWDA PR already open, updated via branch push: {pr_url}")
-                return pr_url, ""
+        if open_prs:
+            pr_url = open_prs[0]["html_url"]
+            logger.info(f"TWDA PR already open, updated via branch push: {pr_url}")
+            return pr_url, ""
 
         pr_create_status, pr_create_text = await _req(
             "POST",
@@ -267,7 +297,8 @@ async def submit_twda_pr(
 
 async def winner_deck_twda(tournament: Tournament) -> str | None:
     """TWDA-formatted winner decklist (event header + deck), or None if the
-    winner has no stored deck."""
+    winner has no stored deck, or one the engine's validation errors on under
+    the event's format."""
     if not tournament.winner:
         return None
 
@@ -282,6 +313,12 @@ async def winner_deck_twda(tournament: Tournament) -> str | None:
         None,
     )
     if not winner_deck:
+        return None
+    _load_engine_cards()
+    errors = _engine.validate_deck(
+        json.dumps({"cards": winner_deck.cards}), tournament.format.value
+    )
+    if any(e["severity"] == "error" for e in json.loads(errors)):
         return None
 
     player_user = await get_user_by_uid(tournament.winner)
@@ -349,7 +386,6 @@ async def winner_deck_twda(tournament: Tournament) -> str | None:
 
     named = get_country(normalize_country(tournament.country or "") or "")
 
-    _load_engine_cards()
     return _engine.export_twda(
         deck_json,
         tournament.name,

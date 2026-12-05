@@ -365,7 +365,7 @@
   "twda_reason_no_event_code": "the event has no short code yet",
   "twda_reason_no_place": "the event has no country and is not marked online — set one to submit",
   "twda_reason_not_configured": "TWDA submission is not configured on this server",
-  "twda_reason_no_deck": "the winner has no deck on file",
+  "twda_reason_no_deck": "the winner has no valid deck on file",
   "twda_failed_deck": "the winner's deck could not be prepared",
   "twda_failed_config": "the GitHub App key on this server cannot be read",
   "twda_failed_auth": "we could not authenticate with GitHub",

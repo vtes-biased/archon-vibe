@@ -57,7 +57,8 @@ fires on the finish action; on any later action on the Finished event that moves
 the winner or a winner's deck — the post-finish pass
 ([tournaments](tournaments.md#engine-event-catalog)), so late uploads, owner
 corrections and a rescored final all reach the archive, the open pull request
-taking the new file and a merged one getting a fresh request; on a config edit
+taking the new file and a merged one getting a fresh request when its cards or
+winner moved (below); on a config edit
 of the Finished event that moves its country or online flag, the header's place,
 while its pull request is still open;
 and on go-online for a
@@ -76,7 +77,10 @@ the rating — unranked per the engine's
 `ranking_eligibility` (the same predicate as the ranked badge — the championship
 rank axis never gates TWDA), no event code yet, no place (neither a country nor
 the online flag, which would publish an empty place line — setting one submits),
-GitHub App unconfigured, or the winner has no deck — or `failed`, whose reason is
+GitHub App unconfigured, or the winner has no deck the engine's `validate_deck`
+accepts under the event's format — none stored, or one it reports an error on, an
+empty list or a short library among them; its warnings do not count — or
+`failed`, whose reason is
 `step[:http-status]`: the call that failed (`deck`, `config`, `auth`, `fork_sync`, `fork_ref`, `branch`,
 `commit`, `pull_request`, or `internal` for an unexpected error) and what the API
 answered. It is organizer/full projection only and shows as a status line on the
@@ -99,15 +103,23 @@ with the finals seat's VP beside it — never the aggregated `result`, which alr
 folds the final in and would read to the archive as a double count. It is the
 archive's most common wording.
 
-**An update keeps the archived header's event name and place lines** whenever the
-archive already holds the file: the maintainer rewrites them on nearly every merge
-— venue and city on 38 of the first 44, the name on 7 — and a full rewrite would
-revert that work on every correction. The date line is kept too, unless it is
-still in the ISO form this bot first wrote, which the maintainer wants replaced by
-ours. Format, count, winner, link, score and deck stay ours. So a later edit of
-the event's name, place or date reaches an open pull request but never a merged
-entry, and an update that changes nothing past the kept lines commits nothing: the
-status links the archived file instead of a pull request.
+**Once the archive holds the file, an update goes out only when the entry
+changed**: krcg reads both files, and a pull request opens only when the cards and
+their counts differ or the winner does — a winner whose name tokens, case- and
+accent-folded, contain the other's being the same person, since the maintainer
+completes names too. Otherwise nothing is committed and the status links the
+archived file. The maintainer reformats every deck (crypt statistics, the library
+grouped by type, `Coven, The`) and trims comments, so any text comparison reverts
+that work on each re-submission. While the event's pull request is still open,
+every change goes to its branch, archived file or not.
+
+**An update that goes out keeps the archived header's event name and place
+lines**: the maintainer rewrites them on nearly every merge — venue and city on 38
+of the first 44, the name on 7. The date line is kept too, unless it is still in
+the ISO form this bot first wrote, which the maintainer wants replaced by ours.
+Format, count, winner, link, score and deck stay ours. So a later edit of the
+event's name, place or date reaches an open pull request but never a merged
+entry.
 
 **The header is only as good as krcg's reading of it.** The archive is consumed
 through krcg's TWDA parser, and ours through it again on the next archive read, so

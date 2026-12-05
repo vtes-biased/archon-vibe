@@ -9,6 +9,7 @@ TWDA text that would be published, not an intermediate the code hands a stub.
 import io
 from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime
+from pathlib import Path
 from uuid import uuid7
 
 import pytest
@@ -35,11 +36,17 @@ from src.models import (
     TwdaOutcome,
     User,
 )
-from src.twda import keep_curated_header, maybe_submit_twda, winner_deck_twda
+from src.twda import (
+    keep_curated_header,
+    maybe_submit_twda,
+    same_archived_entry,
+    winner_deck_twda,
+)
 
 from tests.conftest import seed_tournament
 
 CREDIT = "Created by: "
+ARCHIVE_PAIRS = Path(__file__).parent / "fixtures" / "twda"
 
 
 def _user(uid: str, name: str, vekn_id: str = "") -> User:
@@ -62,6 +69,7 @@ async def _published(
     no_shows: int = 0,
     country: str | None = "FR",
     city: str | None = "Paris",
+    cards: dict[str, int] | None = None,
 ):
     """Seed a finished event whose winner has a deck, and yield its TWDA text."""
     winner = _user(str(uuid7()), winner_name, winner_vekn)
@@ -112,7 +120,7 @@ async def _published(
         user_uid=winner.uid,
         name="My Deck",
         attribution=attribution,
-        cards={"200001": 12, "100001": 10},
+        cards={"200001": 12, "100001": 60} if cards is None else cards,
     )
     try:
         await seed_tournament(tournament)
@@ -277,3 +285,51 @@ async def test_event_with_no_place_skips_twda(test_db):
         assert stored.twda_status is not None
         assert stored.twda_status.outcome == TwdaOutcome.SKIPPED
         assert stored.twda_status.reason == "no_place"
+
+
+def _pair(code: str) -> tuple[str, str]:
+    return (
+        (ARCHIVE_PAIRS / f"{code}-archived.txt").read_text(),
+        (ARCHIVE_PAIRS / f"{code}-ours.txt").read_text(),
+    )
+
+
+@pytest.mark.parametrize("code", ["13599", "13544", "13085"])
+def test_maintainers_rewrite_of_an_archived_entry_is_the_same_entry(code):
+    """Real pairs: the archive's reformat (13599), a dropped comment (13544), the
+    winner's name completed (13085) against the export that would revert them."""
+    archived, ours = _pair(code)
+    assert same_archived_entry(archived, ours)
+
+
+def test_de_accented_winner_is_the_same_winner():
+    archived, ours = _pair("13599")
+    assert same_archived_entry(
+        archived.replace("Julio García Martín", "Paweł Kowalski"),
+        ours.replace("Julio García Martín", "Pawel Kowalski"),
+    )
+
+
+def test_card_change_is_a_new_entry():
+    archived, ours = _pair("13599")
+    assert not same_archived_entry(
+        archived, ours.replace("2x Trochomancy", "3x Trochomancy")
+    )
+
+
+def test_winner_change_is_a_new_entry():
+    archived, ours = _pair("13599")
+    assert not same_archived_entry(
+        archived, ours.replace("Julio García Martín", "Ana López")
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "cards", [{}, {"200001": 12, "100001": 10}], ids=["empty", "invalid"]
+)
+async def test_unplayable_winner_deck_is_no_deck(test_db, cards):
+    async with _published(
+        attribution=DeckAttribution(kind=AttributionKind.ANONYMOUS), cards=cards
+    ) as (_t, twda):
+        assert twda is None

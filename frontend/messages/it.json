@@ -365,7 +365,7 @@
   "twda_reason_no_event_code": "questo torneo non ha ancora un codice breve",
   "twda_reason_no_place": "l'evento non ha un paese né è segnato come online — impostane uno per inviarlo",
   "twda_reason_not_configured": "l'invio al TWDA non è configurato su questo server",
-  "twda_reason_no_deck": "il vincitore non ha un mazzo",
+  "twda_reason_no_deck": "il vincitore non ha un mazzo valido",
   "twda_failed_deck": "il mazzo del vincitore non è stato preparato",
   "twda_failed_config": "la chiave dell'App GitHub su questo server non è leggibile",
   "twda_failed_auth": "autenticazione con GitHub non riuscita",
