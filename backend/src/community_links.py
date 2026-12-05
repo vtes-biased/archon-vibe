@@ -4,6 +4,7 @@ or an official filing it for a member."""
 import asyncio
 import hashlib
 import logging
+from collections.abc import Sequence
 from datetime import UTC, datetime
 
 import msgspec
@@ -45,6 +46,20 @@ class CommunityLinkInput(msgspec.Struct):
 
 def link_key(url: str) -> str:
     return _engine.community_link_key(url)
+
+
+async def record_hides(
+    saved: list[CommunityLink], removed: Sequence[CommunityLink] = ()
+) -> None:
+    """Call after the save: `hidden_links` follows the saved links' state, and
+    keeps a removed link's hide for when it comes back."""
+    hidden = {
+        link_key(link.url)
+        for link in [*saved, *removed]
+        if link.moderation is LinkModeration.HIDDEN
+    }
+    shown = {link_key(link.url) for link in saved} - hidden
+    await db.record_link_hides(sorted(hidden), sorted(shown))
 
 
 def thumbnail_key(url: str) -> str:
@@ -180,9 +195,14 @@ def country_and_moderation(
     prior: CommunityLink | None,
     owner: User,
     url: str,
+    hidden: bool = False,
 ) -> tuple[str | None, LinkModeration | None]:
-    """The country and moderation a link is saved with."""
-    current = prior.moderation if prior else None
+    """The country and moderation a link is saved with; `hidden` says a
+    moderator hid this address before."""
+    if prior:
+        current = prior.moderation
+    else:
+        current = LinkModeration.HIDDEN if hidden else None
     if where is LinkPlacement.PROFILE:
         if state in ("national", "global"):
             raise HTTPException(
@@ -230,7 +250,11 @@ def country_and_moderation(
 
 
 def build_link(
-    actor: User, owner: User, data: CommunityLinkInput, prior: CommunityLink | None
+    actor: User,
+    owner: User,
+    data: CommunityLinkInput,
+    prior: CommunityLink | None,
+    hidden: bool = False,
 ) -> CommunityLink:
     link_type = validated_type(data.type)
     if not data.url.startswith(("http://", "https://")):
@@ -238,7 +262,7 @@ def build_link(
     where = validated_placement(data.placement, link_type, prior)
     languages = validated_languages(data.languages, where, prior)
     country, mod = country_and_moderation(
-        actor, where, data.country, data.state, prior, owner, data.url
+        actor, where, data.country, data.state, prior, owner, data.url, hidden
     )
     return kept_thumbnail(
         CommunityLink(

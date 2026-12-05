@@ -103,12 +103,14 @@ async def test_db() -> AsyncIterator[None]:
     async with db.get_connection() as conn:
         await conn.execute("DELETE FROM objects WHERE type = 'user'")
         await conn.execute("DELETE FROM auth_methods")
+        await conn.execute("DELETE FROM hidden_links")
 
     yield
 
     async with db.get_connection() as conn:
         await conn.execute("DELETE FROM objects WHERE type = 'user'")
         await conn.execute("DELETE FROM auth_methods")
+        await conn.execute("DELETE FROM hidden_links")
 
     await http_client.close()
     await db.close_db()

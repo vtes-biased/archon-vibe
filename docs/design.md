@@ -577,14 +577,20 @@ wide, the cover being the site's own preview image, else the platform's tone and
 mark; the switch is the width, never a
 toggle, because the filters already fill the bar.
 
-**A scene leads with a person.** A player sees the Prince nearest their city first
-and the National Coordinator one row below; a Prince, NC or IC, who has no Prince to
-find, sees the NC first. Other Princes are **city chips** — three, then "All" — that
-swap the lead card rather than listing every official. Lists past their first few
+**A scene leads with a person.** A player sees the Princes of the city nearest theirs
+first — a big city may have several, all in the one card — and the National
+Coordinator one row below; a Prince, NC or IC, who has no Prince to find, sees the NC
+first. Other cities are **city chips**, one per city — three, then "All" — that swap
+the lead card rather than listing every official. Lists past their first few
 items end in a control that shows the rest. Edit pencils appear on the reader's own links, and on
 everyone's only in **Curate** mode — toggled from the scene's header, for the whole
 page — so a curator's page reads like a player's until
-they ask for the tools.
+they ask for the tools. Hidden links show only there, dimmed at the scene's foot with
+an **Unhide** beside each; their owner sees the hide on their own profile, never
+through a notification, since a hide is reversible and a message would read as a
+reprimand. The link editor saves an existing link as it is edited, with the URL
+committed on blur so a half-typed address never drops a pin; adding a link is the
+one explicit action, since nothing exists to save into until it is valid.
 
 ## Member profile
 

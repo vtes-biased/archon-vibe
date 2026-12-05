@@ -14,6 +14,7 @@ from .. import accounts, community_links, permissions
 from ..broadcast import broadcast_precomputed
 from ..db import (
     allocate_next_vekn_id,
+    get_hidden_link_keys,
     get_user_by_email,
     get_user_by_uid,
     soft_delete_user,
@@ -471,6 +472,7 @@ async def edit_community_link(
         ]
         target.modified = datetime.now(UTC)
         broadcast_precomputed(await db_save_user(target))
+        await community_links.record_hides([edited])
         community_links.refresh_thumbnails(target.uid, fetch)
         return Response(content=b'{"success": true}', media_type="application/json")
 
@@ -490,6 +492,7 @@ async def edit_community_link(
     owner.community_links = [*owner.community_links, edited]
     owner.modified = datetime.now(UTC)
     broadcast_precomputed(await db_save_user(owner))
+    await community_links.record_hides([edited])
     community_links.refresh_thumbnails(owner.uid, fetch)
     target.community_links = [
         link for link in target.community_links if link.url != data.url
@@ -526,11 +529,13 @@ async def add_community_link_for_member(
     community_links.refuse_claimed(
         await community_links.claimed_by([data.url], target.uid)
     )
-    link = community_links.build_link(current_user, target, data, None)
+    hidden = await get_hidden_link_keys([key])
+    link = community_links.build_link(current_user, target, data, None, key in hidden)
     logger.info(f"{current_user.uid} added {data.url} for {target.uid}")
     target.community_links = [*target.community_links, link]
     target.modified = datetime.now(UTC)
     broadcast_precomputed(await db_save_user(target))
+    await community_links.record_hides([link])
     community_links.refresh_thumbnails(
         target.uid, [link.url] if community_links.needs_thumbnail(link) else []
     )

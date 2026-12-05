@@ -61,10 +61,18 @@
     const all: LinkEntry[] = [];
     for (const user of allUsersWithLinks) {
       for (const link of user.community_links || []) {
+        if (link.moderation === "hidden" || linkPlacement(link) === "profile") continue;
+        all.push({ user, link });
+      }
+    }
+    return all;
+  });
+  const hiddenLinks = $derived.by(() => {
+    const all: LinkEntry[] = [];
+    for (const user of allUsersWithLinks) {
+      for (const link of user.community_links || []) {
         const entry = { user, link };
-        if (link.moderation === "hidden" && !canModerate(linkCountry(entry))) continue;
-        if (linkPlacement(link) === "profile") continue;
-        all.push(entry);
+        if (link.moderation === "hidden" && linkPlacement(link) !== "profile" && canModerate(linkCountry(entry))) all.push(entry);
       }
     }
     return all;
@@ -105,6 +113,7 @@
       name: countries[code]?.name || code,
       pinned: nationalLinks.filter(inCountry),
       groups: channelLinks.filter(inCountry),
+      hidden: hiddenLinks.filter(inCountry),
       officials: officialsByCountry.get(code) || [],
     };
   }
@@ -142,7 +151,7 @@
     if (!sceneCode || !canPromoteNational(sceneCode)) return [];
     const local = [...channelLinks.filter(e => linkCountry(e) === sceneCode),
       ...contentLinks.filter(e => e.user.country === sceneCode)];
-    return local.filter(e => e.link.moderation !== "hidden").slice(0, 3);
+    return local.slice(0, 3);
   });
 
   const topCountries = $derived.by(() => {
@@ -216,11 +225,11 @@
       : [...selectedLanguages, lang];
   }
 
-  async function saveLink(link: CommunityLink, state: string | null, newOwner: { uid: string } | null) {
+  async function saveLink(
+    link: CommunityLink, state: string | null, newOwner: { uid: string } | null, previousUrl: string | null,
+  ): Promise<boolean> {
     const entry = editing;
     const payload = state ? { ...link, state } : link;
-    editing = null;
-    adding = false;
     if (!entry && newOwner) {
       try {
         await apiRequest(`/api/users/${newOwner.uid}/community-links`, {
@@ -228,34 +237,36 @@
           body: JSON.stringify(payload),
         });
         await loadData();
+        return true;
       } catch (e: any) {
         showToast({ type: "error", message: e.detail || m.profile_save_error() });
+        return false;
       }
-      return;
     }
     if (entry && !isOwn(entry)) {
       try {
         await apiRequest(`/api/users/${entry.user.uid}/community-link-moderation`, {
           method: "PATCH",
-          body: JSON.stringify({ ...payload, url: entry.link.url, owner_uid: newOwner?.uid }),
+          body: JSON.stringify({ ...payload, url: previousUrl, owner_uid: newOwner?.uid }),
         });
         await loadData();
+        return true;
       } catch (e: any) {
         showToast({ type: "error", message: e.detail || m.community_moderation_failed() });
+        return false;
       }
-      return;
     }
-    const links = entry
-      ? ownLinks.map(l => (l.url === entry.link.url ? payload : l))
+    const links = previousUrl
+      ? ownLinks.map(l => (l.url === previousUrl ? payload : l))
       : [...ownLinks, payload];
-    if (!(await updateProfile({ community_links: links }))) {
-      showToast({ type: "error", message: m.profile_save_error() });
-    }
+    const ok = await updateProfile({ community_links: links });
+    if (!ok) showToast({ type: "error", message: m.profile_save_error() });
+    return ok;
   }
 
-  async function pin(entry: LinkEntry) {
+  async function setState(entry: LinkEntry, state: "national" | "none") {
     if (isOwn(entry)) {
-      const links = ownLinks.map(l => (l.url === entry.link.url ? { ...l, state: "national" } : l));
+      const links = ownLinks.map(l => (l.url === entry.link.url ? { ...l, state } : l));
       if (!(await updateProfile({ community_links: links }))) {
         showToast({ type: "error", message: m.profile_save_error() });
       }
@@ -264,7 +275,7 @@
     try {
       await apiRequest(`/api/users/${entry.user.uid}/community-link-moderation`, {
         method: "PATCH",
-        body: JSON.stringify({ url: entry.link.url, state: "national" }),
+        body: JSON.stringify({ url: entry.link.url, state }),
       });
       await loadData();
     } catch (e: any) {
@@ -362,6 +373,7 @@
           name={scene.name}
           pinned={scene.pinned}
           groups={scene.groups}
+          hidden={scene.hidden}
           officials={scene.officials}
           {suggestions}
           {reader}
@@ -372,7 +384,8 @@
           {curating}
           {canEdit}
           onEdit={(entry) => { editing = entry; }}
-          onPin={pin}
+          onPin={(entry) => setState(entry, "national")}
+          onUnhide={(entry) => setState(entry, "none")}
           onBack={() => { pickedCountry = null; }}
           onCurate={() => { curating = !curating; }}
         />
@@ -449,7 +462,7 @@
       link={editing?.link ?? null}
       owner={editing ? editing.user : null}
       canEditUrl={!editing || isOwn(editing)}
-      takenUrls={editing && !isOwn(editing) ? [] : ownLinks.map(l => l.url).filter(u => u !== editing?.link.url)}
+      takenUrls={editing && !isOwn(editing) ? [] : ownLinks.map(l => l.url)}
       defaultLanguage={COUNTRY_LANGUAGE[ownCountry ?? ""] || getLocale()}
       onclose={() => { adding = false; editing = null; }}
       onsave={saveLink}

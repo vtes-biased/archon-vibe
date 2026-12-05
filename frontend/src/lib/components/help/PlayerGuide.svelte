@@ -292,6 +292,7 @@
       name="France"
       pinned={[{ user: GUIDE_NC, link: { type: "discord", url: "https://discord.gg/vtes-france", label: "VTES France", moderation: "national" } }]}
       groups={[]}
+      hidden={[]}
       officials={[GUIDE_NC]}
       suggestions={[]}
       reader={null}
@@ -303,6 +304,7 @@
       canEdit={() => false}
       onEdit={() => {}}
       onPin={() => {}}
+      onUnhide={() => {}}
       onBack={() => {}}
       onCurate={() => {}}
     />

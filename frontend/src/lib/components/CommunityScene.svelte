@@ -4,7 +4,7 @@
   import { getCountryFlag, loadCities } from "#lib/geonames.ts";
   import type { CommunityLink } from "#lib/types.ts";
   import type { UserListItem } from "#lib/db.ts";
-  import { ChevronRight, Pin } from "@lucide/svelte";
+  import { ChevronRight, EyeOff, Pin } from "@lucide/svelte";
   import * as m from '#lib/paraglide/messages.js';
 
   interface LinkEntry { user: UserListItem; link: CommunityLink }
@@ -15,6 +15,7 @@
     name: string;
     pinned: LinkEntry[];
     groups: LinkEntry[];
+    hidden: LinkEntry[];
     officials: UserListItem[];
     suggestions: LinkEntry[];
     reader: UserListItem | null;
@@ -26,12 +27,13 @@
     canEdit: (entry: LinkEntry) => boolean;
     onEdit: (entry: LinkEntry) => void;
     onPin: (entry: LinkEntry) => void;
+    onUnhide: (entry: LinkEntry) => void;
     onBack: () => void;
     onCurate: () => void;
   }
   let {
-    code, name, pinned, groups, officials, suggestions, reader, readerLeads, visiting,
-    showOfficials, canCurate, curating, canEdit, onEdit, onPin, onBack, onCurate,
+    code, name, pinned, groups, hidden, officials, suggestions, reader, readerLeads, visiting,
+    showOfficials, canCurate, curating, canEdit, onEdit, onPin, onUnhide, onBack, onCurate,
   }: Props = $props();
 
   const NEAR_KM = 100;
@@ -151,7 +153,7 @@
       {#each leads as official, i (official.uid)}
         <div class={i > 0 ? "mt-3 pt-3 border-t border-line" : ""}>{@render contact(official)}</div>
       {/each}
-      {#if leadCity && coordinators[0]}
+      {#if coordinators[0] && !leads.some(o => o.uid === coordinators[0]?.uid)}
         <a href="/users/{coordinators[0].uid}" class="mt-3 pt-3 border-t border-line flex items-center justify-between gap-2 min-h-11 text-sm text-ink hover:text-link">
           <span>{m.community_role_nc()} · <strong class="font-medium">{coordinators[0].name}</strong></span>
           <ChevronRight class="w-4 h-4 text-ink-faint" />
@@ -197,6 +199,26 @@
 
   {#if links.length === 0 && !(showOfficials && leads.length > 0) && !(curating && suggestions.length > 0)}
     <p class="text-sm text-ink-muted">{m.community_scene_empty({ country: name })}</p>
+  {/if}
+
+  {#if curating && hidden.length > 0}
+    <div class="mt-4">
+      <p class="flex items-center gap-1.5 mb-2 text-sm text-ink-muted"><EyeOff class="w-4 h-4" /> {m.community_hidden_title()}</p>
+      <div class="space-y-2">
+        {#each hidden as entry (entry.user.uid + entry.link.url)}
+          <div class="flex items-center gap-2">
+            <div class="flex-1 min-w-0 opacity-60">
+              <CommunityLinkTile link={entry.link} ownerName={entry.user.name}
+                onEdit={canEdit(entry) ? () => onEdit(entry) : undefined} />
+            </div>
+            <button type="button" onclick={() => onUnhide(entry)}
+              class="min-h-11 px-3 rounded-full text-sm font-medium bg-surface-hover text-ink hover:bg-surface-active transition-colors">
+              {m.community_unhide()}
+            </button>
+          </div>
+        {/each}
+      </div>
+    </div>
   {/if}
 
   {#if showOfficials && otherCities.length > 0}

@@ -1513,6 +1513,26 @@ async def upsert_avatar(
         )
 
 
+async def get_hidden_link_keys(keys: list[str]) -> set[str]:
+    async with get_connection() as conn:
+        result = await conn.execute(
+            "SELECT key FROM hidden_links WHERE key = ANY(%s)", (keys,)
+        )
+        return {row[0] for row in await result.fetchall()}
+
+
+async def record_link_hides(hidden: list[str], shown: list[str]) -> None:
+    async with get_connection() as conn:
+        if hidden:
+            await conn.execute(
+                "INSERT INTO hidden_links (key) SELECT unnest(%s::text[]) "
+                "ON CONFLICT DO NOTHING",
+                (hidden,),
+            )
+        if shown:
+            await conn.execute("DELETE FROM hidden_links WHERE key = ANY(%s)", (shown,))
+
+
 async def upsert_link_thumbnail(key: str, data: bytes) -> None:
     async with get_connection() as conn:
         await conn.execute(

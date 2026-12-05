@@ -217,3 +217,46 @@ async def test_prince_files_a_link_for_a_local_member(
     assert response.status_code == 201
     [filed] = (await db.get_user_by_uid(local.uid)).community_links
     assert (filed.url, filed.placement) == (link["url"], "content")
+
+
+@pytest.mark.asyncio
+async def test_a_hide_outlives_its_owner_removing_and_re_adding_the_link(
+    test_client: AsyncClient, test_db
+):
+    nc = await _insert_user(roles=[Role.NC], country="FR", community_links=[])
+    owner = await _insert_user(roles=[], country="FR", vekn_id="1000001")
+    hide = await test_client.patch(
+        f"/api/users/{owner.uid}/community-link-moderation",
+        json={"url": LINK_URL, "state": "hidden"},
+        headers=make_auth_header(nc.uid),
+    )
+    assert hide.status_code == 200
+    async with db.get_connection() as conn:
+        await conn.execute("DELETE FROM hidden_links")
+
+    for links in ([], [{"type": "discord", "url": LINK_URL + "/", "label": "VTES"}]):
+        response = await test_client.patch(
+            "/auth/me",
+            json={"community_links": links},
+            headers=make_auth_header(owner.uid),
+        )
+        assert response.status_code == 200
+    stored = await db.get_user_by_uid(owner.uid)
+    assert stored.community_links[0].moderation == "hidden"
+
+    await test_client.patch(
+        f"/api/users/{owner.uid}/community-link-moderation",
+        json={"url": LINK_URL + "/", "state": "none"},
+        headers=make_auth_header(nc.uid),
+    )
+    await test_client.patch(
+        "/auth/me", json={"community_links": []}, headers=make_auth_header(owner.uid)
+    )
+    response = await test_client.patch(
+        "/auth/me",
+        json={
+            "community_links": [{"type": "discord", "url": LINK_URL, "label": "VTES"}]
+        },
+        headers=make_auth_header(owner.uid),
+    )
+    assert response.json()["user"]["community_links"][0].get("moderation") is None

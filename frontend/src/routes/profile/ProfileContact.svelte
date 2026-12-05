@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Plus, Pencil } from "@lucide/svelte";
+  import { EyeOff, Plus, Pencil } from "@lucide/svelte";
   import CommunityLinkEditor from "#lib/components/CommunityLinkEditor.svelte";
   import CommunityLinkPills from "#lib/components/CommunityLinkPills.svelte";
   import InlineNotice from "#lib/components/InlineNotice.svelte";
@@ -38,15 +38,16 @@
     community_links: JSON.stringify(initial.community_links || []),
   };
 
-  async function saveField(field: string, value: unknown) {
+  async function saveField(field: string, value: unknown): Promise<boolean> {
     const cmp = field === "community_links" ? JSON.stringify(value) : value;
-    if (lastSaved[field] === cmp) return;
+    if (lastSaved[field] === cmp) return true;
     const ok = await updateProfile({ [field]: value });
     if (ok) {
       lastSaved[field] = cmp;
     } else {
       showToast({ type: "error", message: m.profile_save_error() });
     }
+    return ok;
   }
 
   function saveContact(field: "contact_email" | "contact_phone", value: string) {
@@ -59,26 +60,23 @@
     saveField(field, value);
   }
 
-  function saveLinks(links: CommunityLink[], moderated?: { url: string; state: string }) {
-    editing = null;
-    const payload = moderated
-      ? links.map(l => (l.url === moderated.url ? { ...l, state: moderated.state } : l))
-      : links;
-    saveField("community_links", payload);
+  function saveLink(link: CommunityLink, state: string | null, previousUrl: string | null): Promise<boolean> {
+    const payload = state ? { ...link, state } : link;
+    return saveField(
+      "community_links",
+      previousUrl ? editLinks.map(l => (l.url === previousUrl ? payload : l)) : [...editLinks, payload],
+    );
   }
 
-  async function fileFor(uid: string, link: CommunityLink & { state?: string }) {
-    editing = null;
+  async function fileFor(uid: string, link: CommunityLink & { state?: string }): Promise<boolean> {
     try {
       await apiRequest(`/api/users/${uid}/community-links`, { method: "POST", body: JSON.stringify(link) });
+      return true;
     } catch (e: any) {
       showToast({ type: "error", message: e.detail || m.profile_save_error() });
+      return false;
     }
   }
-
-  const editedIndex = $derived(
-    editing?.link ? editLinks.findIndex(l => l.url === editing!.link!.url) : -1
-  );
 
   const inputClass = "w-full px-3 py-2 border border-line-strong rounded bg-surface-card text-ink-bright focus:ring-2 focus:ring-accent focus:border-transparent";
 </script>
@@ -138,13 +136,20 @@
 
     <div class="space-y-2">
       {#each editLinks as link (link.url + link.type)}
-        <div class="flex items-center justify-between gap-2 border border-line-strong rounded-lg p-2">
-          <CommunityLinkPills links={[link]} ownerName={user.name} />
-          <button type="button" onclick={() => { editing = { link }; }}
-            aria-label={m.community_edit_link()}
-            class="grid place-items-center w-11 h-11 shrink-0 text-ink-faint hover:text-link transition-colors">
-            <Pencil class="w-4 h-4" />
-          </button>
+        <div class="border border-line-strong rounded-lg p-2">
+          <div class="flex items-center justify-between gap-2">
+            <CommunityLinkPills links={[link]} ownerName={user.name} />
+            <button type="button" onclick={() => { editing = { link }; }}
+              aria-label={m.community_edit_link()}
+              class="grid place-items-center w-11 h-11 shrink-0 text-ink-faint hover:text-link transition-colors">
+              <Pencil class="w-4 h-4" />
+            </button>
+          </div>
+          {#if link.moderation === "hidden"}
+            <p class="flex items-start gap-1.5 px-1 pb-1 text-xs text-ink-muted">
+              <EyeOff class="w-3.5 h-3.5 shrink-0 mt-px" /> {m.community_link_hidden_notice()}
+            </p>
+          {/if}
         </div>
       {/each}
     </div>
@@ -163,19 +168,12 @@
   <CommunityLinkEditor
     link={editing.link}
     owner={user}
-    takenUrls={editLinks.map(l => l.url).filter(u => u !== editing?.link?.url)}
+    takenUrls={editLinks.map(l => l.url)}
     {defaultLanguage}
     onclose={() => { editing = null; }}
-    onsave={(link, state, newOwner) => newOwner
+    onsave={(link, state, newOwner, previousUrl) => newOwner
       ? fileFor(newOwner.uid, state ? { ...link, state } : link)
-      : saveLinks(
-          editedIndex >= 0
-            ? editLinks.map((l, i) => (i === editedIndex ? link : l))
-            : [...editLinks, link],
-          state ? { url: link.url, state } : undefined
-        )}
-    ondelete={editedIndex >= 0
-      ? () => saveLinks(editLinks.filter((_, i) => i !== editedIndex))
-      : undefined}
+      : saveLink(link, state, previousUrl)}
+    ondelete={(url) => { editing = null; saveField("community_links", editLinks.filter(l => l.url !== url)); }}
   />
 {/if}

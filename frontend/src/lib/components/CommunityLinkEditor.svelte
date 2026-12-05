@@ -26,8 +26,8 @@
     takenUrls?: string[];
     defaultLanguage: string;
     onclose: () => void;
-    onsave: (link: CommunityLink, state: string | null, newOwner: Owner | null) => void;
-    ondelete?: () => void;
+    onsave: (link: CommunityLink, state: string | null, newOwner: Owner | null, previousUrl: string | null) => Promise<boolean>;
+    ondelete?: (url: string) => void;
   }
   let { link, owner, canEditUrl = true, takenUrls = [], defaultLanguage, onclose, onsave, ondelete }: Props = $props();
 
@@ -53,6 +53,7 @@
   const currentOwner = owner;
   let type = $state<CommunityLinkType>(original?.type ?? "website");
   let url = $state(original?.url ?? "");
+  let committedUrl = $state(original?.url ?? "");
   let label = $state(original?.label ?? "");
   let note = $state(original?.note ?? "");
   // svelte-ignore state_referenced_locally
@@ -64,7 +65,13 @@
   let newOwner = $state<Owner | null>(null);
   let suggestion = $state("");
   let fetching = $state(false);
-  let touched = $state(false);
+  // svelte-ignore state_referenced_locally
+  let touched = $state(!!original);
+  const autosave = !!original;
+  let savedUrl = $state(original?.url ?? null);
+  let saving = $state(false);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let chain = Promise.resolve(true);
   let holders = $state(new Map<string, Owner>());
 
   const auth = $derived(getAuthState());
@@ -72,6 +79,7 @@
   const ownerUid = $derived(newOwner?.uid ?? currentOwner?.uid ?? auth.user?.uid);
   const currentModeration = original?.moderation ?? "none";
   let moderation = $state<string>(currentModeration);
+  let savedModeration = currentModeration;
   const isContent = $derived(placement === "content");
   const isChannel = $derived(placement === "channel");
   // svelte-ignore state_referenced_locally
@@ -101,7 +109,7 @@
   );
 
   const linkKey = $derived(url.trim().startsWith("http") ? detectCommunityLink(url.trim()).key : "");
-  const takenKeys = $derived(new Set(takenUrls.map((taken) => detectCommunityLink(taken).key)));
+  const takenKeys = $derived(new Set(takenUrls.filter(t => t !== savedUrl).map((taken) => detectCommunityLink(taken).key)));
   const urlTaken = $derived(!!linkKey && takenKeys.has(linkKey));
   const claimedBy = $derived.by(() => {
     const holder = linkKey ? holders.get(linkKey) : undefined;
@@ -109,8 +117,64 @@
   });
   const nameMissing = $derived(!label.trim() || (label.trim() !== original?.label && reference.bareNames.has(label.trim().toLowerCase())));
   const needsLanguage = $derived(isContent && languages.length === 0);
-  const dropsPin = $derived(!!original?.moderation && url.trim() !== original.url);
+  const dropsPin = $derived(!!original?.moderation && original.moderation !== "hidden" && url.trim() !== savedUrl);
   const showChoice = $derived(choosing || placement === null);
+
+  const draft = $derived<CommunityLink>({
+    type,
+    url: (autosave ? committedUrl : url).trim(),
+    label: label.trim(),
+    note: note.trim(),
+    languages: placement === "profile" ? [] : languages,
+    country: isChannel ? country || null : null,
+    placement,
+  });
+  const valid = $derived(
+    draft.url.startsWith("http") && !urlTaken && !claimedBy && !nameMissing && !!placement &&
+    !needsLanguage && !(isChannel && !country) && !ownerRefused
+  );
+  const signature = $derived(JSON.stringify([draft, moderation]));
+  // svelte-ignore state_referenced_locally
+  let savedSignature = $state(signature);
+  // svelte-ignore state_referenced_locally
+  const initialSignature = savedSignature;
+
+  $effect(() => {
+    if (!autosave || !valid || signature === savedSignature) return;
+    timer = setTimeout(flush, 800);
+    return () => clearTimeout(timer);
+  });
+
+  function flush(): Promise<boolean> {
+    clearTimeout(timer);
+    chain = chain.then(async () => {
+      if (!valid || signature === savedSignature) return true;
+      const sent = { signature, link: draft, moderation };
+      saving = true;
+      const ok = await onsave(sent.link, sent.moderation === savedModeration ? null : sent.moderation, null, savedUrl);
+      saving = false;
+      if (ok) {
+        savedSignature = sent.signature;
+        savedUrl = sent.link.url;
+        savedModeration = sent.moderation;
+      }
+      return ok;
+    });
+    return chain;
+  }
+
+  async function close() {
+    if (autosave) {
+      committedUrl = url.trim();
+      await flush();
+    }
+    onclose();
+  }
+
+  async function moveTo(user: Owner) {
+    if (!(await flush())) return;
+    if (await onsave(draft, null, user, savedUrl)) onclose();
+  }
 
   onMount(async () => {
     const map = new Map<string, Owner>();
@@ -122,6 +186,7 @@
 
   function onUrlChange() {
     const trimmed = url.trim();
+    committedUrl = trimmed;
     if (!trimmed.startsWith("http")) return;
     const detected = detectCommunityLink(trimmed);
     if (detected.type) type = detected.type;
@@ -154,25 +219,11 @@
     }
   }
 
-  function save() {
+  async function add() {
     touched = true;
-    if (
-      !url.trim().startsWith("http") || urlTaken || claimedBy || nameMissing || !placement ||
-      needsLanguage || (isChannel && !country) || ownerRefused
-    ) return;
-    onsave(
-      {
-        type,
-        url: url.trim(),
-        label: label.trim(),
-        note: note.trim(),
-        languages: placement === "profile" ? [] : languages,
-        country: isChannel ? country || null : null,
-        placement,
-      },
-      moderation === currentModeration ? null : moderation,
-      newOwner && newOwner.uid !== currentOwner?.uid ? newOwner : null
-    );
+    if (!valid) return;
+    const filed = newOwner && newOwner.uid !== auth.user?.uid ? newOwner : null;
+    if (await onsave(draft, moderation === currentModeration ? null : moderation, filed, null)) onclose();
   }
 
   const inputClass = "w-full px-3 py-2 border border-line-strong rounded bg-surface-card text-ink-bright focus:ring-2 focus:ring-accent focus:border-transparent";
@@ -182,11 +233,11 @@
 <div
   class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm sm:flex sm:items-center sm:justify-center sm:p-4"
   role="presentation"
-  onclick={onclose}
+  onclick={close}
 >
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <div
-    use:dialogPanel={onclose}
+    use:dialogPanel={close}
     role="dialog"
     aria-modal="true"
     aria-labelledby="link-editor-title"
@@ -199,7 +250,7 @@
       <h2 id="link-editor-title" class="text-xl font-medium text-ink-strong">
         {original ? m.community_edit_link() : m.community_add_link()}
       </h2>
-      <button onclick={onclose} aria-label={m.common_close()} class="grid place-items-center w-11 h-11 text-ink-faint hover:text-link transition-colors">
+      <button onclick={close} aria-label={m.common_close()} class="grid place-items-center w-11 h-11 text-ink-faint hover:text-link transition-colors">
         <X class="w-5 h-5" />
       </button>
     </div>
@@ -340,7 +391,7 @@
                 class="grid place-items-center w-11 h-11 text-ink-faint hover:text-link"><X class="w-4 h-4" /></button>
             {/if}
           </div>
-          <UserPicker inputId="link-owner" onselect={(user) => { newOwner = user; }}
+          <UserPicker inputId="link-owner" onselect={(user) => { if (ownerMode === "move") moveTo(user); else newOwner = user; }}
             excludeUids={[currentOwner?.uid ?? auth.user?.uid ?? ""]} />
           {#if ownerMode === "move"}
             <p class="mt-1 text-xs text-ink-faint">{m.community_link_owner_hint()}</p>
@@ -356,7 +407,7 @@
           <span class="block text-sm font-medium text-ink-muted mb-1">{m.community_card_pinned()}</span>
           <div class="flex flex-wrap gap-2">
             {#each moderationChoices as choice}
-              <button type="button" onclick={() => { moderation = choice.value; }}
+              <button type="button" onclick={() => { moderation = choice.value; if (autosave) flush(); }}
                 aria-pressed={moderation === choice.value}
                 class="px-3 min-h-11 rounded-full text-sm font-medium transition-colors {moderation === choice.value ? 'bg-accent-strong text-white' : 'bg-surface-hover text-ink hover:bg-surface-active'}"
               >{choice.label}</button>
@@ -371,15 +422,21 @@
     </div>
 
     <div class="p-6 border-t border-line flex items-center justify-between gap-3">
-      {#if ondelete}
-        <Button variant="danger" size="lg" onclick={ondelete}>
+      {#if ondelete && savedUrl}
+        <Button variant="danger" size="lg" onclick={() => { clearTimeout(timer); ondelete(savedUrl!); }}>
           <Trash2 class="w-4 h-4" />
           {m.common_delete()}
         </Button>
       {:else}
         <span></span>
       {/if}
-      <Button variant="primary" size="lg" onclick={save}>{m.common_save()}</Button>
+      {#if autosave}
+        <span class="text-sm text-ink-muted" aria-live="polite">
+          {saving ? m.common_saving() : signature === savedSignature && savedSignature !== initialSignature ? m.common_saved() : ""}
+        </span>
+      {:else}
+        <Button variant="primary" size="lg" onclick={add}>{m.common_add()}</Button>
+      {/if}
     </div>
   </div>
 </div>

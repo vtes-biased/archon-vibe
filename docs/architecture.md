@@ -994,7 +994,10 @@ receiver saved before the giver so a failure leaves a duplicate, never a loss.
 `POST /api/users/{uid}/community-links` lets an NC or Prince in their own
 country, and IC anywhere, **file a new link for a member** (`add_link_for_member`)
 — the club's Discord its organiser never got round to adding. On update, existing moderation is re-applied by URL
-match, so a rewritten URL drops its pin and the editor warns before saving.
+match, so a rewritten URL drops its pin and the editor warns as it is typed. A
+hide is the exception: `hidden_links` remembers every hidden `link_key()` until a
+moderator sets the link to another state, so an owner who rewrites a link to the
+same key, or deletes and re-adds it, gets it back hidden.
 Hidden and the two pins are mutually exclusive, so a link carries **one
 four-valued state** — `none` (stored null) / `hidden` / `national` / `global` —
 and both editors set it through `community_links.py`, which gates each value on

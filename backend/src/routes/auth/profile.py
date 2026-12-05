@@ -21,6 +21,7 @@ from ...community_links import (
     link_key,
     needs_thumbnail,
     placement_of,
+    record_hides,
     refresh_thumbnails,
     refuse_claimed,
 )
@@ -30,6 +31,7 @@ from ...db import (
     get_agenda,
     get_auth_methods_for_user,
     get_calendar_token,
+    get_hidden_link_keys,
     get_tournament_by_uid,
     get_transient_token,
     save_user,
@@ -39,7 +41,7 @@ from ...db import (
 from ...geonames import stored_country
 from ...link_preview import LinkPreviewError, fetch_link_title, tidy_title
 from ...middleware.auth import get_current_user
-from ...models import AuthMethodType, LinkPlacement
+from ...models import AuthMethodType, LinkModeration, LinkPlacement
 
 encoder = msgspec.json.Encoder()
 ph = PasswordHasher()
@@ -169,9 +171,15 @@ async def update_current_user(
             if key not in held
         ]
         refuse_claimed(await claimed_by(added, user.uid))
+        before = user.community_links
+        hidden = await get_hidden_link_keys(keys) | {
+            link_key(link.url)
+            for link in before
+            if link.moderation is LinkModeration.HIDDEN
+        }
         links = [
-            build_link(user, user, link, existing_by_url.get(link.url))
-            for link in data.community_links
+            build_link(user, user, link, existing_by_url.get(link.url), key in hidden)
+            for link, key in zip(data.community_links, keys, strict=True)
         ]
         user.community_links = links
         fetch = [
@@ -189,6 +197,10 @@ async def update_current_user(
     bd = await save_user(user)
     broadcast_precomputed(bd)
     if data.community_links is not None:
+        kept = {link.url for link in user.community_links}
+        await record_hides(
+            user.community_links, [link for link in before if link.url not in kept]
+        )
         refresh_thumbnails(
             user.uid, [url for url in fetch if not _fetch_quota_exceeded(user.uid)]
         )
