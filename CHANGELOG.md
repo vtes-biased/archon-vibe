@@ -10,7 +10,7 @@ these are player-facing lines, not developer notes.
 
 <!-- New entries go directly below this line. -->
 
-## Unreleased
+## v1.5.5 — 2026-12-05
 
 - National Coordinators can now merge duplicate accounts in their country.
 
