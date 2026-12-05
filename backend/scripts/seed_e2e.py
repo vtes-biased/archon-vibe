@@ -81,9 +81,9 @@ PLAYER_LINKS: list[list[CommunityLink]] = [
     [],  # Charlie
     [
         CommunityLink(
-            type=CommunityLinkType.TELEGRAM,
-            url="https://t.me/vtes_germany",
-            label="VTES Germany",
+            type=CommunityLinkType.FORUM,
+            url="https://forum.vekn.de/",
+            label="VTES Germany Forum",
         )
     ],
     [],

@@ -73,7 +73,7 @@ test.describe('Community tab', () => {
     await page.getByPlaceholder('Search countries...').fill('Germany');
     // Germany may also be a suggested chip; the search result renders after it.
     await page.getByRole('button', { name: /Germany/ }).last().click();
-    // The German NC's unpinned Telegram is a channel, so it lands in the section,
+    // The German NC's unpinned forum is a channel, so it lands in the section,
     // and an IC reader sees the NC first.
     await expect(page.getByRole('heading', { name: /Germany/ })).toBeVisible();
     await expect(page.getByRole('link', { name: /VTES Germany/ })).toBeVisible();
