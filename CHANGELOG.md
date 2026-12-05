@@ -10,6 +10,10 @@ these are player-facing lines, not developer notes.
 
 <!-- New entries go directly below this line. -->
 
+## Unreleased
+
+- National Coordinators can now merge duplicate accounts in their country.
+
 ## v1.5.4 — 2026-11-28
 
 - Tournaments finished without a final now crown the top preliminary player as winner, with no finalists.
