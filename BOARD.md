@@ -23,3 +23,5 @@ the docs; asks live here. Bulky context for an in-flight line goes in
 `board/<slug>.md`, deleted with the line.
 
 Board changes ride the commit that earns them.
+
+- Redesign the Community tab link sections (Global, Country cards, Content pool) into a compact responsive tile grid with server-side cached `og:image` thumbnails (fetched through the SSRF-guarded link preview module into a binary-asset side table, with a styled platform fallback for missing images and offline mode), preserving 44×44 px touch targets and light/dark parity. Done when all three sections render as compact grids in both themes on mobile and desktop, existing links are backfilled or lazily cached without broken images, `mise run test` passes, and `docs/design.md`, `docs/architecture.md`, `docs/hazards.md` and `docs/sync.md` are updated.
