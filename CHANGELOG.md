@@ -10,6 +10,10 @@ these are player-facing lines, not developer notes.
 
 <!-- New entries go directly below this line. -->
 
+## Unreleased
+
+- A National Coordinator can now settle a site two members both list by moving it to one of them.
+
 ## v1.6.3 — 2026-12-05
 
 - A community link that stops working now leaves the Community page until it works again, and its owner sees since when.
