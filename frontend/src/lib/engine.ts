@@ -462,8 +462,30 @@ export function canExportMembers(actor: UserContext | null): boolean {
   return checkPermission('export_members', actor).allowed;
 }
 
-export function canMergeAccounts(actor: UserContext | null): PermissionResult {
-  return checkPermission('merge_accounts', actor);
+export function canMergeAccounts(
+  actor: UserContext | null,
+  target: UserContext,
+  deleteUser?: UserContext | null
+): PermissionResult {
+  if (!actor) return { allowed: false, reason: null };
+  const actorJson = JSON.stringify({
+    roles: actor.roles ?? [],
+    country: actor.country ?? null,
+    vekn_id: actor.vekn_id ?? null,
+  });
+  const keepJson = JSON.stringify({
+    roles: target.roles ?? [],
+    country: target.country ?? null,
+    vekn_id: target.vekn_id ?? null,
+  });
+  const deleteJson = deleteUser
+    ? JSON.stringify({
+        roles: deleteUser.roles ?? [],
+        country: deleteUser.country ?? null,
+        vekn_id: deleteUser.vekn_id ?? null,
+      })
+    : 'null';
+  return JSON.parse(callEngine(() => getEngine().canMergeAccounts(actorJson, keepJson, deleteJson)));
 }
 
 export function canMarkDeceased(

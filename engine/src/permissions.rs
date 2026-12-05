@@ -337,17 +337,15 @@ pub const CAPABILITIES: &[Rule] = &[
         deny_scope: None,
         countryless_target: false,
     },
-    // IC-only: the merge unions both accounts' roles, so anyone who could merge
-    // could land a role by absorbing a shell that carries it.
     Rule {
         capability: Capability::MergeAccounts,
         name: "merge_accounts",
         global: &[IC],
-        same_country: &[],
+        same_country: &[NC],
         self_service: false,
         organizer: false,
-        deny: "Only IC can merge accounts",
-        deny_scope: None,
+        deny: "Only IC, or the member's national coordinator, can merge accounts",
+        deny_scope: Some("You can only merge accounts in your country"),
         countryless_target: false,
     },
     Rule {
@@ -829,6 +827,68 @@ pub fn can_change_country(actor: &UserContext, target: &UserContext) -> Permissi
         // official always has one (roles can't be assigned without it).
         Some(&highest) => can_change_role(actor, target, highest),
         None => PermissionResult::allow(),
+    }
+}
+
+const MERGE_ELEVATED_ROLES: [Role; 6] = [IC, NC, Ethics, Rulemonger, PTC, DEV];
+
+/// With `delete == None`, evaluates whether a single profile is eligible to start a merge from.
+pub fn can_merge_accounts(
+    actor: &UserContext,
+    keep: &UserContext,
+    delete: Option<&UserContext>,
+) -> PermissionResult {
+    if actor.has_any(rule_for(Capability::MergeAccounts).global) {
+        return PermissionResult::allow();
+    }
+    let base = check(
+        Capability::MergeAccounts,
+        &Request::new(actor, "").target_country(keep.country.as_deref()),
+    );
+    if !base.allowed {
+        return base;
+    }
+    match delete {
+        None => {
+            if keep.vekn_id.is_some() {
+                if keep.has_any(&MERGE_ELEVATED_ROLES) {
+                    return PermissionResult::deny(
+                        "Only IC can merge accounts for members with elevated roles",
+                    );
+                }
+            } else if !keep.roles.is_empty() {
+                return PermissionResult::deny(
+                    "Only IC can merge away an account that holds roles",
+                );
+            }
+            PermissionResult::allow()
+        }
+        Some(delete) => {
+            if keep.vekn_id.is_none() {
+                return PermissionResult::deny("You can only merge into a member with a VEKN ID");
+            }
+            if keep.has_any(&MERGE_ELEVATED_ROLES) {
+                return PermissionResult::deny(
+                    "Only IC can merge accounts for members with elevated roles",
+                );
+            }
+            if delete.vekn_id.is_some() {
+                return PermissionResult::deny(
+                    "Only a duplicate account without a VEKN ID can be merged away",
+                );
+            }
+            if !delete.roles.is_empty() {
+                return PermissionResult::deny(
+                    "Only IC can merge away an account that holds roles",
+                );
+            }
+            if delete.country.is_some() && delete.country != actor.country {
+                return PermissionResult::deny(
+                    "You can only merge away accounts in your country or with no country",
+                );
+            }
+            PermissionResult::allow()
+        }
     }
 }
 
@@ -1321,6 +1381,114 @@ mod tests {
         assert!(!can_change_country(&nc_fr, &ctx(vec![Prince], Some("US"))).allowed);
         // Highest role wins: an NC+Prince target needs NC-level authority.
         assert!(!can_change_country(&nc_fr, &ctx(vec![NC, Prince], Some("FR"))).allowed);
+    }
+
+    #[test]
+    fn test_can_merge_accounts() {
+        let user = |roles: Vec<Role>, country: Option<&str>, vekn_id: Option<&str>| UserContext {
+            roles,
+            country: country.map(|s| s.to_string()),
+            vekn_id: vekn_id.map(|s| s.to_string()),
+            has_nda: false,
+        };
+        let ic = user(vec![IC], Some("US"), Some("1000001"));
+        let nc_fr = user(vec![NC], Some("FR"), Some("1000002"));
+        let nc_none = user(vec![NC], None, Some("1000003"));
+        let keep_fr = user(vec![], Some("FR"), Some("2000001"));
+        let dup_fr = user(vec![], Some("FR"), None);
+        let dup_none = user(vec![], None, None);
+        let dup_us = user(vec![], Some("US"), None);
+
+        // IC is unrestricted (cross-country, elevated keep, role-bearing or VEKN-less keep).
+        assert!(
+            can_merge_accounts(
+                &ic,
+                &user(vec![NC], Some("FR"), Some("2000002")),
+                Some(&dup_us)
+            )
+            .allowed
+        );
+        assert!(
+            can_merge_accounts(&ic, &dup_fr, Some(&user(vec![Prince], Some("US"), None))).allowed
+        );
+        assert!(can_merge_accounts(&ic, &dup_none, None).allowed);
+
+        // NC allows same-country or countryless VEKN-less, roleless duplicate into same-country member.
+        assert!(can_merge_accounts(&nc_fr, &keep_fr, Some(&dup_fr)).allowed);
+        assert!(can_merge_accounts(&nc_fr, &keep_fr, Some(&dup_none)).allowed);
+
+        // Non-elevated roles on survivor stay allowed for NC.
+        for role in [Prince, PT, Judge, Sheriff] {
+            let keep = user(vec![role], Some("FR"), Some("2000003"));
+            assert!(
+                can_merge_accounts(&nc_fr, &keep, Some(&dup_fr)).allowed,
+                "NC should merge into {}",
+                role.as_str()
+            );
+            assert!(can_merge_accounts(&nc_fr, &keep, None).allowed);
+        }
+
+        // Elevated roles on survivor are refused for NC (pair and single-profile).
+        for role in MERGE_ELEVATED_ROLES {
+            let keep = user(vec![role], Some("FR"), Some("2000004"));
+            assert!(
+                !can_merge_accounts(&nc_fr, &keep, Some(&dup_fr)).allowed,
+                "NC must not merge into {}",
+                role.as_str()
+            );
+            assert!(!can_merge_accounts(&nc_fr, &keep, None).allowed);
+        }
+
+        // NC boundary refusals.
+        assert!(!can_merge_accounts(&nc_none, &keep_fr, Some(&dup_fr)).allowed);
+        assert!(
+            !can_merge_accounts(
+                &nc_fr,
+                &user(vec![], Some("US"), Some("2000005")),
+                Some(&dup_fr)
+            )
+            .allowed
+        );
+        assert!(
+            !can_merge_accounts(
+                &nc_fr,
+                &user(vec![], None, Some("2000006")),
+                Some(&dup_none)
+            )
+            .allowed
+        );
+        assert!(!can_merge_accounts(&nc_fr, &dup_fr, Some(&dup_none)).allowed);
+        assert!(
+            !can_merge_accounts(
+                &nc_fr,
+                &keep_fr,
+                Some(&user(vec![], Some("FR"), Some("2000007")))
+            )
+            .allowed
+        );
+        assert!(
+            !can_merge_accounts(
+                &nc_fr,
+                &keep_fr,
+                Some(&user(vec![Prince], Some("FR"), None))
+            )
+            .allowed
+        );
+        assert!(!can_merge_accounts(&nc_fr, &keep_fr, Some(&dup_us)).allowed);
+
+        // Non-IC, non-NC roles are always refused.
+        for role in Role::ALL.into_iter().filter(|r| !matches!(r, IC | NC)) {
+            let actor = user(vec![role], Some("FR"), Some("3000001"));
+            assert!(!can_merge_accounts(&actor, &keep_fr, Some(&dup_fr)).allowed);
+            assert!(!can_merge_accounts(&actor, &keep_fr, None).allowed);
+        }
+
+        // Single-profile check for NC: eligible own-country member or own-country roleless VEKN-less only.
+        assert!(can_merge_accounts(&nc_fr, &keep_fr, None).allowed);
+        assert!(can_merge_accounts(&nc_fr, &dup_fr, None).allowed);
+        assert!(!can_merge_accounts(&nc_fr, &user(vec![Prince], Some("FR"), None), None).allowed);
+        assert!(!can_merge_accounts(&nc_fr, &dup_none, None).allowed);
+        assert!(!can_merge_accounts(&nc_fr, &dup_us, None).allowed);
     }
 
     #[test]

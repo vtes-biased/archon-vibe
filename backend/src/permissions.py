@@ -125,9 +125,14 @@ def can_manage_vekn(actor: User, target: User) -> bool:
     return _check("manage_vekn", actor, target=target)
 
 
-def can_merge_accounts(actor: User) -> bool:
-    """Merge one account into another."""
-    return _check("merge_accounts", actor)
+def can_merge_accounts(actor: User, keep: User, delete: User) -> bool:
+    """Merge ``delete`` into ``keep``."""
+    result = _engine.can_merge_accounts(
+        json.dumps(user_to_context(actor)),
+        json.dumps(user_to_context(keep)),
+        json.dumps(user_to_context(delete)),
+    )
+    return json.loads(result)["allowed"]
 
 
 def can_mark_deceased(actor: User, target_country: str | None) -> bool:

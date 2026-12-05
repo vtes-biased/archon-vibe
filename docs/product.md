@@ -54,7 +54,7 @@ to members since organisers are member-level data), the role
 set (IC, NC, Prince, Judge, Sheriff, Rulemonger, Ethics, PTC, Playtester,
 DEV), playtest NDA click-to-sign with sealed-PDF records gating the PT role and
 retrievable by the member from
-their own Account tab, IC-only account merge, cooptation tracking with the
+their own Account tab, account merge (IC globally; NC for own-country duplicate cleanup), cooptation tracking with the
 sponsor correctable by IC or the member's NC, privacy-filtered directory of VEKN
 members (non-members only to the officials of their country, or to any official
 when they have none,

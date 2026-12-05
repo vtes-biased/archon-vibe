@@ -519,6 +519,136 @@ async def test_link_refuses_to_displace_same_address_holder(test_client):
         ] == ["other@example.com"]
 
 
+@pytest.mark.asyncio
+async def test_merge_endpoint_authorization_boundaries(test_client):
+    """POST /admin/users/merge enforces NC country/role/VEKN bounds while keeping IC unrestricted."""
+    now = datetime.now(UTC)
+    ic = User(
+        uid=str(uuid7()),
+        modified=now,
+        name="IC",
+        country="US",
+        vekn_id="9100001",
+        roles=[Role.IC],
+    )
+    nc_fr = User(
+        uid=str(uuid7()),
+        modified=now,
+        name="NC FR",
+        country="FR",
+        vekn_id="9100002",
+        roles=[Role.NC],
+    )
+    prince_fr = User(
+        uid=str(uuid7()),
+        modified=now,
+        name="Prince FR",
+        country="FR",
+        vekn_id="9100003",
+        roles=[Role.PRINCE],
+    )
+    member_fr = User(
+        uid=str(uuid7()),
+        modified=now,
+        name="Member FR",
+        country="FR",
+        vekn_id="9100004",
+    )
+    member_us = User(
+        uid=str(uuid7()),
+        modified=now,
+        name="Member US",
+        country="US",
+        vekn_id="9100005",
+    )
+    ethics_fr = User(
+        uid=str(uuid7()),
+        modified=now,
+        name="Ethics FR",
+        country="FR",
+        vekn_id="9100006",
+        roles=[Role.ETHICS],
+    )
+    dup_fr = User(uid=str(uuid7()), modified=now, name="Dup FR", country="FR")
+    dup_countryless = User(uid=str(uuid7()), modified=now, name="Dup None")
+    dup_us = User(uid=str(uuid7()), modified=now, name="Dup US", country="US")
+    dup_roled = User(
+        uid=str(uuid7()),
+        modified=now,
+        name="Dup Roled",
+        country="FR",
+        roles=[Role.JUDGE],
+    )
+    dup_fr_2 = User(uid=str(uuid7()), modified=now, name="Dup FR 2", country="FR")
+    for u in (
+        ic,
+        nc_fr,
+        prince_fr,
+        member_fr,
+        member_us,
+        ethics_fr,
+        dup_fr,
+        dup_countryless,
+        dup_us,
+        dup_roled,
+        dup_fr_2,
+    ):
+        await db.save_user(u)
+
+    async with _cleanup_surgery():
+        nc_headers = make_auth_header(nc_fr.uid)
+
+        # Refused: Prince cannot merge, even in own country.
+        resp = await test_client.post(
+            "/admin/users/merge",
+            json={"keep_uid": member_fr.uid, "delete_uid": dup_fr.uid},
+            headers=make_auth_header(prince_fr.uid),
+        )
+        assert resp.status_code == 403
+
+        # Refused for NC: elevated keep, foreign keep, VEKN-less keep, foreign delete, roled delete.
+        for keep_uid, delete_uid in [
+            (ethics_fr.uid, dup_fr.uid),
+            (nc_fr.uid, dup_fr.uid),
+            (member_us.uid, dup_fr.uid),
+            (dup_fr.uid, dup_countryless.uid),
+            (member_fr.uid, dup_us.uid),
+            (member_fr.uid, dup_roled.uid),
+        ]:
+            resp = await test_client.post(
+                "/admin/users/merge",
+                json={"keep_uid": keep_uid, "delete_uid": delete_uid},
+                headers=nc_headers,
+            )
+            assert resp.status_code == 403, (
+                f"expected 403 for ({keep_uid}, {delete_uid})"
+            )
+
+        # Allowed for NC: same-country duplicate into same-country member.
+        resp = await test_client.post(
+            "/admin/users/merge",
+            json={"keep_uid": member_fr.uid, "delete_uid": dup_fr.uid},
+            headers=nc_headers,
+        )
+        assert resp.status_code == 201
+
+        # Allowed for NC: countryless duplicate into same-country Prince (non-elevated role).
+        resp = await test_client.post(
+            "/admin/users/merge",
+            json={"keep_uid": prince_fr.uid, "delete_uid": dup_countryless.uid},
+            headers=nc_headers,
+        )
+        assert resp.status_code == 201
+
+        # Allowed for IC: cross-country merge into an elevated-role member.
+        resp = await test_client.post(
+            "/admin/users/merge",
+            json={"keep_uid": ethics_fr.uid, "delete_uid": dup_fr_2.uid},
+            headers=make_auth_header(ic.uid),
+        )
+        assert resp.status_code == 201
+
+
 # An unclassified personal/login field leaks onto the abandoned VEKN record for
 # the next claimant; an unclassified uid-keyed one hands the personal account
 # standing, stock or reach it holds none of.

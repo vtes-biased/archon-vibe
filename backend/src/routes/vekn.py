@@ -252,7 +252,7 @@ async def link_vekn_to_user(request: Request, data: LinkRequest) -> Response:
             return Response(
                 {
                     "detail": "This VEKN ID's holder shares an email address with "
-                    "this account: ask an IC to merge the two accounts",
+                    "this account: use Merge Accounts instead",
                     "code": "vekn.link_same_person",
                     "params": {},
                 },

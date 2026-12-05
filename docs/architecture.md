@@ -1132,7 +1132,8 @@ never soft-deleted. Everything keyed to it — sanctions, decks, tournament resu
 ratings, wins, cooptation — stays attached. Only the account *without* the
 `vekn_id` ever moves.
 
-**Merge** (`POST /admin/users/merge`, IC only): the VEKN-bearing uid is always the
+**Merge** (`POST /admin/users/merge`, IC globally; NC within own country under
+[access](access.md#capabilities) bounds): the VEKN-bearing uid is always the
 survivor. Auth methods, sanctions, decks and `coopted_by` migrate from the dying
 uid, which is then soft-deleted; roles are consolidated
 by union, without consulting the appointment matrix. Ratings and wins are derived,
@@ -1150,7 +1151,7 @@ admin force-abandon is exempt) and **admin displace**, which frees a VEKN ID
 before re-linking it, the new owner then being merged into the freed record.
 Displace is refused when the holder and the target share an address — an email
 login's or the address of record, case-folded — because they are then the same
-person's two accounts and only an IC merge joins them: displacing would hand the
+person's two accounts and Merge Accounts is what joins them: displacing would hand the
 VEKN record the target's logins and swap them back on the next link.
 
 Reassigning object references during merge, detach or a tournament's

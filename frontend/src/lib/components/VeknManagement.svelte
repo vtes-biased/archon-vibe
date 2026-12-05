@@ -5,6 +5,8 @@
   import type { UserListItem } from "#lib/db.ts";
   import { sponsorVeknMember, linkVeknId, forceAbandonVeknId, mergeUsers, setMemberDeceased, setMemberSponsor, deleteMember, anonymizeMember } from "#lib/api.ts";
   import { showToast } from "#lib/stores/toast.svelte.ts";
+  import { getAuthState } from "#lib/stores/auth.svelte.ts";
+  import { canMergeAccounts } from "#lib/engine.ts";
   import { UserPlus, Link, Unlink, GitMerge, Flower2, Trash2, TriangleAlert, ArrowLeftRight, EyeOff, Handshake } from "@lucide/svelte";
   import Button from '#lib/components/Button.svelte';
   import UserPicker from '#lib/components/UserPicker.svelte';
@@ -35,6 +37,7 @@
     sponsorOnly?: boolean;
   } = $props();
 
+  const auth = $derived(getAuthState());
   const isDeceased = $derived(!!user.deceased_at);
   const isAnonymized = $derived(!!user.anonymized_at);
 
@@ -56,6 +59,12 @@
   const mergeBlocked = $derived(!!mergeTarget?.vekn_id && !!user.vekn_id);
   const mergeKeep = $derived(mergeSwap ? mergeTarget : user);
   const mergeDrop = $derived(mergeSwap ? user : mergeTarget);
+  const mergePermission = $derived(
+    mergeKeep && mergeDrop && !mergeBlocked
+      ? canMergeAccounts(auth.user, mergeKeep, mergeDrop)
+      : null,
+  );
+  const mergeDenied = $derived(mergePermission !== null && !mergePermission.allowed);
 
   function focusOnMount(node: HTMLElement) {
     const input = node.querySelector<HTMLElement>("input:not(.hidden):not([type=hidden]), textarea, select");
@@ -157,7 +166,7 @@
   }
 
   async function handleMerge() {
-    if (!mergeKeep || !mergeDrop || mergeBlocked) return;
+    if (!mergeKeep || !mergeDrop || mergeBlocked || mergeDenied) return;
     // Read before the reset below clears what these derive from.
     const swapped = mergeSwap;
     processingAction = true;
@@ -479,6 +488,11 @@
               <TriangleAlert class="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
               <span>{m.vekn_merge_blocked_notice()}</span>
             </p>
+          {:else if mergeDenied}
+            <p class="banner-error border rounded-lg p-3 text-sm flex items-start gap-2">
+              <TriangleAlert class="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>{m.vekn_merge_denied_notice()}</span>
+            </p>
           {:else}
             {#if mergeSwap}
               <p class="banner-warn border rounded-lg p-3 text-sm flex items-start gap-2">
@@ -493,7 +507,7 @@
         {/if}
 
         <div class="flex gap-2">
-          {#if mergeTarget && !mergeBlocked}
+          {#if mergeTarget && !mergeBlocked && !mergeDenied}
             <Button type="submit" variant="primary" size="lg" class="flex-1" loading={processingAction}>
               {processingAction ? m.vekn_merging() : m.vekn_merge()}
             </Button>
@@ -501,7 +515,7 @@
           <Button
             variant="secondary"
             size="lg"
-            class={mergeTarget && !mergeBlocked ? "" : "flex-1"}
+            class={mergeTarget && !mergeBlocked && !mergeDenied ? "" : "flex-1"}
             disabled={processingAction}
             onclick={() => {
               showMergeModal = false;

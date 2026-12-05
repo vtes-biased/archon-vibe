@@ -76,8 +76,6 @@ async def trigger_judge_sync(request: Request) -> dict:
 @post("/users/merge")
 async def merge_user_accounts(request: Request, data: MergeRequest) -> Response:
     manager = await get_current_user(request)
-    if not permissions.can_merge_accounts(manager):
-        raise HTTPException(status_code=403, detail="Only IC can merge users")
 
     keep_user = await get_user_by_uid(data.keep_uid)
     delete_user = await get_user_by_uid(data.delete_uid)
@@ -86,6 +84,11 @@ async def merge_user_accounts(request: Request, data: MergeRequest) -> Response:
         raise HTTPException(status_code=404, detail="Keep user not found")
     if not delete_user:
         raise HTTPException(status_code=404, detail="Delete user not found")
+
+    if not permissions.can_merge_accounts(manager, keep_user, delete_user):
+        raise HTTPException(
+            status_code=403, detail="You don't have permission to merge these accounts"
+        )
 
     # merge_users refuses to absorb a VEKN-bearing account; surface that as a
     # 400 rather than a generic 500.

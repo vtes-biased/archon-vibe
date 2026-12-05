@@ -19,9 +19,9 @@ pub use error::EngineError;
 pub use permissions::{
     breaks_contact_floor, can_change_country, can_change_role, can_delete_sanction,
     can_edit_league, can_issue_sanction, can_lift_sanction, can_link_tournament_to_league,
-    can_take_tournament_offline, check, contact_floor, is_official, is_organizer,
-    unconditional_capabilities, Capability, OwnedResource, PermissionResult, Request, Role,
-    SanctionContext, UserContext,
+    can_merge_accounts, can_take_tournament_offline, check, contact_floor, is_official,
+    is_organizer, unconditional_capabilities, Capability, OwnedResource, PermissionResult, Request,
+    Role, SanctionContext, UserContext,
 };
 
 // Shared JSON→core→JSON functions used by both WASM and PyO3 shims; appear
@@ -121,6 +121,23 @@ mod shared {
         let actor = UserContext::from_json(&json::parse(actor_json)?)?;
         let target = UserContext::from_json(&json::parse(target_json)?)?;
         Ok(can_change_country(&actor, &target).to_json().dump())
+    }
+
+    pub fn can_merge_accounts_json(
+        actor_json: &str,
+        keep_json: &str,
+        delete_json: &str,
+    ) -> Result<String, EngineError> {
+        let actor = UserContext::from_json(&json::parse(actor_json)?)?;
+        let keep = UserContext::from_json(&json::parse(keep_json)?)?;
+        let delete_val = json::parse(delete_json)?;
+        let delete = delete_val
+            .is_object()
+            .then(|| UserContext::from_json(&delete_val))
+            .transpose()?;
+        Ok(can_merge_accounts(&actor, &keep, delete.as_ref())
+            .to_json()
+            .dump())
     }
 
     pub fn can_link_tournament_to_league_json(
@@ -505,6 +522,16 @@ mod wasm {
             js_str(can_change_country_json(actor_json, target_json))
         }
 
+        #[wasm_bindgen(js_name = canMergeAccounts)]
+        pub fn can_merge_accounts(
+            &self,
+            actor_json: &str,
+            keep_json: &str,
+            delete_json: &str,
+        ) -> Result<String, String> {
+            js_str(can_merge_accounts_json(actor_json, keep_json, delete_json))
+        }
+
         #[wasm_bindgen(js_name = canLinkTournamentToLeague)]
         pub fn can_link_tournament_to_league(
             &self,
@@ -833,6 +860,15 @@ mod python {
 
         fn can_change_country(&self, actor_json: &str, target_json: &str) -> PyResult<String> {
             py_str(can_change_country_json(actor_json, target_json))
+        }
+
+        fn can_merge_accounts(
+            &self,
+            actor_json: &str,
+            keep_json: &str,
+            delete_json: &str,
+        ) -> PyResult<String> {
+            py_str(can_merge_accounts_json(actor_json, keep_json, delete_json))
         }
 
         fn unconditional_capabilities(&self, actor_json: &str) -> PyResult<String> {

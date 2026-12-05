@@ -108,11 +108,9 @@
     }
   });
 
-  // Merging unions both accounts' roles, so it is IC-only — a narrower gate
-  // than the rest of VeknManagement.
   const canMerge = $derived.by(() => {
     if (!auth.user || !user || !isOnline) return false;
-    return canMergeAccounts(auth.user).allowed;
+    return canMergeAccounts(auth.user, user).allowed;
   });
 
   // Cross-country officials can sponsor (mint a VEKN ID) but not otherwise

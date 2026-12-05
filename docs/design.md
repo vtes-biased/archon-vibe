@@ -348,7 +348,7 @@ member went.
 
 **Unactionable match** — a member the organizer cannot act on is listed disabled
 with its reason, never filtered out of the results: an empty dropdown reads as "no
-such member" and invites minting the duplicate only an IC can merge back. Holds for
+such member" and invites minting a duplicate that has to be merged back later. Holds for
 the add-player search and the create-and-register dedup review, and the reason wins
 over any other block on the same row — already registered, then suspended. In the
 add-player search an already-registered match is actionable rather than blocked:

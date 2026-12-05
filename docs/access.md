@@ -26,7 +26,8 @@ omitted from the rows below.
 | `edit_member_profile`, `manage_vekn`, `mark_deceased` | NC — own country |
 | `list_non_member` | NC, Prince — own country (the user's country; a countryless one, any NC or Prince) |
 | `export_members` | NC, Prince — global |
-| `merge_accounts`, `delete_member`, `anonymize_member`, `delete_finished_tournament`, `force_unlock_tournament`, `manage_promos`, `run_admin_sync`, `promote_link_global`, `set_archival_results` | nobody |
+| `merge_accounts` | NC — own country (same-country or countryless VEKN-less, roleless duplicate into a same-country member holding no elevated role: `IC`, `NC`, `Ethics`, `Rulemonger`, `PTC`, `DEV`) |
+| `delete_member`, `anonymize_member`, `delete_finished_tournament`, `force_unlock_tournament`, `manage_promos`, `run_admin_sync`, `promote_link_global`, `set_archival_results` | nobody |
 | `moderate_link`, `promote_link_national` | NC — own country |
 | `organize_tournament` | NC — own country; explicit organizer |
 | `manage_leagues` | NC, Prince — global (create a league; the creator is its organizer) |
@@ -52,7 +53,7 @@ applies to have no real organizer: a TWDA reconstruction has none at all, and an
 import's is whatever upstream claimed. Invalidation authority is IC's anyway (9.4).
 
 Correcting a mistaken identity in an event (`ReplacePlayer`) is the organizer's,
-not IC's like a merge: it moves only what the organizer can already re-enter by
+not account surgery like a merge: it moves only what the organizer can already re-enter by
 hand on a Finished event, and it never touches either member's account.
 
 `list_non_member` is a display rule, not a sync one: every user still reaches
@@ -70,9 +71,12 @@ viewer's device holds it, so its contact columns carry exactly what the viewer's
 country, and elsewhere only the contacts NCs and Princes publish. Its sanction
 column names the suspensions and probations currently barring registration.
 
-Two rows carry a security rationale. `merge_accounts` is IC-only because a merge
-**unions both accounts' roles** — anyone who could merge could land a role by
-absorbing a shell account that carries it. `sponsor_member` is a single capability
+Two rows carry a security rationale. `merge_accounts` restricts an NC to merging a
+same-country or countryless VEKN-less, roleless duplicate into a same-country member
+holding no elevated role (`IC`, `NC`, `Ethics`, `Rulemonger`, `PTC`, `DEV`) — a merge
+**unions both accounts' roles** and migrates logins, so requiring a roleless duplicate
+prevents landing a role through a shell account and barring elevated survivors prevents
+an NC from taking over a governance account. `sponsor_member` is a single capability
 covering both minting the member and issuing the VEKN ID — splitting them invited
 the two halves to drift.
 
@@ -92,8 +96,9 @@ off `User`, so callers pass it into `can_change_role` explicitly (`has_nda` on
 the target context, absent = false).
 
 Rules carrying a precondition the table cannot express keep a resolver beside it:
-sanction level, tournament state, a target's own roles (`can_change_country`),
-the target's NDA record (PT), and the `open_to_country_princes` league flag.
+sanction level, tournament state, a target's own roles (`can_change_country`,
+`can_merge_accounts`), the target's NDA record (PT), and the `open_to_country_princes`
+league flag.
 
 **Every write of an existing member's roles goes through `accounts.save_member`**,
 which resyncs the member when their access fingerprint moved and re-pushes their
@@ -418,8 +423,8 @@ A uid carrying a `vekn_id` is **never re-keyed and never soft-deleted** — the
 immovable-uid invariant, which `soft_delete_user` enforces by refusing. Claim,
 sponsor, link, abandon, force-abandon, merge and detach are all
 [architecture](architecture.md#account-surgery). A link that would displace a
-holder sharing an address with the target is refused and sent to an IC merge, so
-an NC's Link VEKN ID never moves one person's logins between their own accounts.
+holder sharing an address with the target is refused and sent to Merge Accounts, so
+Link VEKN ID never moves one person's logins between their own accounts.
 
 ## Deployment gate
 
