@@ -1021,8 +1021,8 @@ filing for a member — the server fetches the page's `og:image` (else
 `twitter:image`) for those links,
 stores it shrunk to a 480 px WebP in `link_thumbnails` keyed by a hash of the
 link's site, and saves the owner again with the versioned path in `thumbnail`.
-An owner's fetches count against the same per-member quota as title lookups, so
-saving again re-fetches nothing. Edits and moves keep the image, the site being
+Only links new or newly content are fetched, so saving again fetches nothing, and
+an owner's fetches count against the same per-member quota as title lookups. Edits and moves keep the image, the site being
 the same. Every write clears it from a link that is not content: Discord and
 WhatsApp serve one generic banner for every invite, worse than the platform's
 mark. A nightly job fetches what is still missing — the backfill, and the retry
