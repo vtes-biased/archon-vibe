@@ -10,6 +10,11 @@ these are player-facing lines, not developer notes.
 
 <!-- New entries go directly below this line. -->
 
+## Unreleased
+
+- A V5 tournament now refuses a deck holding cards outside the V5 set, and names them.
+- Winning decks sent to the TWDA now give the region the archive's way and no longer undo its maintainers' edits.
+
 ## v1.6.4 — 2026-12-05
 
 - A National Coordinator can now settle a site two members both list by moving it to one of them.
