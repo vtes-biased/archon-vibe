@@ -59,8 +59,6 @@ CREATE TABLE IF NOT EXISTS avatars (
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
--- Community-link preview images, keyed by a hash of the link's site, not its
--- owner: one site has one owner, and a moved link keeps its image.
 CREATE TABLE IF NOT EXISTS link_thumbnails (
     key TEXT PRIMARY KEY,
     data BYTEA NOT NULL,

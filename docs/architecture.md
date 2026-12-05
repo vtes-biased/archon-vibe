@@ -798,8 +798,9 @@ stamps them into the commit it tags ([dev](dev.md#the-release-order)).
 
 Binary image blobs live in dedicated side tables — `avatars`, `banners`,
 `promo_images` — never in `objects`, whose rows are projected and streamed to
-every client's IndexedDB. Each side table uses the owning object's uid as PK plus
-`data BYTEA` and `content_type`.
+every client's IndexedDB. Each side table uses the owning object's uid as PK —
+`link_thumbnails` a hash of the link's site instead — plus `data BYTEA` and
+`content_type`.
 
 A small **path string** on the synced object points at the served URL. On upload a
 fresh versioned URL is written to the object and saved, so the resulting SSE
@@ -814,7 +815,8 @@ a short TTL. No client-side cache-busting is needed.
 | Promo image | `promo_images` | `image_path` | public, **unauthenticated** GET | `POST/GET/DELETE /api/promos/{uid}/image` |
 | Link preview | `link_thumbnails` | a community link's `thumbnail` | public, **unauthenticated** GET | `GET /api/link-thumbnails/{key}` |
 
-URL shape `/api/{users|tournaments|promos}/{uid}/{avatar|banner|image}?v=<epoch-ms>`.
+URL shape `/api/{users|tournaments|promos}/{uid}/{avatar|banner|image}?v=<epoch-ms>`,
+and `/api/link-thumbnails/{key}?v=<epoch-ms>` for link previews.
 `banner_path` is public so it can serve as the `og:image` for share links.
 
 Avatars are cropped client-side and compressed server-side. Banner upload is
@@ -1013,16 +1015,19 @@ member's link somewhere else.
 `GET /auth/me/link-title` reads the target's `og:title`, else its `<title>`, to
 seed an editable name.
 
-**A content link carries its site's preview image.** After a save that touches
-links — the owner's, or a member's link filed by an official — the server fetches
-the page's `og:image` (else `twitter:image`) for every content link without one,
+**A content link carries its site's preview image.** After a save that adds a
+content link or makes one content — the owner's, a moderator's, or an official
+filing for a member — the server fetches the page's `og:image` (else
+`twitter:image`) for those links,
 stores it shrunk to a 480 px WebP in `link_thumbnails` keyed by a hash of the
 link's site, and saves the owner again with the versioned path in `thumbnail`.
-Edits and moves keep it, the site being the same. Channels and profiles get none
-and lose any they had: Discord and WhatsApp serve one generic banner for every
-invite, worse than the platform's mark. The nightly purge job fetches what is
-still missing — the backfill, and the retry for a site that was down — then drops
-images no link points at. Tiles show the image as the cover and the row's icon,
+An owner's fetches count against the same per-member quota as title lookups, so
+saving again re-fetches nothing. Edits and moves keep the image, the site being
+the same. Every write clears it from a link that is not content: Discord and
+WhatsApp serve one generic banner for every invite, worse than the platform's
+mark. A nightly job fetches what is still missing — the backfill, and the retry
+for a site that was down or had no image — then drops images no link points at
+and that are more than a day old. Tiles show the image as the cover and the row's icon,
 and fall back to the platform's tone and mark when there is none or it fails to
 load; the service worker leaves these URLs to the HTTP cache, so offline shows the
 ones already seen. These, with the title, are the only fetches of an address a
@@ -1241,6 +1246,7 @@ Override tab.
 | Deleted-objects purge | daily, 01:30 UTC | `db.py` |
 | Promo stock recompute | daily, 02:00 UTC | `promo_stock.py` |
 | Rating recompute (ratings, then Hall of Fame wins) | daily, 02:30 UTC | `ratings.py` |
+| Link thumbnails: fetch missing, prune unused (outbound fetches) | daily, 03:30 UTC | `community_links.py` |
 | Judge directory sync | daily, 05:30 UTC, own flag | `judge_directory.py` |
 
 **A restart serves within seconds**: the lifespan awaits only the schema load and

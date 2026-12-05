@@ -1537,9 +1537,13 @@ async def get_link_thumbnail(key: str) -> tuple[bytes, str] | None:
 
 
 async def prune_link_thumbnails(keep: list[str]) -> int:
+    """Spares a day-old row: a save-time fetch stores its image before the link
+    that points at it is saved."""
     async with get_connection() as conn:
         result = await conn.execute(
-            "DELETE FROM link_thumbnails WHERE NOT (key = ANY(%s))", (keep,)
+            "DELETE FROM link_thumbnails WHERE NOT (key = ANY(%s)) "
+            "AND updated_at < CURRENT_TIMESTAMP - INTERVAL '1 day'",
+            (keep,),
         )
     return result.rowcount
 

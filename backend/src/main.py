@@ -46,7 +46,6 @@ from .db import (
     close_db,
     compute_access_version,
     delete_sanction_hard,
-    get_community_link_holders,
     get_connection,
     get_expired_sanctions,
     get_league_public_projection,
@@ -56,7 +55,6 @@ from .db import (
     get_tournament_uid_by_archon_uid,
     get_user_by_uid,
     init_db,
-    prune_link_thumbnails,
     purge_deleted_objects,
     save_sanction,
     stream_objects_new,
@@ -220,24 +218,20 @@ async def run_snapshot_generation() -> None:
 
 
 async def run_purge_deleted_objects() -> None:
-    """Hard-delete objects that were soft-deleted more than 30 days ago, fetch the
-    link preview images still missing and drop those no live link points at."""
+    """Hard-delete objects that were soft-deleted more than 30 days ago."""
     try:
         count = await purge_deleted_objects(days=30)
         if count:
             logger.info(f"Purged {count} soft-deleted objects")
-        await community_links.refresh_all_thumbnails()
-        keep = [
-            community_links.thumbnail_key(link.url)
-            for holder in await get_community_link_holders()
-            for link in holder.community_links
-            if link.thumbnail
-        ]
-        dropped = await prune_link_thumbnails(keep)
-        if dropped:
-            logger.info(f"Pruned {dropped} unused link thumbnails")
     except Exception as e:
         logger.error(f"Error purging deleted objects: {e}", exc_info=True)
+
+
+async def run_link_thumbnails() -> None:
+    try:
+        await community_links.refresh_and_prune_thumbnails()
+    except Exception as e:
+        logger.error(f"Error refreshing link thumbnails: {e}", exc_info=True)
 
 
 async def run_oauth_cleanup() -> None:
@@ -364,6 +358,15 @@ async def lifespan(app: Litestar) -> AsyncIterator[None]:
         replace_existing=True,
     )
     logger.info("Purge of deleted objects scheduled daily at 01:30 UTC")
+
+    _scheduler.add_job(
+        run_link_thumbnails,
+        trigger=CronTrigger(hour=3, minute=30, timezone="UTC"),
+        id="link_thumbnails",
+        name="Link Thumbnails",
+        replace_existing=True,
+    )
+    logger.info("Link thumbnail refresh scheduled daily at 03:30 UTC")
 
     # Always at startup: until a file exists /snapshot 503s, blocking bootstrap for
     # the minutes the full sync chain would otherwise take. A fresh process holds no

@@ -1,5 +1,3 @@
-"""Community-link preview images, fetched server-side and served from here."""
-
 from litestar import Request, Response, Router, get
 from litestar.exceptions import HTTPException
 from litestar.params import FromPath
@@ -9,7 +7,6 @@ from ..db import get_link_thumbnail
 
 @get("/{key:str}")
 async def get_link_thumbnail_endpoint(key: FromPath[str], request: Request) -> Response:
-    """A versioned (?v=) URL is immutable; an unversioned one gets a short TTL."""
     result = await get_link_thumbnail(key)
     if not result:
         raise HTTPException(status_code=404, detail="Thumbnail not found")

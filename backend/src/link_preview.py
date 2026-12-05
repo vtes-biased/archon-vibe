@@ -71,9 +71,6 @@ def tidy_title(title: str | None) -> str | None:
 
 
 class _HeadParser(HTMLParser):
-    """First `og:title`, else the first `<title>`, and the first `og:image`, else
-    `twitter:image`. Stops at `</head>`."""
-
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.og_title: str | None = None
@@ -163,8 +160,6 @@ def _session() -> aiohttp.ClientSession:
 async def _get(
     session: aiohttp.ClientSession, url: str
 ) -> AsyncIterator[tuple[aiohttp.ClientResponse, str]]:
-    """Follow up to ``MAX_REDIRECTS`` hops, validating each; yields the final
-    response and its address."""
     for _ in range(MAX_REDIRECTS + 1):
         async with session.get(_checked_url(url), allow_redirects=False) as r:
             if r.status in (301, 302, 303, 307, 308):

@@ -431,22 +431,30 @@ async def edit_community_link(
             status_code=403, detail="Can only move a link into your own country"
         )
 
-    edited = msgspec.structs.replace(
-        prior,
-        type=link_type,
-        label=prior.label
-        if data.label is None
-        else community_links.validated_label(data.label, prior),
-        note=prior.note
-        if data.note is None
-        else community_links.validated_note(data.note),
-        languages=languages,
-        country=country,
-        moderation=mod,
-        placement=where,
+    edited = community_links.kept_thumbnail(
+        msgspec.structs.replace(
+            prior,
+            type=link_type,
+            label=prior.label
+            if data.label is None
+            else community_links.validated_label(data.label, prior),
+            note=prior.note
+            if data.note is None
+            else community_links.validated_note(data.note),
+            languages=languages,
+            country=country,
+            moderation=mod,
+            placement=where,
+        )
     )
-    pinned_only = msgspec.structs.replace(
-        prior, country=country, moderation=mod, placement=where
+    pinned_only = community_links.kept_thumbnail(
+        msgspec.structs.replace(prior, country=country, moderation=mod, placement=where)
+    )
+    fetch = (
+        [data.url]
+        if community_links.needs_thumbnail(edited)
+        and community_links.placement_of(prior) is not LinkPlacement.CONTENT
+        else []
     )
     if not curates and (
         edited != pinned_only
@@ -463,6 +471,7 @@ async def edit_community_link(
         ]
         target.modified = datetime.now(UTC)
         broadcast_precomputed(await db_save_user(target))
+        community_links.refresh_thumbnails(target.uid, fetch)
         return Response(content=b'{"success": true}', media_type="application/json")
 
     owner = await get_user_by_uid(data.owner_uid)
@@ -481,6 +490,7 @@ async def edit_community_link(
     owner.community_links = [*owner.community_links, edited]
     owner.modified = datetime.now(UTC)
     broadcast_precomputed(await db_save_user(owner))
+    community_links.refresh_thumbnails(owner.uid, fetch)
     target.community_links = [
         link for link in target.community_links if link.url != data.url
     ]
@@ -521,7 +531,9 @@ async def add_community_link_for_member(
     target.community_links = [*target.community_links, link]
     target.modified = datetime.now(UTC)
     broadcast_precomputed(await db_save_user(target))
-    community_links.refresh_thumbnails(target.uid)
+    community_links.refresh_thumbnails(
+        target.uid, [link.url] if community_links.needs_thumbnail(link) else []
+    )
     return Response(
         content=msgspec.json.encode(link),
         media_type="application/json",

@@ -515,8 +515,9 @@ refuses any non-global address in the resolver aiohttp connects through, so the
 address checked is the address connected to and a DNS rebind has no second
 resolution to slip into; a literal IP skips resolvers, so the URL check refuses
 those itself. Every redirect hop is re-checked, the page read stops at 64 KB and
-each exchange at 5 s. The title route is member-gated and holds a per-user quota,
-as `feedback.py` does for the other member-triggered outbound call. Anything else
+each exchange at 5 s. Both are member-gated and charged to one per-user quota, as
+`feedback.py` does for the other member-triggered outbound call; the image is
+fetched only for a link newly content, so resaving a profile fetches nothing. Anything else
 that comes to fetch a user-supplied URL goes through that module instead of
 growing its own guard.
 

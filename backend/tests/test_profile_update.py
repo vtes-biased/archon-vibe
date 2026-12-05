@@ -161,13 +161,17 @@ async def test_member_cannot_pin_their_own_link(test_client: AsyncClient, test_d
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "url", ["http://127.0.0.1:9/", "http://169.254.169.254/latest/meta-data/"]
+    "url",
+    [
+        "http://127.0.0.1:9/",
+        "http://169.254.169.254/latest/meta-data/",
+        "http://localhost:9/",
+    ],
 )
 async def test_link_title_refuses_internal_addresses(
     test_client: AsyncClient, test_db, url: str
 ):
-    """The one place the server fetches a member-supplied address: it must not
-    be usable to read our own network."""
+    """A member-supplied address must not be usable to read our own network."""
     user = await _insert_user(roles=[Role.NC], vekn_id="1000006")
     response = await test_client.get(
         f"/auth/me/link-title?url={url}", headers=make_auth_header(user.uid)

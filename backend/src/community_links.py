@@ -51,50 +51,58 @@ def thumbnail_key(url: str) -> str:
     return hashlib.sha256(link_key(url).encode()).hexdigest()[:20]
 
 
+def kept_thumbnail(link: CommunityLink) -> CommunityLink:
+    if placement_of(link) is LinkPlacement.CONTENT:
+        return link
+    return msgspec.structs.replace(link, thumbnail=None)
+
+
+def needs_thumbnail(link: CommunityLink) -> bool:
+    return placement_of(link) is LinkPlacement.CONTENT and not link.thumbnail
+
+
 _refreshing: set[asyncio.Task] = set()
 
 
-def refresh_thumbnails(owner_uid: str) -> None:
-    """After the save that called this, fetch the preview image of every content
-    link of `owner_uid` that has none, and drop it from links that are no longer
-    content."""
-    task = asyncio.create_task(_refresh_thumbnails(owner_uid))
+def refresh_thumbnails(owner_uid: str, urls: list[str]) -> None:
+    """Call after the save that wrote `urls`, never before it."""
+    if not urls:
+        return
+    task = asyncio.create_task(_refresh_thumbnails(owner_uid, urls))
     _refreshing.add(task)
     task.add_done_callback(_refreshing.discard)
 
 
-def _wants_thumbnail(link: CommunityLink) -> bool:
-    return placement_of(link) is LinkPlacement.CONTENT
-
-
-async def refresh_all_thumbnails() -> None:
+async def refresh_and_prune_thumbnails() -> None:
     for holder in await db.get_community_link_holders():
-        await _refresh_thumbnails(holder.uid)
+        urls = [link.url for link in holder.community_links if needs_thumbnail(link)]
+        if urls:
+            await _refresh_thumbnails(holder.uid, urls)
+    keep = [
+        thumbnail_key(link.url)
+        for holder in await db.get_community_link_holders()
+        for link in holder.community_links
+        if link.thumbnail
+    ]
+    dropped = await db.prune_link_thumbnails(keep)
+    if dropped:
+        logger.info(f"Pruned {dropped} unused link thumbnails")
 
 
-async def _refresh_thumbnails(owner_uid: str) -> None:
-    owner = await db.get_user_by_uid(owner_uid)
-    if owner is None:
-        return
-    paths: dict[str, str | None] = {}
-    for link in owner.community_links:
-        if not _wants_thumbnail(link):
-            if link.thumbnail:
-                paths[link.url] = None
-            continue
-        if link.thumbnail:
-            continue
+async def _refresh_thumbnails(owner_uid: str, urls: list[str]) -> None:
+    paths: dict[str, str] = {}
+    for url in urls:
         try:
-            image = await fetch_link_image(link.url)
+            image = await fetch_link_image(url)
         except LinkPreviewError as e:
-            logger.info(f"No thumbnail for {link.url}: {e}")
+            logger.info(f"No thumbnail for {url}: {e}")
             continue
         if image is None:
             continue
-        key = thumbnail_key(link.url)
+        key = thumbnail_key(url)
         await db.upsert_link_thumbnail(key, image)
         version = int(datetime.now(UTC).timestamp() * 1000)
-        paths[link.url] = f"/api/link-thumbnails/{key}?v={version}"
+        paths[url] = f"/api/link-thumbnails/{key}?v={version}"
     if not paths:
         return
     # Re-read after the fetches: an edit saved meanwhile must not be reverted.
@@ -103,7 +111,7 @@ async def _refresh_thumbnails(owner_uid: str) -> None:
         return
     owner.community_links = [
         msgspec.structs.replace(link, thumbnail=paths[link.url])
-        if link.url in paths and _wants_thumbnail(link) == (link.thumbnail is None)
+        if link.url in paths and needs_thumbnail(link)
         else link
         for link in owner.community_links
     ]
@@ -232,16 +240,18 @@ def build_link(
     country, mod = country_and_moderation(
         actor, where, data.country, data.state, prior, owner, data.url
     )
-    return CommunityLink(
-        type=link_type,
-        url=data.url,
-        label=validated_label(data.label, prior),
-        note=validated_note(data.note),
-        thumbnail=prior.thumbnail if prior else None,
-        languages=languages,
-        country=country,
-        moderation=mod,
-        placement=where,
+    return kept_thumbnail(
+        CommunityLink(
+            type=link_type,
+            url=data.url,
+            label=validated_label(data.label, prior),
+            note=validated_note(data.note),
+            thumbnail=prior.thumbnail if prior else None,
+            languages=languages,
+            country=country,
+            moderation=mod,
+            placement=where,
+        )
     )
 
 

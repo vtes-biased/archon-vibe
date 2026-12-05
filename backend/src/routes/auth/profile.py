@@ -19,6 +19,8 @@ from ...community_links import (
     build_link,
     claimed_by,
     link_key,
+    needs_thumbnail,
+    placement_of,
     refresh_thumbnails,
     refuse_claimed,
 )
@@ -37,7 +39,7 @@ from ...db import (
 from ...geonames import stored_country
 from ...link_preview import LinkPreviewError, fetch_link_title, tidy_title
 from ...middleware.auth import get_current_user
-from ...models import AuthMethodType
+from ...models import AuthMethodType, LinkPlacement
 
 encoder = msgspec.json.Encoder()
 ph = PasswordHasher()
@@ -172,13 +174,24 @@ async def update_current_user(
             for link in data.community_links
         ]
         user.community_links = links
+        fetch = [
+            link.url
+            for link in links
+            if needs_thumbnail(link)
+            and (
+                (prior := existing_by_url.get(link.url)) is None
+                or placement_of(prior) is not LinkPlacement.CONTENT
+            )
+        ]
 
     user.modified = datetime.now(UTC)
 
     bd = await save_user(user)
     broadcast_precomputed(bd)
     if data.community_links is not None:
-        refresh_thumbnails(user.uid)
+        refresh_thumbnails(
+            user.uid, [url for url in fetch if not _fetch_quota_exceeded(user.uid)]
+        )
 
     user.calendar_token = await get_calendar_token(user.uid)
     user.agenda_hidden, user.agenda_added = await get_agenda(user.uid)
@@ -272,23 +285,24 @@ async def remove_auth_method(method_uid: FromPath[str], request: Request) -> Non
     broadcast_precomputed(await save_user(user))
 
 
-# In-process (per-worker) quota on the one route that fetches an address a
-# member typed. Generous enough to edit a full set of links in one sitting.
-_TITLE_BURST = 10
-_TITLE_DAILY_CAP = 100
-_title_calls: dict[str, list[float]] = {}
+# In-process (per-worker) quota on a member's fetches of addresses they typed:
+# link titles and new content links' preview images. Generous enough to edit a
+# full set of links in one sitting.
+_FETCH_BURST = 10
+_FETCH_DAILY_CAP = 100
+_fetch_calls: dict[str, list[float]] = {}
 
 
-def _title_quota_exceeded(user_uid: str) -> bool:
+def _fetch_quota_exceeded(user_uid: str) -> bool:
     now = time.monotonic()
-    times = [t for t in _title_calls.get(user_uid, []) if now - t < 86400]
+    times = [t for t in _fetch_calls.get(user_uid, []) if now - t < 86400]
     exceeded = (
-        len(times) >= _TITLE_DAILY_CAP
-        or len([t for t in times if now - t < 60]) >= _TITLE_BURST
+        len(times) >= _FETCH_DAILY_CAP
+        or len([t for t in times if now - t < 60]) >= _FETCH_BURST
     )
     if not exceeded:
         times.append(now)
-    _title_calls[user_uid] = times
+    _fetch_calls[user_uid] = times
     return exceeded
 
 
@@ -300,7 +314,7 @@ async def read_link_title(url: FromQuery[str], request: Request) -> Response:
         raise HTTPException(
             status_code=403, detail="VEKN membership required to add community links"
         )
-    if _title_quota_exceeded(current_user.uid):
+    if _fetch_quota_exceeded(current_user.uid):
         raise HTTPException(
             status_code=429, detail="Too many link lookups — try again in a minute"
         )
