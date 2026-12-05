@@ -1,5 +1,8 @@
 {
   "autoMemoryEnabled": false,
+  "skillOverrides": {
+    "ship-local": "off"
+  },
   "hooks": {
     "PostToolUse": [
       {
