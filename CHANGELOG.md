@@ -10,7 +10,7 @@ these are player-facing lines, not developer notes.
 
 <!-- New entries go directly below this line. -->
 
-## Unreleased
+## v1.6.4 — 2026-12-05
 
 - A National Coordinator can now settle a site two members both list by moving it to one of them.
 
