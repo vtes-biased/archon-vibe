@@ -484,21 +484,34 @@ async def edit_community_link(
             status_code=422, detail="The new owner needs a VEKN ID to hold links"
         )
     key = community_links.link_key(data.url)
-    if any(community_links.link_key(link.url) == key for link in owner.community_links):
-        raise HTTPException(
-            status_code=409, detail=f"{owner.name} already lists this address"
+    held = next(
+        (
+            link
+            for link in owner.community_links
+            if community_links.link_key(link.url) == key
+        ),
+        None,
+    )
+    if held:
+        logger.info(
+            f"{current_user.uid} dropped {data.url} from {target.uid}, held by {owner.uid}"
         )
-    logger.info(f"{current_user.uid} moved {data.url} from {target.uid} to {owner.uid}")
-    owner.community_links = [*owner.community_links, edited]
-    owner.modified = datetime.now(UTC)
-    broadcast_precomputed(await db_save_user(owner))
-    await community_links.record_hides([edited])
-    community_links.follow_up(owner.uid, fetch, [])
+    else:
+        logger.info(
+            f"{current_user.uid} moved {data.url} from {target.uid} to {owner.uid}"
+        )
+        owner.community_links = [*owner.community_links, edited]
+        owner.modified = datetime.now(UTC)
+        broadcast_precomputed(await db_save_user(owner))
+        await community_links.record_hides([edited])
+        community_links.follow_up(owner.uid, fetch, [])
     target.community_links = [
         link for link in target.community_links if link.url != data.url
     ]
     target.modified = datetime.now(UTC)
     broadcast_precomputed(await db_save_user(target))
+    if held:
+        await community_links.record_hides([held])
     return Response(content=b'{"success": true}', media_type="application/json")
 
 

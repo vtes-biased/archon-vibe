@@ -991,6 +991,8 @@ than serialised for. An official settles it by **moving** the link: the
 moderation endpoint's `owner_uid` hands it whole — name, pin, languages — to a
 member holding a VEKN ID, gated on `moderate_link` in the link's country, the
 receiver saved before the giver so a failure leaves a duplicate, never a loss.
+Moving a copy to a member who already lists the address drops it and leaves
+theirs untouched.
 `POST /api/users/{uid}/community-links` lets an NC or Prince in their own
 country, and IC anywhere, **file a new link for a member** (`add_link_for_member`)
 — the club's Discord its organiser never got round to adding. On update, existing moderation is re-applied by URL

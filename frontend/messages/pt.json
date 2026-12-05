@@ -1732,7 +1732,7 @@
   "community_link_note_hint": "Uma linha sobre para que serve, sob o nome",
   "community_link_claimed": "Já compartilhado por {name}. Se for seu, o Coordenador Nacional pode transferi-lo para você.",
   "community_link_owner": "Proprietário",
-  "community_link_owner_hint": "Nome, fixação e idiomas vão junto.",
+  "community_link_owner_hint": "Nome, fixação e idiomas vão junto. Um membro que já o tem mantém a própria cópia.",
   "community_link_owner_out_of_scope": "Você só pode adicionar links para membros do seu país.",
   "community_link_owner_label": "{name} em {platform}",
   "community_link_use_title": "Usar o título da página",

@@ -187,6 +187,32 @@ async def test_nc_moves_a_link_to_another_member(test_client: AsyncClient, test_
 
 
 @pytest.mark.asyncio
+async def test_moving_a_duplicate_to_its_other_holder_settles_it(
+    test_client: AsyncClient, test_db
+):
+    nc = await _insert_user(roles=[Role.NC], community_links=[])
+    target = await _insert_user(roles=[], vekn_id="2000001")
+    keeper = await _insert_user(
+        roles=[],
+        vekn_id="2000002",
+        community_links=[
+            CommunityLink(
+                type="discord", url=LINK_URL + "/", label="Kept", moderation="national"
+            )
+        ],
+    )
+    response = await test_client.patch(
+        f"/api/users/{target.uid}/community-link-moderation",
+        json={"url": LINK_URL, "owner_uid": keeper.uid},
+        headers=make_auth_header(nc.uid),
+    )
+    assert response.status_code == 200
+    assert (await db.get_user_by_uid(target.uid)).community_links == []
+    [kept] = (await db.get_user_by_uid(keeper.uid)).community_links
+    assert (kept.label, kept.moderation) == ("Kept", "national")
+
+
+@pytest.mark.asyncio
 async def test_prince_files_a_link_for_a_local_member(
     test_client: AsyncClient, test_db
 ):

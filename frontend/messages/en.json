@@ -1732,7 +1732,7 @@
   "community_link_note_hint": "One line on what it is for, shown under the name",
   "community_link_claimed": "Already shared by {name}. If it is yours, the National Coordinator can move it to you.",
   "community_link_owner": "Owner",
-  "community_link_owner_hint": "Its name, pin and languages move with it.",
+  "community_link_owner_hint": "Its name, pin and languages move with it. A member who already lists it keeps their own copy.",
   "community_link_owner_out_of_scope": "You can only add links for members of your country.",
   "community_link_owner_label": "{name} on {platform}",
   "community_link_use_title": "Use the page title",
