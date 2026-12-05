@@ -344,6 +344,7 @@ USER = {
             "country": None,
             "languages": ["fr", "en", "es", "pt"],
             "moderation": None,
+            "placement": "content",
         },
         {
             "url": "https://discord.gg/vampire-the-eternal-struggle-official-887471681277399091",
@@ -352,6 +353,7 @@ USER = {
             "country": "GB",
             "languages": [],
             "moderation": "global",
+            "placement": "channel",
         },
         {
             "url": "https://www.vekn.fr/forum/",
@@ -360,6 +362,7 @@ USER = {
             "country": "FR",
             "languages": [],
             "moderation": "national",
+            "placement": "channel",
         },
     ],
     "limited_offline": None,

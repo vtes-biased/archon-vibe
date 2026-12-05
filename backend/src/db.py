@@ -682,6 +682,18 @@ async def get_user_by_uid(
     return await get_object_full(uid, User, conn=conn)
 
 
+async def get_community_link_holders() -> list[User]:
+    """Every live member listing a community link — a few dozen rows."""
+    async with get_connection() as conn:
+        result = await conn.execute(
+            'SELECT "full" FROM objects '
+            "WHERE type = 'user' AND \"full\"->'community_links' <> '[]'::jsonb "
+            "AND deleted_at IS NULL"
+        )
+        rows = await result.fetchall()
+    return [decode_json(row[0], User) for row in rows]
+
+
 async def get_users_by_uids(uids: set[str]) -> dict[str, User]:
     """Batch-fetch users by uid (full projection). One query avoids N round-trips
     — up to 400 sequential ones in the post-finish rating recompute at a big

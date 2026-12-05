@@ -3,6 +3,7 @@
   import CommunityLinkEditor from "#lib/components/CommunityLinkEditor.svelte";
   import CommunityLinkPills from "#lib/components/CommunityLinkPills.svelte";
   import InlineNotice from "#lib/components/InlineNotice.svelte";
+  import { apiRequest } from "#lib/api.ts";
   import { updateProfile } from "#lib/stores/auth.svelte.ts";
   import { showToast } from "#lib/stores/toast.svelte.ts";
   import { isOfficial as engineIsOfficial, contactFloor, breaksContactFloor } from "#lib/engine.ts";
@@ -64,6 +65,15 @@
       ? links.map(l => (l.url === moderated.url ? { ...l, state: moderated.state } : l))
       : links;
     saveField("community_links", payload);
+  }
+
+  async function fileFor(uid: string, link: CommunityLink & { state?: string }) {
+    editing = null;
+    try {
+      await apiRequest(`/api/users/${uid}/community-links`, { method: "POST", body: JSON.stringify(link) });
+    } catch (e: any) {
+      showToast({ type: "error", message: e.detail || m.profile_save_error() });
+    }
   }
 
   const editedIndex = $derived(
@@ -129,7 +139,7 @@
     <div class="space-y-2">
       {#each editLinks as link (link.url + link.type)}
         <div class="flex items-center justify-between gap-2 border border-line-strong rounded-lg p-2">
-          <CommunityLinkPills links={[link]} />
+          <CommunityLinkPills links={[link]} ownerName={user.name} />
           <button type="button" onclick={() => { editing = { link }; }}
             aria-label={m.community_edit_link()}
             class="grid place-items-center w-11 h-11 shrink-0 text-ink-faint hover:text-link transition-colors">
@@ -152,16 +162,18 @@
 {#if editing}
   <CommunityLinkEditor
     link={editing.link}
-    ownerCountry={user.country || null}
+    owner={user}
     takenUrls={editLinks.map(l => l.url).filter(u => u !== editing?.link?.url)}
     {defaultLanguage}
     onclose={() => { editing = null; }}
-    onsave={(link, state) => saveLinks(
-      editedIndex >= 0
-        ? editLinks.map((l, i) => (i === editedIndex ? link : l))
-        : [...editLinks, link],
-      state ? { url: link.url, state } : undefined
-    )}
+    onsave={(link, state, newOwner) => newOwner
+      ? fileFor(newOwner.uid, state ? { ...link, state } : link)
+      : saveLinks(
+          editedIndex >= 0
+            ? editLinks.map((l, i) => (i === editedIndex ? link : l))
+            : [...editLinks, link],
+          state ? { url: link.url, state } : undefined
+        )}
     ondelete={editedIndex >= 0
       ? () => saveLinks(editLinks.filter((_, i) => i !== editedIndex))
       : undefined}

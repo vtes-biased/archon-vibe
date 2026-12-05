@@ -19,8 +19,8 @@ export type CommunityLinkType = "discord" | "telegram" | "whatsapp" | "forum" | 
 
 // Placement and media come from engine/src/community.rs — read them at runtime
 // via getCommunityLinkReference() in #lib/engine.ts.
-export type LinkPlacement = "channel" | "content";
-export type LinkMedia = "video" | "podcast" | "text" | "social";
+export type LinkPlacement = "channel" | "content" | "profile";
+export type LinkMedia = "watch" | "read" | "social";
 
 export type LinkModeration = "hidden" | "national" | "global";
 
@@ -31,6 +31,7 @@ export interface CommunityLink {
   languages?: string[]; // ISO 639-1 codes; empty/absent = shows under every filter
   country?: string | null; // a channel's served country, a content link's pinning one; absent = the owner's
   moderation?: LinkModeration | null;
+  placement?: LinkPlacement | null; // absent = the type's default, see linkPlacement() in #lib/engine.ts
 }
 
 export type SanctionLevel = "caution" | "warning" | "standings_adjustment" | "disqualification" | "suspension" | "probation";

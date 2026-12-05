@@ -29,6 +29,7 @@ omitted from the rows below.
 | `merge_accounts` | NC — own country (same-country or countryless VEKN-less, roleless duplicate into a same-country member holding no elevated role: `IC`, `NC`, `Ethics`, `Rulemonger`, `PTC`, `DEV`) |
 | `delete_member`, `anonymize_member`, `delete_finished_tournament`, `force_unlock_tournament`, `manage_promos`, `run_admin_sync`, `promote_link_global`, `set_archival_results` | nobody |
 | `moderate_link`, `promote_link_national` | NC — own country |
+| `add_link_for_member` | NC, Prince — own country (the member's) |
 | `organize_tournament` | NC — own country; explicit organizer |
 | `manage_leagues` | NC, Prince — global (create a league; the creator is its organizer) |
 | `edit_league` | NC — own country; league organizer (needed on a Meta-League too, to nest a league under it) |

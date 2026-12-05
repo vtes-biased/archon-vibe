@@ -188,6 +188,7 @@ pub enum Capability {
     ModerateLink,
     PromoteLinkNational,
     PromoteLinkGlobal,
+    AddLinkForMember,
     IssueRestrictedSanction,
     IssueTournamentSanction,
     LiftRestrictedSanction,
@@ -436,6 +437,17 @@ pub const CAPABILITIES: &[Rule] = &[
         organizer: false,
         deny: "Only IC, or the country's national coordinator, can promote a link nationally",
         deny_scope: None,
+        countryless_target: false,
+    },
+    Rule {
+        capability: Capability::AddLinkForMember,
+        name: "add_link_for_member",
+        global: &[IC],
+        same_country: &[NC, Prince],
+        self_service: false,
+        organizer: false,
+        deny: "You don't have permission to add a link for another member",
+        deny_scope: Some("You can only add links for members of your country"),
         countryless_target: false,
     },
     Rule {
@@ -1676,6 +1688,27 @@ mod tests {
             Capability::PromoteLinkGlobal,
             &ctx(vec![NC], Some("FR")),
             Some("FR")
+        ));
+    }
+
+    #[test]
+    fn test_add_link_for_member_scope() {
+        for role in [NC, Prince] {
+            assert!(over_country(
+                Capability::AddLinkForMember,
+                &ctx(vec![role], Some("MX")),
+                Some("MX")
+            ));
+            assert!(!over_country(
+                Capability::AddLinkForMember,
+                &ctx(vec![role], Some("MX")),
+                Some("BR")
+            ));
+        }
+        assert!(!over_country(
+            Capability::AddLinkForMember,
+            &ctx(vec![], Some("MX")),
+            Some("MX")
         ));
     }
 

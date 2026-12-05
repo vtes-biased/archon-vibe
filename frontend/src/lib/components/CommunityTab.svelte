@@ -7,7 +7,7 @@
   import { apiRequest } from "#lib/api.ts";
   import { toUserMessage } from "#lib/errors.ts";
   import { showToast } from "#lib/stores/toast.svelte.ts";
-  import { canModerateLink, canPromoteLinkNational, getCommunityLinkReference } from "#lib/engine.ts";
+  import { canModerateLink, canPromoteLinkNational, getCommunityLinkReference, linkPlacement } from "#lib/engine.ts";
   import { getLocale } from "#lib/paraglide/runtime.js";
   import type { CommunityLink, LinkMedia } from "#lib/types.ts";
   import CommunityLinkPills from "./CommunityLinkPills.svelte";
@@ -45,7 +45,7 @@
   const canPromoteNational = (country: string | null) => canPromoteLinkNational(auth.user, country).allowed;
   const isOwn = (e: LinkEntry) => e.user.uid === auth.user?.uid;
   const canPinContent = (e: LinkEntry) =>
-    !e.link.moderation && reference.placement[e.link.type] === "content" && canPromoteNational(ownCountry);
+    !e.link.moderation && linkPlacement(e.link) === "content" && canPromoteNational(ownCountry);
   const canEdit = (e: LinkEntry) => isOwn(e) || canModerate(linkCountry(e)) || canPinContent(e);
 
   const pinScope = (l: CommunityLink) =>
@@ -58,6 +58,7 @@
       for (const link of user.community_links || []) {
         const entry = { user, link };
         if (link.moderation === "hidden" && !canModerate(linkCountry(entry))) continue;
+        if (linkPlacement(link) === "profile") continue;
         all.push(entry);
       }
     }
@@ -67,8 +68,8 @@
   const globalLinks = $derived(entries.filter(e => pinScope(e.link) === "global"));
   const nationalLinks = $derived(entries.filter(e => pinScope(e.link) === "national"));
   const unpinned = $derived(entries.filter(e => !pinScope(e.link)));
-  const channelLinks = $derived(unpinned.filter(e => reference.placement[e.link.type] === "channel"));
-  const contentLinks = $derived(unpinned.filter(e => reference.placement[e.link.type] === "content"));
+  const channelLinks = $derived(unpinned.filter(e => linkPlacement(e.link) === "channel"));
+  const contentLinks = $derived(unpinned.filter(e => linkPlacement(e.link) === "content"));
 
   const officialsByCountry = $derived.by(() => {
     const grouped = new Map<string, UserListItem[]>();
@@ -194,16 +195,28 @@
       : [...selectedLanguages, lang];
   }
 
-  async function saveLink(link: CommunityLink, state: string | null) {
+  async function saveLink(link: CommunityLink, state: string | null, newOwner: { uid: string } | null) {
     const entry = editing;
     const payload = state ? { ...link, state } : link;
     editing = null;
     adding = false;
+    if (!entry && newOwner) {
+      try {
+        await apiRequest(`/api/users/${newOwner.uid}/community-links`, {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        await loadData();
+      } catch (e: any) {
+        showToast({ type: "error", message: e.detail || m.profile_save_error() });
+      }
+      return;
+    }
     if (entry && !isOwn(entry)) {
       try {
         await apiRequest(`/api/users/${entry.user.uid}/community-link-moderation`, {
           method: "PATCH",
-          body: JSON.stringify({ ...payload, url: entry.link.url }),
+          body: JSON.stringify({ ...payload, url: entry.link.url, owner_uid: newOwner?.uid }),
         });
         await loadData();
       } catch (e: any) {
@@ -270,7 +283,7 @@
       <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
         {#each globalLinks as entry (entry.user.uid + entry.link.url)}
           <div class="flex items-center gap-1">
-            <CommunityLinkPills links={[entry.link]} />
+            <CommunityLinkPills links={[entry.link]} ownerName={entry.user.name} />
             {#if canEdit(entry)}
               <button type="button" onclick={() => { editing = entry; }}
                 aria-label={m.community_edit_link()}
@@ -360,7 +373,7 @@
   {#if adding || editing}
     <CommunityLinkEditor
       link={editing?.link ?? null}
-      ownerCountry={editing ? (editing.link.country ?? editing.user.country ?? null) : ownCountry}
+      owner={editing ? editing.user : null}
       canEditUrl={!editing || isOwn(editing)}
       takenUrls={editing && !isOwn(editing) ? [] : ownLinks.map(l => l.url).filter(u => u !== editing?.link.url)}
       defaultLanguage={COUNTRY_LANGUAGE[ownCountry ?? ""] || getLocale()}

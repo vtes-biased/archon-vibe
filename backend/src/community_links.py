@@ -1,21 +1,70 @@
-"""The rules a community link obeys, shared by the owner's editor and a moderator's."""
+"""The rules a community link obeys, whoever writes it: its owner, a moderator,
+or an official filing it for a member."""
 
 import logging
 
+import msgspec
+from archon_engine import PyEngine
 from litestar.exceptions import HTTPException
 
-from . import permissions
+from . import db, permissions
 from .models import (
-    CONTENT_LINK_TYPES,
+    LINK_DEFAULT_PLACEMENT,
+    LINK_MEDIA,
     CommunityLink,
     CommunityLinkType,
     LinkModeration,
+    LinkPlacement,
     User,
 )
 
 logger = logging.getLogger(__name__)
 
+_engine = PyEngine()
+
 MAX_LANGUAGES = 5
+
+_BARE_NAMES = {t.value for t in CommunityLinkType} | {"twitter", "link"}
+
+
+class CommunityLinkInput(msgspec.Struct):
+    type: str
+    url: str
+    label: str = ""
+    languages: list[str] = []
+    country: str | None = None
+    state: str | None = None
+    placement: str | None = None
+
+
+def link_key(url: str) -> str:
+    return _engine.community_link_key(url)
+
+
+def placement_of(link: CommunityLink) -> LinkPlacement:
+    return link.placement or LINK_DEFAULT_PLACEMENT[link.type]
+
+
+async def claimed_by(urls: list[str], owner_uid: str) -> tuple[str, User] | None:
+    """The first of `urls` another member already lists, with that member."""
+    keys = {link_key(url): url for url in urls}
+    if not keys:
+        return None
+    for holder in await db.get_community_link_holders():
+        if holder.uid == owner_uid:
+            continue
+        for link in holder.community_links:
+            if (url := keys.get(link_key(link.url))) is not None:
+                return url, holder
+    return None
+
+
+def refuse_claimed(claim: tuple[str, User] | None) -> None:
+    if claim is not None:
+        raise HTTPException(
+            status_code=409,
+            detail=f"{claim[0]} is already shared by {claim[1].name}",
+        )
 
 
 def moderation_for(
@@ -45,9 +94,9 @@ def moderation_for(
     return None if state == "none" else LinkModeration(state)
 
 
-def placement(
+def country_and_moderation(
     actor: User,
-    link_type: CommunityLinkType,
+    where: LinkPlacement,
     raw_country: str | None,
     state: str | None,
     prior: CommunityLink | None,
@@ -56,7 +105,21 @@ def placement(
 ) -> tuple[str | None, LinkModeration | None]:
     """The country and moderation a link is saved with."""
     current = prior.moderation if prior else None
-    if link_type not in CONTENT_LINK_TYPES:
+    if where is LinkPlacement.PROFILE:
+        if state in ("national", "global"):
+            raise HTTPException(
+                status_code=422,
+                detail="A link listed on its owner's profile only cannot be pinned",
+            )
+        if current is not LinkModeration.HIDDEN:
+            current = None
+        if state is None:
+            return None, current
+        return None, moderation_for(
+            actor, state, owner.country, current, owner.uid, url
+        )
+
+    if where is LinkPlacement.CHANNEL:
         country = validated_country(
             raw_country, (prior and prior.country) or owner.country
         )
@@ -88,6 +151,28 @@ def placement(
     return (lands_in if mod is LinkModeration.NATIONAL else None), mod
 
 
+def build_link(
+    actor: User, owner: User, data: CommunityLinkInput, prior: CommunityLink | None
+) -> CommunityLink:
+    link_type = validated_type(data.type)
+    if not data.url.startswith(("http://", "https://")):
+        raise HTTPException(status_code=422, detail=f"Invalid URL: {data.url}")
+    where = validated_placement(data.placement, link_type, prior)
+    languages = validated_languages(data.languages, where, prior)
+    country, mod = country_and_moderation(
+        actor, where, data.country, data.state, prior, owner, data.url
+    )
+    return CommunityLink(
+        type=link_type,
+        url=data.url,
+        label=validated_label(data.label, prior),
+        languages=languages,
+        country=country,
+        moderation=mod,
+        placement=where,
+    )
+
+
 def validated_type(raw: str) -> CommunityLinkType:
     try:
         return CommunityLinkType(raw)
@@ -97,8 +182,39 @@ def validated_type(raw: str) -> CommunityLinkType:
         ) from None
 
 
+def validated_placement(
+    raw: str | None, link_type: CommunityLinkType, prior: CommunityLink | None
+) -> LinkPlacement:
+    if raw is None:
+        if prior is not None and prior.type == link_type:
+            return placement_of(prior)
+        return LINK_DEFAULT_PLACEMENT[link_type]
+    try:
+        where = LinkPlacement(raw)
+    except ValueError:
+        raise HTTPException(
+            status_code=422, detail=f"Invalid placement: {raw}"
+        ) from None
+    if where is LinkPlacement.CONTENT and LINK_MEDIA[link_type] is None:
+        raise HTTPException(
+            status_code=422, detail=f"A {link_type.value} link cannot be content"
+        )
+    return where
+
+
+def validated_label(raw: str, prior: CommunityLink | None) -> str:
+    label = raw.strip()
+    if prior is not None and label == prior.label:
+        return label
+    if not label or label.casefold() in _BARE_NAMES:
+        raise HTTPException(
+            status_code=422, detail="Give the link a name people will recognise"
+        )
+    return label
+
+
 def validated_languages(
-    languages: list[str], link_type: CommunityLinkType, prior: CommunityLink | None
+    languages: list[str], where: LinkPlacement, prior: CommunityLink | None
 ) -> list[str]:
     if len(languages) > MAX_LANGUAGES:
         raise HTTPException(
@@ -111,11 +227,10 @@ def validated_languages(
             )
     # A language-less content link predating the rule may be resubmitted
     # unchanged, so one legacy entry cannot block every later edit.
-    grandfathered = prior is not None and prior.type == link_type
-    if link_type in CONTENT_LINK_TYPES and not languages and not grandfathered:
+    grandfathered = prior is not None and placement_of(prior) is LinkPlacement.CONTENT
+    if where is LinkPlacement.CONTENT and not languages and not grandfathered:
         raise HTTPException(
-            status_code=422,
-            detail=f"A {link_type.value} link must declare a language",
+            status_code=422, detail="A content link must declare a language"
         )
     return languages
 

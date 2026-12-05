@@ -15,9 +15,11 @@ from litestar.params import FromPath, FromQuery
 from ... import permissions
 from ...broadcast import broadcast_precomputed
 from ...community_links import (
-    placement,
-    validated_languages,
-    validated_type,
+    CommunityLinkInput,
+    build_link,
+    claimed_by,
+    link_key,
+    refuse_claimed,
 )
 from ...db import (
     delete_auth_method_unless_last,
@@ -32,9 +34,9 @@ from ...db import (
     update_auth_method,
 )
 from ...geonames import stored_country
-from ...link_preview import LinkPreviewError, fetch_link_title
+from ...link_preview import LinkPreviewError, fetch_link_title, tidy_title
 from ...middleware.auth import get_current_user
-from ...models import AuthMethodType, CommunityLink
+from ...models import AuthMethodType
 
 encoder = msgspec.json.Encoder()
 ph = PasswordHasher()
@@ -43,15 +45,6 @@ _UNREACHABLE = (
     "An NC or Prince must stay reachable: keep a contact email, a phone number "
     "or a linked Discord login"
 )
-
-
-class CommunityLinkInput(msgspec.Struct):
-    type: str
-    url: str
-    label: str = ""
-    languages: list[str] = []
-    country: str | None = None
-    state: str | None = None
 
 
 class ProfileUpdateRequest(msgspec.Struct):
@@ -155,36 +148,28 @@ async def update_current_user(
             )
         is_official = permissions.is_official(user)
         max_links = 10 if is_official else 5
-        if len(data.community_links) > max_links:
+        if len(data.community_links) > max(max_links, len(user.community_links)):
             raise HTTPException(
                 status_code=422,
                 detail=f"Maximum {max_links} community links allowed",
             )
-        if len({link.url for link in data.community_links}) < len(data.community_links):
+        keys = [link_key(link.url) for link in data.community_links]
+        if len(set(keys)) < len(keys):
             raise HTTPException(
                 status_code=422, detail="You already have a link to this address"
             )
-        links = []
         existing_by_url = {existing.url: existing for existing in user.community_links}
-        for link in data.community_links:
-            link_type = validated_type(link.type)
-            if not link.url.startswith(("http://", "https://")):
-                raise HTTPException(status_code=422, detail=f"Invalid URL: {link.url}")
-            prior = existing_by_url.get(link.url)
-            languages = validated_languages(link.languages, link_type, prior)
-            country, mod = placement(
-                user, link_type, link.country, link.state, prior, user, link.url
-            )
-            links.append(
-                CommunityLink(
-                    type=link_type,
-                    url=link.url,
-                    label=link.label,
-                    languages=languages,
-                    country=country,
-                    moderation=mod,
-                )
-            )
+        held = {link_key(existing.url) for existing in user.community_links}
+        added = [
+            link.url
+            for link, key in zip(data.community_links, keys, strict=True)
+            if key not in held
+        ]
+        refuse_claimed(await claimed_by(added, user.uid))
+        links = [
+            build_link(user, user, link, existing_by_url.get(link.url))
+            for link in data.community_links
+        ]
         user.community_links = links
 
     user.modified = datetime.now(UTC)
@@ -317,7 +302,7 @@ async def read_link_title(url: FromQuery[str], request: Request) -> Response:
             status_code=429, detail="Too many link lookups — try again in a minute"
         )
     try:
-        title = await fetch_link_title(url)
+        title = tidy_title(await fetch_link_title(url))
     except LinkPreviewError as e:
         raise HTTPException(status_code=422, detail=str(e)) from None
     return Response(

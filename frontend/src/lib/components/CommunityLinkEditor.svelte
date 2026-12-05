@@ -1,53 +1,82 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { dialogPanel } from "#lib/actions/dialog.ts";
   import { apiRequest } from "#lib/api.ts";
   import Button from "#lib/components/Button.svelte";
   import { LABELS } from "#lib/components/CommunityLinkPills.svelte";
+  import UserPicker from "#lib/components/UserPicker.svelte";
   import { LANGUAGES, LANGUAGE_NAMES } from "#lib/data/languages.ts";
-  import { canModerateLink, canPromoteLinkGlobal, canPromoteLinkNational, getCommunityLinkReference } from "#lib/engine.ts";
+  import { getUserListItems, type UserListItem } from "#lib/db.ts";
+  import {
+    canAddLinkForMember, canModerateLink, canPromoteLinkGlobal, canPromoteLinkNational,
+    detectCommunityLink, getCommunityLinkReference, linkPlacement,
+  } from "#lib/engine.ts";
   import { getAuthState } from "#lib/stores/auth.svelte.ts";
   import { getSortedCountries, getCountryFlag } from "#lib/geonames.ts";
-  import type { CommunityLink, CommunityLinkType } from "#lib/types.ts";
+  import type { CommunityLink, CommunityLinkType, LinkPlacement } from "#lib/types.ts";
   import { Loader2, Trash2, X } from "@lucide/svelte";
   import * as m from '#lib/paraglide/messages.js';
 
+  type Owner = Pick<UserListItem, "uid" | "name" | "country">;
+
   interface Props {
     link: CommunityLink | null;
-    ownerCountry: string | null;
+    owner: Owner | null;
     canEditUrl?: boolean;
     takenUrls?: string[];
     defaultLanguage: string;
     onclose: () => void;
-    onsave: (link: CommunityLink, state: string | null) => void;
+    onsave: (link: CommunityLink, state: string | null, newOwner: Owner | null) => void;
     ondelete?: () => void;
   }
-  let { link, ownerCountry, canEditUrl = true, takenUrls = [], defaultLanguage, onclose, onsave, ondelete }: Props = $props();
+  let { link, owner, canEditUrl = true, takenUrls = [], defaultLanguage, onclose, onsave, ondelete }: Props = $props();
 
   const MAX_LANGUAGES = 5;
+  const PLACES: LinkPlacement[] = ["channel", "content", "profile"];
+  const PLACE_LABEL: Record<LinkPlacement, () => string> = {
+    channel: m.community_link_place_channel,
+    content: m.community_link_place_content,
+    profile: m.community_link_place_profile,
+  };
+  const PLACE_HINT: Record<LinkPlacement, () => string> = {
+    channel: m.community_link_place_channel_hint,
+    content: m.community_link_place_content_hint,
+    profile: m.community_link_place_profile_hint,
+  };
   const sortedCountries = getSortedCountries();
+  const reference = getCommunityLinkReference();
+  const bareNames = new Set([...reference.types, ...Object.values(LABELS), "twitter"].map((n) => n.toLowerCase()));
 
   // Snapshot at open: an SSE frame must not rewrite the form mid-edit.
   /* svelte-ignore state_referenced_locally */
   const original = link;
-  let type = $state<CommunityLinkType>(original?.type ?? "discord");
+  /* svelte-ignore state_referenced_locally */
+  const currentOwner = owner;
+  let type = $state<CommunityLinkType>(original?.type ?? "website");
   let url = $state(original?.url ?? "");
   let label = $state(original?.label ?? "");
   // svelte-ignore state_referenced_locally
   let languages = $state<string[]>([...(original?.languages ?? (original ? [] : [defaultLanguage]))]);
   // svelte-ignore state_referenced_locally
-  let country = $state(original?.country ?? ownerCountry ?? "");
+  let country = $state(original?.country ?? currentOwner?.country ?? "");
+  let placement = $state<LinkPlacement | null>(original ? linkPlacement(original) : null);
+  let choosing = $state(false);
+  let newOwner = $state<Owner | null>(null);
   let suggestion = $state("");
   let fetching = $state(false);
   let touched = $state(false);
+  let holders = $state(new Map<string, Owner>());
 
   const auth = $derived(getAuthState());
+  const ownerCountry = $derived(newOwner?.country ?? currentOwner?.country ?? auth.user?.country ?? null);
+  const ownerUid = $derived(newOwner?.uid ?? currentOwner?.uid ?? auth.user?.uid);
   const currentModeration = original?.moderation ?? "none";
   let moderation = $state<string>(currentModeration);
-  const reference = $derived(getCommunityLinkReference());
-  const isContent = $derived(reference.placement[type] === "content");
+  const isContent = $derived(placement === "content");
+  const isChannel = $derived(placement === "channel");
   // svelte-ignore state_referenced_locally
-  const pinnedIn = currentModeration === "national" ? original?.country ?? ownerCountry : null;
-  const scope = $derived(isContent ? pinnedIn ?? ownerCountry : country || null);
+  const pinnedIn = currentModeration === "national" ? original?.country ?? currentOwner?.country ?? null : null;
+  const scope = $derived(isChannel ? country || null : pinnedIn ?? ownerCountry);
   const canHide = $derived(canModerateLink(auth.user, scope).allowed);
   const pinOnly = $derived(isContent && !canEditUrl && !canHide);
   const canPinNational = $derived(
@@ -58,19 +87,55 @@
   const canPinGlobal = $derived(canPromoteLinkGlobal(auth.user).allowed);
   const moderationChoices = $derived([
     ...(canHide || pinOnly ? [{ value: "none", label: m.community_pin_none() }] : []),
-    ...(canPinNational ? [{ value: "national", label: m.community_moderate_promote_national() }] : []),
-    ...(canPinGlobal ? [{ value: "global", label: m.community_moderate_promote_global() }] : []),
+    ...(canPinNational && placement !== "profile" ? [{ value: "national", label: m.community_moderate_promote_national() }] : []),
+    ...(canPinGlobal && placement !== "profile" ? [{ value: "global", label: m.community_moderate_promote_global() }] : []),
     ...(canHide ? [{ value: "hidden", label: m.community_moderate_hide() }] : []),
   ]);
+  const ownerMode = $derived(
+    original
+      ? currentOwner && currentOwner.uid !== auth.user?.uid && canModerateLink(auth.user, scope).allowed ? "move" : null
+      : canAddLinkForMember(auth.user, auth.user?.country ?? null).allowed ? "file" : null
+  );
+  const ownerRefused = $derived(
+    !original && !!newOwner && newOwner.uid !== auth.user?.uid && !canAddLinkForMember(auth.user, newOwner.country).allowed
+  );
 
-  const linkTypes = $derived(reference.types);
-  const needsLanguage = $derived(isContent && languages.length === 0);
+  const linkKey = $derived(url.trim().startsWith("http") ? detectCommunityLink(url.trim()).key : "");
   const urlTaken = $derived(takenUrls.includes(url.trim()));
+  const claimedBy = $derived.by(() => {
+    const holder = linkKey ? holders.get(linkKey) : undefined;
+    return holder && holder.uid !== ownerUid && holder.uid !== currentOwner?.uid ? holder : null;
+  });
+  const nameMissing = $derived(!label.trim() || (label.trim() !== original?.label && bareNames.has(label.trim().toLowerCase())));
+  const needsLanguage = $derived(isContent && languages.length === 0);
   const dropsPin = $derived(!!original?.moderation && url.trim() !== original.url);
+  const showChoice = $derived(choosing || placement === null);
 
-  async function suggestLabel() {
+  onMount(async () => {
+    const map = new Map<string, Owner>();
+    for (const user of await getUserListItems()) {
+      for (const held of user.community_links ?? []) map.set(detectCommunityLink(held.url).key, user);
+    }
+    holders = map;
+  });
+
+  function onUrlChange() {
     const trimmed = url.trim();
     if (!trimmed.startsWith("http")) return;
+    const detected = detectCommunityLink(trimmed);
+    if (detected.type) type = detected.type;
+    placement = detected.placement ?? (reference.ask[type] ? null : reference.placement[type]);
+    if (placement === "content" && !reference.media[type]) placement = null;
+    choosing = false;
+    suggestLabel(trimmed);
+  }
+
+  function pickType(value: CommunityLinkType) {
+    type = value;
+    if (placement === "content" && !reference.media[value]) placement = null;
+  }
+
+  async function suggestLabel(trimmed: string) {
     fetching = true;
     try {
       const result = await apiRequest<{ title: string | null }>(
@@ -90,16 +155,21 @@
 
   function save() {
     touched = true;
-    if (!url.trim().startsWith("http") || urlTaken || needsLanguage || (!isContent && !country)) return;
+    if (
+      !url.trim().startsWith("http") || urlTaken || claimedBy || nameMissing || !placement ||
+      needsLanguage || (isChannel && !country) || ownerRefused
+    ) return;
     onsave(
       {
         type,
         url: url.trim(),
         label: label.trim(),
-        languages: isContent ? languages : [],
-        country: isContent ? null : country || null,
+        languages: placement === "profile" ? [] : languages,
+        country: isChannel ? country || null : null,
+        placement,
       },
-      moderation === currentModeration ? null : moderation
+      moderation === currentModeration ? null : moderation,
+      newOwner && newOwner.uid !== currentOwner?.uid ? newOwner : null
     );
   }
 
@@ -127,7 +197,7 @@
       <h2 id="link-editor-title" class="text-xl font-medium text-ink-strong">
         {original ? m.community_edit_link() : m.community_add_link()}
       </h2>
-      <button onclick={onclose} aria-label={m.common_close()} class="p-2 text-ink-faint hover:text-link transition-colors">
+      <button onclick={onclose} aria-label={m.common_close()} class="grid place-items-center w-11 h-11 text-ink-faint hover:text-link transition-colors">
         <X class="w-5 h-5" />
       </button>
     </div>
@@ -135,18 +205,9 @@
     <div class="p-6 space-y-4">
       <fieldset disabled={pinOnly} class="min-w-0 space-y-4 disabled:opacity-50">
         <div>
-          <label for="link-type" class="block text-sm font-medium text-ink-muted mb-1">{m.community_link_type()}</label>
-          <select id="link-type" bind:value={type} class={inputClass}>
-            {#each linkTypes as value}
-              <option {value}>{LABELS[value]}</option>
-            {/each}
-          </select>
-        </div>
-
-        <div>
           <label for="link-url" class="block text-sm font-medium text-ink-muted mb-1">{m.community_link_url()}</label>
           <div class="relative">
-            <input id="link-url" type="url" bind:value={url} onblur={suggestLabel} disabled={!canEditUrl}
+            <input id="link-url" type="url" bind:value={url} onchange={onUrlChange} disabled={!canEditUrl}
               placeholder="https://..." class="{inputClass} disabled:opacity-50" />
             {#if fetching}
               <Loader2 class="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-faint animate-spin motion-reduce:animate-none" />
@@ -156,21 +217,63 @@
             <p class="mt-1 text-xs text-link">{m.community_link_url_invalid()}</p>
           {:else if urlTaken}
             <p class="mt-1 text-xs text-link">{m.community_link_url_taken()}</p>
+          {:else if claimedBy}
+            <p class="mt-2 p-3 rounded border text-sm banner-warn">{m.community_link_claimed({ name: claimedBy.name })}</p>
           {/if}
         </div>
 
         <div>
           <label for="link-label" class="block text-sm font-medium text-ink-muted mb-1">{m.community_link_label()}</label>
-          <input id="link-label" type="text" bind:value={label} placeholder={LABELS[type]} class={inputClass} />
+          <input id="link-label" type="text" bind:value={label} class={inputClass} />
           {#if suggestion && suggestion !== label}
             <button type="button" onclick={() => { label = suggestion; suggestion = ""; }}
-              class="mt-1 text-xs text-link hover:text-link-soft transition-colors">
+              class="mt-1 min-h-11 text-left text-xs text-link hover:text-link-soft transition-colors">
               {m.community_link_use_title()} “{suggestion}”
             </button>
           {/if}
+          {#if touched && nameMissing}
+            <p class="mt-1 text-xs text-link">{m.community_link_name_required()}</p>
+          {/if}
         </div>
 
-        {#if !isContent}
+        {#if showChoice}
+          <div class="space-y-3">
+            <span class="block text-sm font-medium text-ink-muted">{m.community_link_what()}</span>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {#each PLACES as place}
+                <button type="button" onclick={() => { placement = place; choosing = false; }}
+                  disabled={place === "content" && !reference.media[type]}
+                  aria-pressed={placement === place}
+                  class="min-h-11 px-3 py-2 rounded-lg border text-left transition-colors disabled:opacity-40 {placement === place ? 'border-accent-strong border-2 text-ink-strong' : 'border-line-strong text-ink hover:bg-surface-hover'}">
+                  <span class="block text-sm font-medium">{PLACE_LABEL[place]()}</span>
+                  <span class="block text-xs text-ink-muted">{PLACE_HINT[place]()}</span>
+                </button>
+              {/each}
+            </div>
+            <div>
+              <label for="link-type" class="block text-xs text-ink-muted mb-1">{m.community_link_type()}</label>
+              <select id="link-type" value={type} onchange={(e) => pickType(e.currentTarget.value as CommunityLinkType)} class={inputClass}>
+                {#each reference.types as value}
+                  <option {value}>{LABELS[value]}</option>
+                {/each}
+              </select>
+            </div>
+            {#if touched && !placement}
+              <p class="text-xs text-link">{m.community_link_what()}</p>
+            {/if}
+          </div>
+        {:else if placement}
+          <div class="flex items-center justify-between gap-3 text-sm">
+            <span class="text-ink">
+              <span class="font-medium text-ink-strong">{LABELS[type]} · {PLACE_LABEL[placement]()}</span>
+              <span class="block text-xs text-ink-muted">{PLACE_HINT[placement]()}</span>
+            </span>
+            <button type="button" onclick={() => { choosing = true; }}
+              class="min-h-11 px-3 text-link hover:text-link-soft transition-colors">{m.community_link_place_change()}</button>
+          </div>
+        {/if}
+
+        {#if isChannel}
           <div>
             <label for="link-country" class="block text-sm font-medium text-ink-muted mb-1">{m.common_country()}</label>
             <select id="link-country" bind:value={country} class={inputClass}>
@@ -184,7 +287,7 @@
             {/if}
             <p class="mt-1 text-xs text-ink-faint">{m.community_link_country_hint()}</p>
           </div>
-        {:else}
+        {:else if isContent}
           <div>
             <span class="block text-sm font-medium text-ink-muted mb-1">{m.community_link_languages()}</span>
             <div class="flex flex-wrap items-center gap-1.5">
@@ -218,6 +321,27 @@
           </div>
         {/if}
       </fieldset>
+
+      {#if ownerMode}
+        <div>
+          <label for="link-owner" class="block text-sm font-medium text-ink-muted mb-1">{m.community_link_owner()}</label>
+          <div class="flex items-center justify-between gap-2 mb-2 text-sm text-ink-bright">
+            <span>{newOwner?.name ?? currentOwner?.name ?? auth.user?.name}</span>
+            {#if newOwner}
+              <button type="button" onclick={() => { newOwner = null; }} aria-label={m.common_close()}
+                class="grid place-items-center w-11 h-11 text-ink-faint hover:text-link"><X class="w-4 h-4" /></button>
+            {/if}
+          </div>
+          <UserPicker inputId="link-owner" onselect={(user) => { newOwner = user; }}
+            excludeUids={[currentOwner?.uid ?? auth.user?.uid ?? ""]} />
+          {#if ownerMode === "move"}
+            <p class="mt-1 text-xs text-ink-faint">{m.community_link_owner_hint()}</p>
+          {/if}
+          {#if ownerRefused}
+            <p class="mt-1 text-xs text-link">{m.community_link_owner_out_of_scope()}</p>
+          {/if}
+        </div>
+      {/if}
 
       {#if moderationChoices.length > 1}
         <div>

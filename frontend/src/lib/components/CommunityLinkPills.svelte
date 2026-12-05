@@ -44,7 +44,12 @@
   import { ExternalLink, Globe, MessageSquare, BookOpen, Link, Pin } from "@lucide/svelte";
   import * as m from '#lib/paraglide/messages.js';
 
-  let { links }: { links: CommunityLink[] } = $props();
+  let { links, ownerName }: { links: CommunityLink[]; ownerName?: string } = $props();
+
+  const labelOf = (link: CommunityLink) =>
+    link.label || (ownerName
+      ? m.community_link_owner_label({ name: ownerName, platform: LABELS[link.type] })
+      : LABELS[link.type] || "Link");
 
   const pinTitle = (link: CommunityLink) =>
     link.moderation === "global" ? m.community_scope_global()
@@ -139,7 +144,7 @@
       {:else}
         <Link class="w-4 h-4 shrink-0" />
       {/if}
-      <span>{link.label || LABELS[link.type] || "Link"}</span>
+      <span>{labelOf(link)}</span>
       <ExternalLink class="w-3.5 h-3.5 opacity-60" />
     </a>
   {/each}

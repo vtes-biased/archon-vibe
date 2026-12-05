@@ -25,7 +25,7 @@ from ..db import upsert_avatar as db_upsert_avatar
 from ..db import user_has_nda as db_user_has_nda
 from ..geonames import stored_country
 from ..middleware.auth import get_current_user, get_optional_user
-from ..models import CONTENT_LINK_TYPES, Role, User
+from ..models import LinkPlacement, Role, User
 from .auth import send_invite_email
 
 logger = logging.getLogger(__name__)
@@ -371,6 +371,7 @@ class LinkEditRequest(msgspec.Struct):
     """Curate a link on another member's profile, addressed by its URL.
 
     The URL is the identity moderation is keyed on and is never rewritten.
+    `owner_uid` hands the link, whole, to another member.
     """
 
     url: str
@@ -379,6 +380,8 @@ class LinkEditRequest(msgspec.Struct):
     languages: list[str] | None = None
     country: str | None = None
     state: str | None = None
+    placement: str | None = None
+    owner_uid: str | None = None
 
 
 @patch("/{user_uid:str}/community-link-moderation")
@@ -399,7 +402,7 @@ async def edit_community_link(
         current_user, prior.country or target.country
     )
     pins_content = (
-        prior.type in CONTENT_LINK_TYPES
+        community_links.placement_of(prior) is LinkPlacement.CONTENT
         and prior.moderation is None
         and data.state == "national"
     )
@@ -409,13 +412,14 @@ async def edit_community_link(
         )
 
     link_type = community_links.validated_type(data.type) if data.type else prior.type
+    where = community_links.validated_placement(data.placement, link_type, prior)
     languages = community_links.validated_languages(
         prior.languages if data.languages is None else data.languages,
-        link_type,
+        where,
         prior,
     )
-    country, mod = community_links.placement(
-        current_user, link_type, data.country, data.state, prior, target, data.url
+    country, mod = community_links.country_and_moderation(
+        current_user, where, data.country, data.state, prior, target, data.url
     )
     if (
         country
@@ -429,25 +433,96 @@ async def edit_community_link(
     edited = msgspec.structs.replace(
         prior,
         type=link_type,
-        label=prior.label if data.label is None else data.label,
+        label=prior.label
+        if data.label is None
+        else community_links.validated_label(data.label, prior),
         languages=languages,
         country=country,
         moderation=mod,
+        placement=where,
     )
-    if not curates and edited != msgspec.structs.replace(
-        prior, country=country, moderation=mod
+    pinned_only = msgspec.structs.replace(
+        prior, country=country, moderation=mod, placement=where
+    )
+    if not curates and (
+        edited != pinned_only
+        or where is not community_links.placement_of(prior)
+        or data.owner_uid not in (None, target.uid)
     ):
         raise HTTPException(
             status_code=403, detail="You can only pin this link into your country"
         )
+
+    if data.owner_uid in (None, target.uid):
+        target.community_links = [
+            edited if link.url == data.url else link for link in target.community_links
+        ]
+        target.modified = datetime.now(UTC)
+        broadcast_precomputed(await db_save_user(target))
+        return Response(content=b'{"success": true}', media_type="application/json")
+
+    owner = await get_user_by_uid(data.owner_uid)
+    if not owner:
+        raise HTTPException(status_code=404, detail="New owner not found")
+    if not owner.vekn_id:
+        raise HTTPException(
+            status_code=422, detail="The new owner needs a VEKN ID to hold links"
+        )
+    key = community_links.link_key(data.url)
+    if any(community_links.link_key(link.url) == key for link in owner.community_links):
+        raise HTTPException(
+            status_code=409, detail=f"{owner.name} already lists this address"
+        )
+    logger.info(f"{current_user.uid} moved {data.url} from {target.uid} to {owner.uid}")
+    # The receiver is saved first: a failure in between leaves a duplicate, never a loss.
+    owner.community_links = [*owner.community_links, edited]
+    owner.modified = datetime.now(UTC)
+    broadcast_precomputed(await db_save_user(owner))
     target.community_links = [
-        edited if link.url == data.url else link for link in target.community_links
+        link for link in target.community_links if link.url != data.url
     ]
     target.modified = datetime.now(UTC)
-    bd = await db_save_user(target)
-    broadcast_precomputed(bd)
-
+    broadcast_precomputed(await db_save_user(target))
     return Response(content=b'{"success": true}', media_type="application/json")
+
+
+@post("/{user_uid:str}/community-links")
+async def add_community_link_for_member(
+    request: Request, user_uid: FromPath[str], data: community_links.CommunityLinkInput
+) -> Response:
+    """File a community link on another member's profile."""
+    current_user = await get_current_user(request)
+    target = await get_user_by_uid(user_uid)
+    if not target:
+        raise HTTPException(status_code=404, detail="User not found")
+    if not permissions.can_add_link_for_member(current_user, target.country):
+        raise HTTPException(
+            status_code=403, detail="Can only add links for members of your country"
+        )
+    if not target.vekn_id:
+        raise HTTPException(
+            status_code=422, detail="The member needs a VEKN ID to hold links"
+        )
+    key = community_links.link_key(data.url)
+    if any(
+        community_links.link_key(link.url) == key for link in target.community_links
+    ):
+        raise HTTPException(
+            status_code=409, detail=f"{target.name} already lists this address"
+        )
+    community_links.refuse_claimed(
+        await community_links.claimed_by([data.url], target.uid)
+    )
+    link = community_links.build_link(current_user, target, data, None)
+    logger.info(f"{current_user.uid} added {data.url} for {target.uid}")
+    target.community_links = [*target.community_links, link]
+    target.modified = datetime.now(UTC)
+    broadcast_precomputed(await db_save_user(target))
+    return Response(
+        content=msgspec.json.encode(link),
+        media_type="application/json",
+        status_code=201,
+    )
 
 
 class DeceasedRequest(msgspec.Struct):
@@ -614,6 +689,7 @@ router = Router(
         get_avatar,
         delete_avatar,
         edit_community_link,
+        add_community_link_for_member,
         set_deceased,
         set_sponsor,
         anonymize_member,

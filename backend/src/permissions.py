@@ -166,6 +166,11 @@ def can_promote_link_global(actor: User) -> bool:
     return _check("promote_link_global", actor)
 
 
+def can_add_link_for_member(actor: User, member_country: str | None) -> bool:
+    """File a community link on another member's profile, in their country."""
+    return _check("add_link_for_member", actor, target_country=member_country)
+
+
 def can_create_tournament(user: User) -> bool:
     """Create a tournament."""
     return _check("create_tournament", user)

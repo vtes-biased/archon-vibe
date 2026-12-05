@@ -9,6 +9,7 @@ pub mod arg {
     pub const ADDED: &str = "added";
     pub const ADV: &str = "adv";
     pub const ALLOWED: &str = "allowed";
+    pub const ASK: &str = "ask";
     pub const ATTRIBUTION: &str = "attribution";
     pub const AUTHOR: &str = "author";
     pub const BANNED: &str = "banned";
@@ -70,6 +71,7 @@ pub mod arg {
     pub const ORGANIZERS_UIDS: &str = "organizers_uids";
     pub const PARAMS: &str = "params";
     pub const PLACEMENT: &str = "placement";
+    pub const PLACEMENTS: &str = "placements";
     pub const PLAYING: &str = "playing";
     pub const PLAYER_COUNT: &str = "player_count";
     pub const PLAYER_UID: &str = "player_uid";

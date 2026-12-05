@@ -886,7 +886,7 @@ Member-contributed links to external community resources, with moderator
 oversight. `community_links` is a field on `User`, defaulting to `[]`.
 
 `CommunityLink`: `type`, `url`, `label`, `languages` (ISO 639-1, capped at 5),
-`country`, and `moderation` — **one value, not a record**: `hidden`, `national`
+`country`, `placement`, and `moderation` — **one value, not a record**: `hidden`, `national`
 (NC) or `global` (IC), null when no moderator has acted. Who moderated and when
 is logged, never stored: nothing read it back, and an audit field on a synced
 object is one every projection then has to withhold. The backend validates only
@@ -900,11 +900,31 @@ the pool's filter has to stay legible against, and a missing language is one
 line.
 
 `engine/src/community.rs` owns the type table: one row per platform giving its
-**placement** — `channel` (a group venue) or `content` — and, for content, its
-**media** kind (video, podcast, text, social). Python builds
-`CONTENT_LINK_TYPES` from it at import and raises if the enum has drifted; the
-frontend reads it through `getCommunityLinkReference()`. Adding a platform is a
-row there plus a label, colour and icon in `CommunityLinkPills.svelte`.
+default **placement**, its **media** kind (`watch`, `read` or `social`; none for
+a chat venue, which therefore cannot be content) and whether the editor must
+**ask** — Facebook, Instagram, X, Bluesky, plain websites serve a club and a
+person alike. Social platforms default to `channel`. Python builds
+`LINK_DEFAULT_PLACEMENT` and `LINK_MEDIA` from it at import and raises if the
+enum has drifted; the frontend reads it through `getCommunityLinkReference()`.
+Adding a platform is a row there plus a label, colour and icon in
+`CommunityLinkPills.svelte`.
+
+**A link carries its own placement**: `channel` (a group or club, listed with
+its country's groups), `content` (something its owner makes, in the pool) or
+`profile` (the owner's own page — a deck-builder or social profile — shown on
+their profile only, never on the Community tab, never pinned and needing no
+language). The field is optional and null means the type's default, which spared
+the live links a stored-value migration; `linkPlacement()` and `placement_of()`
+resolve it. The engine's `detect()` reads type and placement off the address —
+a YouTube channel is content, a Facebook `/groups/` page a channel, a
+`vtesdecks.com/user/` page or a phpBB profile a profile — and the editor asks
+"What is it?" only where neither the address nor the type settles it.
+
+**A link needs a name people recognise.** An empty name or a bare platform name
+("Instagram") is refused, except a stored name resubmitted unchanged, so a legacy
+nameless link never blocks its owner's other edits; it displays as "{owner} on
+{Platform}" until renamed. The suggested name is the page title cut down by
+`tidy_title()` — Discord's invite phrasing and site boilerplate segments go.
 
 **A channel carries its own country**, defaulting to the owner's at creation and
 owner-settable — the Brazilian Discord run from Portugal. It is **required**: an
@@ -944,12 +964,30 @@ language-less link predating that rule may be resubmitted unchanged — the whol
 array goes over the wire, so one legacy entry would otherwise block every later
 edit — and shows under every filter until rewritten.
 
-Any user with a `vekn_id` may add, limit 5 (10 for IC/NC/Prince). One editor
-modal serves both the community page and the profile, sending the whole array
-through `PATCH /auth/me`. **A URL appears once per member**, and the update
-refuses a repeat: the moderation endpoint addresses a link by URL and the
-community page keys its lists by owner and URL, so two copies of one URL blank the
-whole page. On update, existing moderation is re-applied by URL
+Any user with a `vekn_id` may add, limit 5 (10 for IC/NC/Prince); the limit
+refuses growth only, since a link moved or filed for a member may already sit
+past it. One editor modal serves both the community page and the profile,
+sending the whole array through `PATCH /auth/me`. **A URL appears once per
+member**, and the update refuses a repeat: the moderation endpoint addresses a
+link by URL and the community page keys its lists by owner and URL, so two copies
+of one URL blank the whole page.
+
+**One site, one owner.** Two members' links are compared on the engine's
+`link_key()` — host and path, without scheme, `www.`, trailing slash, fragment or
+tracking parameters — and an address another member already lists is refused on
+add (409, naming the holder; the editor warns before saving from its synced copy
+and points to the National Coordinator). Only newly added keys are checked, so
+the duplicates that predate the rule save unchanged until an official settles
+them. The check reads every member holding a link, a few dozen rows through
+`idx_objects_user_community_links`; two members adding one site at the same
+instant can both pass, and the duplicate is settled like a legacy one rather
+than serialised for. An official settles it by **moving** the link: the
+moderation endpoint's `owner_uid` hands it whole — name, pin, languages — to a
+member holding a VEKN ID, gated on `moderate_link` in the link's country, the
+receiver saved before the giver so a failure leaves a duplicate, never a loss.
+`POST /api/users/{uid}/community-links` lets an NC or Prince in their own
+country, and IC anywhere, **file a new link for a member** (`add_link_for_member`)
+— the club's Discord its organiser never got round to adding. On update, existing moderation is re-applied by URL
 match, so a rewritten URL drops its pin and the editor warns before saving.
 Hidden and the two pins are mutually exclusive, so a link carries **one
 four-valued state** — `none` (stored null) / `hidden` / `national` / `global` —
@@ -969,7 +1007,7 @@ identity moderation is keyed on, and rewriting it would let a moderator point a
 member's link somewhere else.
 
 `GET /auth/me/link-title` reads the target's `og:title`, else its `<title>`, to
-seed an editable label. It is the only place the server fetches an address a
+seed an editable name. It is the only place the server fetches an address a
 member typed, and `link_preview.py` holds the guards
 ([hazards](hazards.md#outbound-fetches)).
 

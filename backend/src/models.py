@@ -127,16 +127,25 @@ class CommunityLinkType(StrEnum):
     OTHER = "other"
 
 
-_LINK_PLACEMENTS: dict[CommunityLinkType, str] = {
-    CommunityLinkType(t["type"]): t["placement"]
-    for t in json.loads(PyEngine().community_link_reference())["types"]
-}
-if set(_LINK_PLACEMENTS) != set(CommunityLinkType):
-    raise RuntimeError("CommunityLinkType drifted from engine/src/community.rs")
+class LinkPlacement(StrEnum):
+    CHANNEL = "channel"
+    CONTENT = "content"
+    PROFILE = "profile"
 
-CONTENT_LINK_TYPES: frozenset[CommunityLinkType] = frozenset(
-    t for t, placement in _LINK_PLACEMENTS.items() if placement == "content"
-)
+
+_LINK_REFERENCE = json.loads(PyEngine().community_link_reference())
+LINK_DEFAULT_PLACEMENT: dict[CommunityLinkType, LinkPlacement] = {
+    CommunityLinkType(t["type"]): LinkPlacement(t["placement"])
+    for t in _LINK_REFERENCE["types"]
+}
+if set(LINK_DEFAULT_PLACEMENT) != set(CommunityLinkType):
+    raise RuntimeError("CommunityLinkType drifted from engine/src/community.rs")
+if set(_LINK_REFERENCE["placements"]) != set(LinkPlacement):
+    raise RuntimeError("LinkPlacement drifted from engine/src/community.rs")
+
+LINK_MEDIA: dict[CommunityLinkType, str | None] = {
+    CommunityLinkType(t["type"]): t["media"] for t in _LINK_REFERENCE["types"]
+}
 
 
 class LinkModeration(StrEnum):
@@ -162,6 +171,14 @@ class CommunityLink(msgspec.Struct, kw_only=True, frozen=True):
             description="ISO 3166-1 alpha-2 code of the country a channel serves, "
             "or that a content link is pinned into. Null falls back to the "
             "owner's country."
+        ),
+    ] = None
+    placement: Annotated[
+        LinkPlacement | None,
+        msgspec.Meta(
+            description="Where the link is listed: a group or club (channel), "
+            "something its owner makes (content), or the owner's own profile only "
+            "(profile). Null takes its type's default."
         ),
     ] = None
     moderation: Annotated[

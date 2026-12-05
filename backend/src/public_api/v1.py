@@ -8,7 +8,7 @@ from litestar.exceptions import HTTPException
 from litestar.params import FromPath, FromQuery
 from litestar.response import File, Stream
 
-from ..models import ObjectType, RatingCategory, SanctionLevel
+from ..models import LINK_DEFAULT_PLACEMENT, ObjectType, RatingCategory, SanctionLevel
 from ..snapshots import get_snapshot_path
 from .auth import lookup_budget, stream_budget
 from .db import get_connection
@@ -316,7 +316,8 @@ async def list_community_links() -> Stream:
         "SELECT o.uid, link.idx, jsonb_build_object("
         "'vekn_id', o.\"api\"->>'vekn_id', "
         "'link', link.value || jsonb_build_object('country', "
-        "coalesce(link.value->>'country', o.\"api\"->>'country')))::text "
+        "coalesce(link.value->>'country', o.\"api\"->>'country'), 'placement', "
+        "coalesce(link.value->>'placement', %s::jsonb->>(link.value->>'type'))))::text "
         "FROM objects o CROSS JOIN LATERAL jsonb_array_elements("
         "coalesce(o.\"api\"->'community_links', '[]'::jsonb)) "
         "WITH ORDINALITY AS link(value, idx) "
@@ -330,7 +331,12 @@ async def list_community_links() -> Stream:
         _data_lines(
             "community_link",
             await _read_at(),
-            _batches(sql, (), "(o.uid, link.idx) < (%s, %s)", 2),
+            _batches(
+                sql,
+                (json.dumps(LINK_DEFAULT_PLACEMENT),),
+                "(o.uid, link.idx) < (%s, %s)",
+                2,
+            ),
         )
     )
 

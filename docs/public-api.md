@@ -157,9 +157,9 @@ full read costs one pass and arrives gzipped — the same file the app's own
 `/snapshot` serves at its levels.
 
 Three places the response is not the column verbatim, all deliberate:
-**`community-links` resolves each link's `country`** to the link's own where it
-has one and the member's otherwise, so a consumer never has to know the fallback
-rule, and **withholds a link a moderator hid** — the app's own clients
+**`community-links` resolves each link's `country` and `placement`** to the
+link's own where it has one, otherwise the member's country and the type's
+default placement, so a consumer never has to know the fallback rules, and **withholds a link a moderator hid** — the app's own clients
 filter those client-side and a third party has no way to know it should — the
 member lookup **splices `sanctions` onto the row** for an app token, and
 lookups and filters **match on the indexed `"full"` expressions** (event code,

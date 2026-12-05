@@ -1,4 +1,4 @@
-import type { CommunityLinkType, DeckAttribution, DeckObject, LinkMedia, LinkPlacement, RafflePool, RatingCategory, Sanction, SanctionCategory, SanctionLevel, SanctionSubcategory, Tournament, User } from './types';
+import type { CommunityLink, CommunityLinkType, DeckAttribution, DeckObject, LinkMedia, LinkPlacement, RafflePool, RatingCategory, Sanction, SanctionCategory, SanctionLevel, SanctionSubcategory, Tournament, User } from './types';
 import { getAllLeagues } from './db';
 import { callEngine, getEngine, initEngine } from './engine-instance';
 import * as m from './paraglide/messages.js';
@@ -316,6 +316,7 @@ export interface CommunityLinkReference {
   mediaKinds: LinkMedia[];
   placement: Record<CommunityLinkType, LinkPlacement>;
   media: Record<CommunityLinkType, LinkMedia | null>;
+  ask: Record<CommunityLinkType, boolean>;
 }
 
 let communityLinkReference: CommunityLinkReference | null = null;
@@ -323,18 +324,30 @@ let communityLinkReference: CommunityLinkReference | null = null;
 export function getCommunityLinkReference(): CommunityLinkReference {
   if (communityLinkReference) return communityLinkReference;
   const raw = JSON.parse(callEngine(() => getEngine().communityLinkReference()));
+  const byType = <T>(field: string) =>
+    Object.fromEntries(raw.types.map((t: any) => [t.type, t[field]])) as Record<CommunityLinkType, T>;
   communityLinkReference = {
     types: raw.types.map((t: any) => t.type),
     mediaKinds: raw.media_kinds,
-    placement: Object.fromEntries(
-      raw.types.map((t: any) => [t.type, t.placement])
-    ) as Record<CommunityLinkType, LinkPlacement>,
-    media: Object.fromEntries(raw.types.map((t: any) => [t.type, t.media])) as Record<
-      CommunityLinkType,
-      LinkMedia | null
-    >,
+    placement: byType<LinkPlacement>("placement"),
+    media: byType<LinkMedia | null>("media"),
+    ask: byType<boolean>("ask"),
   };
   return communityLinkReference;
+}
+
+export function linkPlacement(link: CommunityLink): LinkPlacement {
+  return link.placement ?? getCommunityLinkReference().placement[link.type];
+}
+
+/** What an address settles on its own (null where it cannot tell), and the key two members'
+ * links are compared on. */
+export function detectCommunityLink(url: string): {
+  type: CommunityLinkType | null;
+  placement: LinkPlacement | null;
+  key: string;
+} {
+  return JSON.parse(callEngine(() => getEngine().detectCommunityLink(url)));
 }
 
 let libraryTypeOrder: string[] | null = null;
@@ -518,6 +531,13 @@ export function canPromoteLinkNational(
   linkCountry: string | null
 ): PermissionResult {
   return checkPermission('promote_link_national', actor, { targetCountry: linkCountry });
+}
+
+export function canAddLinkForMember(
+  actor: UserContext | null,
+  memberCountry: string | null
+): PermissionResult {
+  return checkPermission('add_link_for_member', actor, { targetCountry: memberCountry });
 }
 
 export function canPromoteLinkGlobal(actor: UserContext | null): PermissionResult {

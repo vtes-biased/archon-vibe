@@ -29,9 +29,8 @@
   const unselectedLanguages = $derived(languages.filter(l => !selectedLanguages.includes(l)));
 
   const MEDIA_LABEL: Record<LinkMedia, () => string> = {
-    video: m.community_media_video,
-    podcast: m.community_media_podcast,
-    text: m.community_media_text,
+    watch: m.community_media_watch,
+    read: m.community_media_read,
     social: m.community_media_social,
   };
 
@@ -80,7 +79,7 @@
     {#each items as entry (entry.user.uid + entry.link.url)}
       <div class="bg-surface-card rounded-lg border border-line p-2 flex items-center gap-2">
         <div class="flex-1 min-w-0">
-          <CommunityLinkPills links={[entry.link]} />
+          <CommunityLinkPills links={[entry.link]} ownerName={entry.user.name} />
         </div>
         {#if canEdit(entry)}
           <button type="button" onclick={() => onEdit(entry)}

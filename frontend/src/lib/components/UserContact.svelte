@@ -37,7 +37,7 @@
   <section class="mt-6">
     <h2 class="text-lg font-semibold text-ink-bright mb-3">{m.profile_community_links()}</h2>
     <div class="bg-surface-card border border-line rounded-lg p-4">
-      <CommunityLinkPills links={user.community_links} />
+      <CommunityLinkPills links={user.community_links} ownerName={user.name} />
     </div>
   </section>
 {/if}

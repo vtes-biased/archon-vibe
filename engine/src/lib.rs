@@ -780,6 +780,11 @@ mod wasm {
             crate::community::community_link_reference_json()
         }
 
+        #[wasm_bindgen(js_name = detectCommunityLink)]
+        pub fn detect_community_link(&self, url: &str) -> String {
+            crate::community::detect_community_link_json(url)
+        }
+
         #[wasm_bindgen(js_name = libraryTypeOrder)]
         pub fn library_type_order(&self) -> String {
             crate::deck::library_type_order_json()
@@ -1057,6 +1062,10 @@ mod python {
 
         fn community_link_reference(&self) -> String {
             crate::community::community_link_reference_json()
+        }
+
+        fn community_link_key(&self, url: &str) -> String {
+            crate::community::link_key(url)
         }
 
         fn fold_ascii(&self, s: &str) -> String {

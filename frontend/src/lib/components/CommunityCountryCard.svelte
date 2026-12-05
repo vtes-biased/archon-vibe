@@ -79,7 +79,7 @@
   <div class="flex flex-wrap gap-2">
     {#each list as entry (entry.user.uid + entry.link.url)}
       <div class="flex items-center gap-1">
-        <CommunityLinkPills links={[entry.link]} />
+        <CommunityLinkPills links={[entry.link]} ownerName={entry.user.name} />
         {#if canEdit(entry)}
           <button type="button" onclick={() => onEdit(entry)}
             aria-label={m.community_edit_link()}

@@ -6,6 +6,7 @@ pointing it at our own network lives here.
 
 import asyncio
 import ipaddress
+import re
 import socket
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlparse
@@ -20,6 +21,44 @@ MAX_TITLE = 200
 
 class LinkPreviewError(Exception):
     pass
+
+
+_DISCORD_INVITE = re.compile(r"^join the (.+?) discord server!?$", re.IGNORECASE)
+_SEPARATOR = re.compile(r"\s+[-|–—·]\s+")
+_FILLER = {
+    "discord",
+    "facebook",
+    "instagram",
+    "youtube",
+    "x",
+    "twitter",
+    "reddit",
+    "twitch",
+    "spotify",
+    "telegram",
+    "whatsapp",
+    "bluesky",
+    "linktree",
+    "home",
+    "homepage",
+    "index page",
+    "accueil",
+    "inicio",
+    "startseite",
+    "zum boardindex",
+    "group chat that’s all fun & games",
+    "group chat that's all fun & games",
+}
+
+
+def tidy_title(title: str | None) -> str | None:
+    """A page title cut down to a name: invite phrasing and site boilerplate go."""
+    if not title:
+        return None
+    if match := _DISCORD_INVITE.match(title.strip()):
+        return match.group(1)
+    kept = [p for p in _SEPARATOR.split(title.strip()) if p.casefold() not in _FILLER]
+    return " – ".join(kept) or None
 
 
 class _TitleParser(HTMLParser):

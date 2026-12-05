@@ -308,7 +308,8 @@ WHERE type = 'user' AND "full"->'limited_online'->>'total' IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_objects_user_limited_offline
 ON objects(uid)
 WHERE type = 'user' AND "full"->'limited_offline'->>'total' IS NOT NULL;
--- The public API's community-links stream: a handful of members carry any.
+-- The public API's community-links stream and the one-owner-per-site check on
+-- every link add: a handful of members carry any.
 CREATE INDEX IF NOT EXISTS idx_objects_user_community_links
 ON objects(uid)
 WHERE type = 'user' AND "full"->'community_links' <> '[]'::jsonb;

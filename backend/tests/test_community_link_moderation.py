@@ -32,7 +32,10 @@ async def _insert_user(roles: list[Role], country: str = "FR", **kwargs) -> User
         name="Test User",
         country=country,
         roles=roles,
-        community_links=[CommunityLink(type="discord", url=LINK_URL, label="VTES")],
+        community_links=kwargs.pop(
+            "community_links",
+            [CommunityLink(type="discord", url=LINK_URL, label="VTES")],
+        ),
         **kwargs,
     )
     await db.save_user(user)
@@ -153,3 +156,64 @@ async def test_any_nc_pins_unpinned_content_into_their_own_card(
     assert await send(fr_nc, state="none") == 200
     stored = (await db.get_user_by_uid(owner.uid)).community_links[0]
     assert (stored.moderation, stored.country) == (None, None)
+
+
+@pytest.mark.asyncio
+async def test_nc_moves_a_link_to_another_member(test_client: AsyncClient, test_db):
+    """The owner field hands the link, pin included, to another member; a Prince
+    may not."""
+    nc = await _insert_user(roles=[Role.NC], community_links=[])
+    prince = await _insert_user(roles=[Role.PRINCE], community_links=[])
+    target = await _insert_user(roles=[], vekn_id="2000001")
+    receiver = await _insert_user(roles=[], vekn_id="2000002", community_links=[])
+    move = {"url": LINK_URL, "state": "national", "owner_uid": receiver.uid}
+
+    response = await test_client.patch(
+        f"/api/users/{target.uid}/community-link-moderation",
+        json=move,
+        headers=make_auth_header(prince.uid),
+    )
+    assert response.status_code == 403
+
+    response = await test_client.patch(
+        f"/api/users/{target.uid}/community-link-moderation",
+        json=move,
+        headers=make_auth_header(nc.uid),
+    )
+    assert response.status_code == 200
+    assert (await db.get_user_by_uid(target.uid)).community_links == []
+    [moved] = (await db.get_user_by_uid(receiver.uid)).community_links
+    assert (moved.url, moved.moderation) == (LINK_URL, "national")
+
+
+@pytest.mark.asyncio
+async def test_prince_files_a_link_for_a_local_member(
+    test_client: AsyncClient, test_db
+):
+    prince = await _insert_user(roles=[Role.PRINCE], community_links=[])
+    local = await _insert_user(roles=[], vekn_id="2000003", community_links=[])
+    abroad = await _insert_user(
+        roles=[], country="US", vekn_id="2000004", community_links=[]
+    )
+    link = {
+        "type": "youtube",
+        "url": "https://youtube.com/@club",
+        "label": "Club channel",
+        "languages": ["fr"],
+    }
+
+    response = await test_client.post(
+        f"/api/users/{abroad.uid}/community-links",
+        json=link,
+        headers=make_auth_header(prince.uid),
+    )
+    assert response.status_code == 403
+
+    response = await test_client.post(
+        f"/api/users/{local.uid}/community-links",
+        json=link,
+        headers=make_auth_header(prince.uid),
+    )
+    assert response.status_code == 201
+    [filed] = (await db.get_user_by_uid(local.uid)).community_links
+    assert (filed.url, filed.placement) == (link["url"], "content")
