@@ -53,12 +53,12 @@ test.describe('Community tab', () => {
     await page.goto('/users');
     await waitForSync(page);
     // The seeded Discord is pinned globally, so it sits in Start here whatever
-    // its platform; the language-tagged YouTube falls to the content pool.
+    // its platform; the language-tagged blog falls to the content pool.
     await expect(page.getByRole('heading', { name: 'Start here' })).toBeVisible({ timeout: 3_000 });
-    await expect(page.getByRole('link', { name: /VTES Global/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /VTES Discord/ })).toBeVisible();
     await expect(page.getByRole('heading', { name: /United States/ })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Content' })).toBeVisible();
-    await expect(page.getByRole('link', { name: /VTES Channel/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Codex of the Damned/ })).toBeVisible();
   });
 
   test('country search opens that country section', async ({ page }) => {

@@ -68,29 +68,17 @@ PLAYER_ROLES: list[list[Role]] = [
     [],  # Jack
 ]
 
+# Live addresses only: the six-hourly link check takes a dead one off the page.
 PLAYER_LINKS: list[list[CommunityLink]] = [
     [
         CommunityLink(
-            type=CommunityLinkType.BLOG,
-            url="https://alice-vtes.blog",
-            label="Alice's Blog",
-            languages=["en"],
+            type=CommunityLinkType.REDDIT,
+            url="https://www.reddit.com/r/VTES/",
+            label="r/VTES",
         )
     ],
     [],  # Bob
-    [
-        CommunityLink(
-            type=CommunityLinkType.DISCORD,
-            url="https://discord.gg/vtes-france",
-            label="VTES France",
-        ),
-        CommunityLink(
-            type=CommunityLinkType.YOUTUBE,
-            url="https://youtube.com/@vtes-fr",
-            label="VTES FR",
-            languages=["fr"],
-        ),
-    ],
+    [],  # Charlie
     [
         CommunityLink(
             type=CommunityLinkType.TELEGRAM,
@@ -141,14 +129,14 @@ async def seed() -> dict:
         community_links=[
             CommunityLink(
                 type=CommunityLinkType.DISCORD,
-                url="https://discord.gg/vtes-global",
-                label="VTES Global",
+                url="https://discord.com/invite/vampire-the-eternal-struggle-official-887471681277399091",
+                label="VTES Discord",
                 moderation=LinkModeration.GLOBAL,
             ),
             CommunityLink(
-                type=CommunityLinkType.YOUTUBE,
-                url="https://youtube.com/@vtes-channel",
-                label="VTES Channel",
+                type=CommunityLinkType.BLOG,
+                url="https://codex-of-the-damned.org/",
+                label="Codex of the Damned",
                 languages=["en"],
             ),
         ],

@@ -1055,8 +1055,9 @@ whatever the link's state. The field is server-written like `thumbnail`: a
 resave keeps it, a rewritten URL starts clear, and the check and the thumbnail
 fetch share one follow-up per owner, re-reading the owner before writing so an
 edit saved meanwhile stands. The save-time check counts against the owner's
-fetch quota. `LINK_CHECKS_ENABLED=false` turns both off, as the test suites do:
-their seeds carry Discord invites that are dead today.
+fetch quota. `LINK_CHECKS_ENABLED=false` turns both off, as pytest does: its
+fixtures are made-up addresses, and a check would save their owner after
+the test ends. The e2e seed carries live addresses instead.
 
 ### Calendar
 
