@@ -10,7 +10,7 @@ these are player-facing lines, not developer notes.
 
 <!-- New entries go directly below this line. -->
 
-## Unreleased
+## v1.6.0 — 2026-12-05
 
 - The Community page has been rebuilt: the main hangouts first, your nearest Prince or NC, and content with previews.
 
