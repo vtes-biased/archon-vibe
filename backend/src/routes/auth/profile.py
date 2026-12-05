@@ -304,9 +304,7 @@ async def remove_auth_method(method_uid: FromPath[str], request: Request) -> Non
     broadcast_precomputed(await save_user(user))
 
 
-# In-process (per-worker) quota on a member's fetches of addresses they typed:
-# link titles, new content links' preview images and new links' first check.
-# Generous enough to add a full set of links in one sitting.
+# In-process (per-worker) quota on a member's fetches of addresses they typed.
 _FETCH_BURST = 15
 _FETCH_DAILY_CAP = 150
 _fetch_calls: dict[str, list[float]] = {}

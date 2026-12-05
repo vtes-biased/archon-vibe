@@ -1044,7 +1044,8 @@ first failure writes `unreachable_since`; the tab, the content pool and
 it with the date, and the first check that finds it answering clears it. No
 grace period: a dead link costs every reader a wasted tap, and recovery being
 automatic is what makes acting on one failure safe. Gone means a 404 or 410, a
-domain that no longer resolves, or — since a dead Discord invite page answers
+domain the resolver says does not exist (a temporary resolver failure is
+retried like a timeout), or — since a dead Discord invite page answers
 200 like a live one — Discord's invite API answering 404 (`Unknown Invite`). A
 timeout, a 5xx or a refused or reset connection gets one retry ten seconds later
 in the same check, then counts as gone. Anything else, a 401, 403, 429, a TLS

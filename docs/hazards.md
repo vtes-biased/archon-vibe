@@ -524,7 +524,7 @@ resolution to slip into; a literal IP skips resolvers, so the URL check refuses
 those itself. Every redirect hop is re-checked, no cookie is kept between hops (with
 one, YouTube's consent redirect never returns), the page read stops at 2 MB —
 YouTube declares its title and image in the body, 900 KB in — and each exchange
-at 5 s. Title, image and save-time check fetches are member-gated and charged to one per-user quota, as
+at 5 s, a check's at 15 s. Title, image and save-time check fetches are member-gated and charged to one per-user quota, as
 `feedback.py` does for the other member-triggered outbound call; the image is
 fetched only for a link newly content and the check only for a new address, so
 resaving a profile fetches nothing. The check never reads the body. Anything else

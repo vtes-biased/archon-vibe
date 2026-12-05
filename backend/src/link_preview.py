@@ -203,6 +203,7 @@ _DISCORD_INVITE_URL = re.compile(
     r"^https?://(?:www\.)?(?:discord\.gg|discord(?:app)?\.com/invite)/([\w-]+)",
     re.IGNORECASE,
 )
+_NO_SUCH_NAME = (socket.EAI_NONAME, socket.EAI_NODATA)
 
 
 async def probe(session: aiohttp.ClientSession, url: str) -> bool | None:
@@ -216,8 +217,8 @@ async def probe(session: aiohttp.ClientSession, url: str) -> bool | None:
         if e.status in (404, 410):
             return True
         return None if e.status is not None and e.status >= 500 else False
-    except aiohttp.ClientConnectorDNSError:
-        return True
+    except aiohttp.ClientConnectorDNSError as e:
+        return True if e.os_error.errno in _NO_SUCH_NAME else None
     except aiohttp.ClientSSLError:
         return False
     except (TimeoutError, aiohttp.ClientOSError, aiohttp.ServerDisconnectedError):
