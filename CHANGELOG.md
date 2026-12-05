@@ -10,6 +10,10 @@ these are player-facing lines, not developer notes.
 
 <!-- New entries go directly below this line. -->
 
+## Unreleased
+
+- The Community page has been rebuilt: the main hangouts first, your nearest Prince or NC, and content with previews.
+
 ## v1.5.5 — 2026-12-05
 
 - National Coordinators can now merge duplicate accounts in their country.
