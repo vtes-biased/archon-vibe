@@ -31,7 +31,7 @@ from .db import (
     save_tournament,
     tournament_transaction,
 )
-from .geonames import get_country, normalize_country
+from .geonames import base_name, city_by_id, get_country, normalize_country
 from .models import (
     AttributionKind,
     Tournament,
@@ -384,19 +384,25 @@ async def winner_deck_twda(tournament: Tournament) -> str | None:
         else f"/tournaments/{tournament.uid}"
     )
 
-    named = get_country(normalize_country(tournament.country or "") or "")
+    country_code = normalize_country(tournament.country or "")
+    named = get_country(country_code or "")
+    country = (
+        "USA"
+        if country_code == "US"
+        else named["name"]
+        if named
+        else tournament.country
+    )
+    city = tournament.city
+    geo = city_by_id(tournament.city_geoname_id) if tournament.city_geoname_id else None
+    if geo and "region" in geo:
+        city = f"{base_name(geo)} ({geo['region']})"
 
     return _engine.export_twda(
         deck_json,
         tournament.name,
         tournament_date,
-        "Online"
-        if tournament.online
-        else ", ".join(
-            p
-            for p in (tournament.city, named["name"] if named else tournament.country)
-            if p
-        ),
+        "Online" if tournament.online else ", ".join(p for p in (city, country) if p),
         tournament_format,
         f"{frontend_url()}{handle}",
         _engine.attested_player_count(msgspec.json.encode(tournament).decode()),

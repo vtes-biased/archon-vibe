@@ -104,7 +104,7 @@ run = "uv run python scripts/update_cards.py"
 
 [tasks.build-geonames]
 description = "Build GeoNames data (countries and cities)"
-run = "uv run python backend/scripts/build_geonames.py"
+run = "uv run --with pycountry python backend/scripts/build_geonames.py"
 
 [tasks.vapid-keys]
 description = "Generate a VAPID keypair for Web Push, one per env (rotating invalidates every subscription)"

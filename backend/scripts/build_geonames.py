@@ -8,13 +8,18 @@ Countries: ISO codes, names, and other basic info
 Cities: GeoNames IDs for cities with population > 15,000
 
 Usage:
-    python scripts/build_geonames.py
+    mise run build-geonames
 """
 
 import json
 import zipfile
 from pathlib import Path
 from urllib.request import urlretrieve
+
+import pycountry
+from archon_engine import PyEngine
+
+_engine = PyEngine()
 
 
 def download_and_extract(url: str, output_dir: Path) -> Path:
@@ -101,11 +106,14 @@ def build_countries_data(data_dir: Path, output_dir: Path) -> None:
     print(f"✓ Created {output_file} with {len(countries)} countries")
 
 
-def load_admin_codes(data_dir: Path) -> tuple[dict[str, str], dict[str, str]]:
+def load_admin_codes(
+    data_dir: Path,
+) -> tuple[dict[str, str], dict[str, str], dict[str, int]]:
     """Load admin1 and admin2 code mappings to human-readable names.
 
     Returns:
-        (admin1_names, admin2_names) where keys are "CC.Admin1" format
+        (admin1_names, admin2_names, admin1_geoname_ids) where keys are
+        "CC.Admin1" format
     """
     admin1_file = data_dir / "admin1CodesASCII.txt"
     admin2_file = data_dir / "admin2Codes.txt"
@@ -122,6 +130,7 @@ def load_admin_codes(data_dir: Path) -> tuple[dict[str, str], dict[str, str]]:
 
     admin1_names = {}
     admin2_names = {}
+    admin1_geoname_ids = {}
 
     # Parse admin1 codes (format: CC.Admin1Code\tName\tAsciiName\tGeonameId)
     with open(admin1_file, encoding="utf-8") as f:
@@ -131,6 +140,8 @@ def load_admin_codes(data_dir: Path) -> tuple[dict[str, str], dict[str, str]]:
                 code = parts[0]  # e.g., "US.NY"
                 name = parts[2] if len(parts) >= 3 else parts[1]  # Prefer ASCII name
                 admin1_names[code] = name
+                if len(parts) >= 4:
+                    admin1_geoname_ids[code] = int(parts[3])
 
     # Parse admin2 codes (format: CC.Admin1.Admin2\tName\tAsciiName\tGeonameId)
     with open(admin2_file, encoding="utf-8") as f:
@@ -141,7 +152,65 @@ def load_admin_codes(data_dir: Path) -> tuple[dict[str, str], dict[str, str]]:
                 name = parts[2] if len(parts) >= 3 else parts[1]  # Prefer ASCII name
                 admin2_names[code] = name
 
-    return admin1_names, admin2_names
+    return admin1_names, admin2_names, admin1_geoname_ids
+
+
+def load_region_codes(
+    data_dir: Path, admin1_geoname_ids: dict[str, int]
+) -> dict[str, str]:
+    """ISO 3166-2 region code per admin1 key: `US.TX` -> `TX`, `BR.27` -> `SP`.
+
+    The name check matters: GeoNames abbreviates Moscow Oblast `MO`, which ISO
+    gives Mordovia.
+    """
+
+    def fold(name: str) -> str:
+        return _engine.fold_ascii(name).lower()
+
+    codes = {}
+    by_country: dict[str, dict[int, str]] = {}
+    for key, geoname_id in admin1_geoname_ids.items():
+        country_code, admin1_code = key.split(".", 1)
+        if country_code == "US":
+            if pycountry.subdivisions.get(code=f"US-{admin1_code}"):
+                codes[key] = admin1_code
+        else:
+            by_country.setdefault(country_code, {})[geoname_id] = key
+
+    for country_code, keys in by_country.items():
+        alt_file = data_dir / "alternatenames" / f"{country_code}.txt"
+        if not alt_file.exists():
+            alt_file.parent.mkdir(exist_ok=True)
+            download_and_extract(
+                "http://download.geonames.org/export/dump/alternatenames/"
+                f"{country_code}.zip",
+                alt_file.parent,
+            )
+        abbrs: dict[str, set[str]] = {}
+        names: dict[str, set[str]] = {}
+        with open(alt_file, encoding="utf-8") as f:
+            for line in f:
+                parts = line.rstrip("\n").split("\t")
+                key = keys.get(int(parts[1]))
+                if not key:
+                    continue
+                if parts[2] == "abbr":
+                    abbrs.setdefault(key, set()).add(parts[3])
+                elif parts[2] not in ("post", "link", "wkdt", "iata", "icao", "faac"):
+                    names.setdefault(key, set()).add(fold(parts[3]))
+        for key, candidates in abbrs.items():
+            accepted = set()
+            for abbr in candidates:
+                subdivision = pycountry.subdivisions.get(code=f"{country_code}-{abbr}")
+                if subdivision and any(
+                    a.startswith(b) or b.startswith(a)
+                    for a in (fold(n.strip()) for n in subdivision.name.split(";"))
+                    for b in names.get(key, ())
+                ):
+                    accepted.add(abbr)
+            if len(accepted) == 1:
+                codes[key] = accepted.pop()
+    return codes
 
 
 def build_cities_data(data_dir: Path, output_dir: Path) -> None:
@@ -167,7 +236,7 @@ def build_cities_data(data_dir: Path, output_dir: Path) -> None:
         "PPLH",  # Historical populated place
     }
 
-    admin1_names, admin2_names = load_admin_codes(data_dir)
+    admin1_names, admin2_names, admin1_geoname_ids = load_admin_codes(data_dir)
 
     cities_by_country = {}
 
@@ -256,6 +325,7 @@ def build_cities_data(data_dir: Path, output_dir: Path) -> None:
                                 admin_suffix = admin1_names.get(
                                     admin1_key, city["admin1_code"]
                                 )
+                                city["admin1_suffixed"] = True
                             elif city["admin2_code"]:
                                 admin2_key = f"{country_code}.{city['admin1_code']}.{city['admin2_code']}"
                                 admin_suffix = admin2_names.get(
@@ -267,9 +337,22 @@ def build_cities_data(data_dir: Path, output_dir: Path) -> None:
 
                     cities.append(city)
 
-    # Admin codes are only needed to build the disambiguation suffix above; the
-    # info they'd carry is already folded into the name where needed.
+    def takes_region(city: dict) -> bool:
+        return city["country_code"] == "US" or city.get("admin1_suffixed", False)
+
+    region_keys = {
+        f"{c['country_code']}.{c['admin1_code']}" for c in cities if takes_region(c)
+    }
+    region_codes = load_region_codes(
+        data_dir,
+        {k: admin1_geoname_ids[k] for k in region_keys if k in admin1_geoname_ids},
+    )
     for city in cities:
+        if takes_region(city):
+            region = region_codes.get(f"{city['country_code']}.{city['admin1_code']}")
+            if region:
+                city["region"] = region
+        city.pop("admin1_suffixed", None)
         city.pop("admin1_code", None)
         city.pop("admin2_code", None)
         city.pop("admin3_code", None)

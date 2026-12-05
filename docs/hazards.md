@@ -93,9 +93,17 @@ ever breaks ties and discards a filter that would empty the candidate set, so th
 silently drop the `XX` rows' true matches.
 
 **The TWDA export publishes the country as a name**, expanded back out of the
-stored code in `twda.py`. The archive's `place` line is permanent and
-its convention is `City, Country` spelled out, so exporting the raw field would
-regress the published corpus with no way to take it back.
+stored code in `twda.py` — except the US, which reads `USA` as in all 981 of the
+archive's US entries. The archive's `place` line is permanent and
+its convention is `City (REGION), Country`, so exporting the raw field, or the
+city picker's full-name `Dallas (Texas)`, would regress the published corpus with
+no way to take it back.
+
+**Rebuilding the GeoNames tables is a data migration.** `build-geonames` pulls the
+current dump, which drops and renames cities between runs (143 and 249 against
+the shipped tables in December 2026), and a stored `city_geoname_id` that no
+longer resolves makes the event's next config edit a 422. A change to the city
+data's shape is applied to the shipped `cities.json` by geoname id instead.
 
 **Dropping NFD combining marks is not an ASCII fold.** ł, ø, æ, ß and friends
 decompose to themselves, so a mark-dropping pass leaves a non-ASCII letter

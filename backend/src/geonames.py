@@ -5,7 +5,7 @@ import re
 from enum import StrEnum
 from functools import lru_cache
 from importlib.resources import files
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 from archon_engine import PyEngine
 
@@ -38,6 +38,7 @@ class City(TypedDict):
     latitude: float
     longitude: float
     population: int
+    region: NotRequired[str]  # ISO 3166-2 code minus its country: `TX`, `SP`
 
 
 @lru_cache(maxsize=1)
@@ -136,21 +137,33 @@ def city_by_id(geoname_id: int) -> City | None:
 _PAREN_RE = re.compile(r"\s*\(.*\)\s*$")
 
 
+def base_name(city: City) -> str:
+    """The name without the ` (Region)` the build appends to tell same-name
+    cities apart, which `ascii_name` never carries."""
+    name = city["name"]
+    if name.count("(") > city["ascii_name"].count("("):
+        return name[: name.rfind(" (")]
+    return name
+
+
 type CityIndex = tuple[
     dict[tuple[str, str], City],
     dict[tuple[str, str], City],
     dict[tuple[str, str], City],
+    dict[tuple[str, str, str], City],
 ]
 
 
 def city_index() -> CityIndex:
     """(by_name, by_ascii, by_base) lookup dicts keyed by (country_code,
-    name.lower()). Cities are sorted by population desc, so setdefault keeps
-    the largest city per key. Never cached: it holds ~45 MB, so a caller
-    builds it for one pass and lets it go."""
+    name.lower()), and by_region keyed by (country_code, folded base name,
+    region). Cities are sorted by population desc, so setdefault keeps the
+    largest city per key. Never cached: it holds ~45 MB, so a caller builds it
+    for one pass and lets it go."""
     by_name: dict[tuple[str, str], City] = {}
     by_ascii: dict[tuple[str, str], City] = {}
     by_base: dict[tuple[str, str], City] = {}
+    by_region: dict[tuple[str, str, str], City] = {}
 
     for city in load_cities():
         cc = city["country_code"].upper()
@@ -164,7 +177,11 @@ def city_index() -> CityIndex:
         if base != city["name"]:
             by_base.setdefault((cc, base.lower()), city)
 
-    return by_name, by_ascii, by_base
+        if region := city.get("region"):
+            folded = _engine.fold_ascii(base_name(city)).lower()
+            by_region.setdefault((cc, folded, region), city)
+
+    return by_name, by_ascii, by_base, by_region
 
 
 def match_city(index: CityIndex, name: str, country_code: str) -> City | None:
@@ -174,7 +191,7 @@ def match_city(index: CityIndex, name: str, country_code: str) -> City | None:
     if not name:
         return None
     cc = country_code.upper()
-    by_name, by_ascii, by_base = index
+    by_name, by_ascii, by_base, _ = index
 
     if city := by_name.get((cc, name.lower())):
         return city
@@ -189,73 +206,21 @@ def match_city(index: CityIndex, name: str, country_code: str) -> City | None:
     return None
 
 
-US_STATES = {
-    "AL": "Alabama",
-    "AK": "Alaska",
-    "AZ": "Arizona",
-    "AR": "Arkansas",
-    "CA": "California",
-    "CO": "Colorado",
-    "CT": "Connecticut",
-    "DE": "Delaware",
-    "DC": "District of Columbia",
-    "FL": "Florida",
-    "GA": "Georgia",
-    "HI": "Hawaii",
-    "ID": "Idaho",
-    "IL": "Illinois",
-    "IN": "Indiana",
-    "IA": "Iowa",
-    "KS": "Kansas",
-    "KY": "Kentucky",
-    "LA": "Louisiana",
-    "ME": "Maine",
-    "MD": "Maryland",
-    "MA": "Massachusetts",
-    "MI": "Michigan",
-    "MN": "Minnesota",
-    "MS": "Mississippi",
-    "MO": "Missouri",
-    "MT": "Montana",
-    "NE": "Nebraska",
-    "NV": "Nevada",
-    "NH": "New Hampshire",
-    "NJ": "New Jersey",
-    "NM": "New Mexico",
-    "NY": "New York",
-    "NC": "North Carolina",
-    "ND": "North Dakota",
-    "OH": "Ohio",
-    "OK": "Oklahoma",
-    "OR": "Oregon",
-    "PA": "Pennsylvania",
-    "RI": "Rhode Island",
-    "SC": "South Carolina",
-    "SD": "South Dakota",
-    "TN": "Tennessee",
-    "TX": "Texas",
-    "UT": "Utah",
-    "VT": "Vermont",
-    "VA": "Virginia",
-    "WA": "Washington",
-    "WV": "West Virginia",
-    "WI": "Wisconsin",
-    "WY": "Wyoming",
-}
-
-
 def match_city_in(
     index: CityIndex, name: str, country_code: str, hints: list[str]
 ) -> City | None:
     cc = country_code.upper()
     base = name.strip().lower()
+    folded = _engine.fold_ascii(name.strip()).lower()
     for hint in hints:
         hint = " ".join(hint.split())
-        region = US_STATES.get(hint.upper(), hint) if cc == "US" else hint
         if (
             base
-            and region
-            and (city := index[0].get((cc, f"{base} ({region.lower()})")))
+            and hint
+            and (
+                city := index[0].get((cc, f"{base} ({hint.lower()})"))
+                or index[3].get((cc, folded, hint.upper()))
+            )
         ):
             return city
     return match_city(index, name, country_code)

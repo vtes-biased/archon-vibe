@@ -97,7 +97,14 @@ event), `Online` as the place of an online event, the player count as
 its no-shows — `NR+F` or `NR (no final)`, and the event link directly under the
 winner's name. An in-person event's place is the archive's `City, Country`, the
 city its GeoNames name ([tournaments](tournaments.md#configuration)); an event that
-predates the field and was never given one still publishes its country alone. Then
+predates the field and was never given one still publishes its country alone. The
+region goes in parentheses as its ISO 3166-2 code, the way the archive writes it:
+always in the US, whose country reads `USA` (`Metairie (LA), USA`), and elsewhere
+only for a city whose GeoNames name spells its region out to tell it from a
+namesake (`Campinas (Sao Paulo)` publishes `Campinas (SP), Brazil`). The code is
+GeoNames' own abbreviation of the region, kept only where ISO 3166-2 assigns it
+under that region's name, so a region without one (all of China, Japan, Russia)
+keeps its full name. Then
 a score line,
 `-- 1GW4.5 + 3vp in final`: the winner's **standings** row, which is prelim-only,
 with the finals seat's VP beside it — never the aggregated `result`, which already
@@ -209,7 +216,8 @@ entry's `place`, and settling an attach fills an empty one the same way: read ri
 to left, since the archive writes `Venue, City (STATE), Country` as often as
 `City, Country`, each segment matched in GeoNames within the place's country. A
 name GeoNames splits by region, `Springfield (Illinois)`, takes the region the place
-names — the `(STATE)`, a US code spelled out — before the most populous. On entries
+names — spelled out, or as the ISO code our own export writes — before the most
+populous. On entries
 dated 2025 or later, `Palma de Mallorca, Spain` is ignored because legacy archon
 filed unrelated events against placeholder venue 3800 (*GoblinTrader Mallorca*) and
 the archive copied that place onto them.

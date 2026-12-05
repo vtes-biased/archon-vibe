@@ -12,11 +12,13 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from uuid import uuid7
 
+import msgspec
 import pytest
 from krcg import loader as krcg_loader
 from krcg import parser as krcg_parser
 from src import db
 from src.db import TWDA_MIN_PLAYERS
+from src.geonames import city_index
 from src.models import (
     AttributionKind,
     DeckAttribution,
@@ -42,6 +44,7 @@ from src.twda import (
     same_archived_entry,
     winner_deck_twda,
 )
+from src.twda_import import TwdaEntry, twda_city
 
 from tests.conftest import seed_tournament
 
@@ -69,6 +72,7 @@ async def _published(
     no_shows: int = 0,
     country: str | None = "FR",
     city: str | None = "Paris",
+    city_geoname_id: int | None = 2988507,
     cards: dict[str, int] | None = None,
 ):
     """Seed a finished event whose winner has a deck, and yield its TWDA text."""
@@ -94,6 +98,7 @@ async def _published(
         start=datetime(2025, 6, 1, tzinfo=UTC),
         country=country,
         city=city,
+        city_geoname_id=city_geoname_id,
         external_ids={"vekn": "12345"},
         # What the backfill leaves on a vekn-bearing row: the submission keys on
         # the code, and the code of such a row is its vekn event id.
@@ -188,12 +193,30 @@ async def test_update_keeps_the_maintainers_header(test_db):
 
 
 @pytest.mark.asyncio
-async def test_place_line_names_the_city_and_spells_the_country_out(test_db):
-    async with _published(attribution=DeckAttribution(kind=AttributionKind.OWNER)) as (
-        _t,
-        twda,
-    ):
-        assert twda.splitlines()[1] == "Paris, France"
+@pytest.mark.parametrize(
+    ("country", "city", "geoname_id", "place"),
+    [
+        ("FR", "Paris", 2988507, "Paris, France"),
+        ("US", "Metairie", 4333177, "Metairie (LA), USA"),
+        ("US", "Springfield (Illinois)", 4250542, "Springfield (IL), USA"),
+        ("BR", "Belém (Paraiba)", 3405863, "Belém (PB), Brazil"),
+    ],
+)
+async def test_place_line_is_the_archives(test_db, country, city, geoname_id, place):
+    async with _published(
+        attribution=DeckAttribution(kind=AttributionKind.OWNER),
+        country=country,
+        city=city,
+        city_geoname_id=geoname_id,
+    ) as (_t, twda):
+        assert twda.splitlines()[1] == place
+        parsed = krcg_parser.deck_from_txt(
+            io.StringIO(twda), krcg_loader.load(), id="12345", twda=True
+        )
+        assert parsed.event.place == place
+        assert parsed.event.country.code == country
+        entry = msgspec.convert({"id": "12345", "event": {"place": place}}, TwdaEntry)
+        assert twda_city(entry, city_index())["geoname_id"] == geoname_id
 
 
 @pytest.mark.asyncio
