@@ -1,7 +1,6 @@
 <script lang="ts">
   import Badge from "#lib/components/Badge.svelte";
-  import DiscordContact from "./DiscordContact.svelte";
-  import { deobfuscateContact } from "#lib/contact.ts";
+  import ContactChannels from "./ContactChannels.svelte";
   import { getCountryFlag } from "#lib/geonames.ts";
   import { getRoleTone } from "#lib/roles.ts";
   import type { UserListItem } from "#lib/db.ts";
@@ -30,8 +29,6 @@
 </script>
 
 {#snippet officialRow(official: UserListItem)}
-  {@const email = deobfuscateContact(official.contact_email)}
-  {@const phone = deobfuscateContact(official.contact_phone)}
   <div class="py-3 first:pt-0 last:pb-0">
     <div class="flex items-center gap-2 flex-wrap">
       <a href="/users/{official.uid}" class="font-medium text-ink-strong hover:text-link transition-colors">{official.name}</a>
@@ -42,20 +39,8 @@
         <span class="text-sm text-ink-muted">{official.city}</span>
       {/if}
     </div>
-    <div class="flex flex-wrap gap-3 mt-2 text-xs text-ink-muted">
-      {#if email}
-        <a href="mailto:{email}" class="text-link hover:text-link-soft">{email}</a>
-      {/if}
-      {#if official.discord_id}
-        <DiscordContact discordId={official.discord_id} username={official.contact_discord} />
-      {/if}
-      {#if phone}
-        {#if official.phone_is_whatsapp}
-          <a href="https://wa.me/{phone.replace(/[^0-9]/g, '')}" target="_blank" rel="noopener noreferrer" class="text-link hover:text-link-soft">WhatsApp: {phone}</a>
-        {:else}
-          <span>{phone}</span>
-        {/if}
-      {/if}
+    <div class="flex flex-wrap gap-x-3 mt-1 text-xs text-ink-muted">
+      <ContactChannels contact={official} />
     </div>
   </div>
 {/snippet}

@@ -21,15 +21,15 @@
   const pinned = $derived(link.moderation === "national");
 </script>
 
-<div class="relative flex {cover ? 'sm:flex-col' : ''} items-stretch rounded-lg border border-line bg-surface-card hover:border-line-strong transition-colors overflow-hidden">
+<div class="relative flex {cover ? '@xl:flex-col' : ''} items-stretch rounded-lg border border-line bg-surface-card hover:border-line-strong transition-colors overflow-hidden">
   <a href={link.url} target="_blank" rel="noopener noreferrer"
-    class="flex-1 min-w-0 flex {cover ? 'sm:flex-col sm:items-stretch' : ''} items-center gap-3 p-2.5 min-h-14 focus-visible:outline-2 focus-visible:outline-accent">
+    class="flex-1 min-w-0 flex {cover ? '@xl:flex-col @xl:items-stretch' : ''} items-center gap-3 p-2.5 min-h-14 focus-visible:outline-2 focus-visible:outline-accent">
     {#if cover}
-      <span class="hidden sm:grid place-items-center aspect-[1.91/1] -m-2.5 mb-0 {COLORS[link.type]}" aria-hidden="true">
+      <span class="hidden @xl:grid place-items-center aspect-[1.91/1] -m-2.5 mb-0 {COLORS[link.type]}" aria-hidden="true">
         <CommunityLinkIcon type={link.type} class="w-10 h-10 opacity-80" />
       </span>
     {/if}
-    <span class="{cover ? 'sm:hidden' : ''} grid place-items-center w-10 h-10 shrink-0 rounded-md {COLORS[link.type]}" aria-hidden="true">
+    <span class="{cover ? '@xl:hidden' : ''} grid place-items-center w-10 h-10 shrink-0 rounded-md {COLORS[link.type]}" aria-hidden="true">
       <CommunityLinkIcon type={link.type} class="w-5 h-5" />
     </span>
     <span class="min-w-0 flex flex-col {onEdit ? 'pr-9' : ''}">

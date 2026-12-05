@@ -1,7 +1,6 @@
 <script lang="ts">
   import CommunityLinkTile from "./CommunityLinkTile.svelte";
-  import DiscordContact from "./DiscordContact.svelte";
-  import { deobfuscateContact } from "#lib/contact.ts";
+  import ContactChannels from "./ContactChannels.svelte";
   import { getCountryFlag, loadCities } from "#lib/geonames.ts";
   import type { CommunityLink } from "#lib/types.ts";
   import type { UserListItem } from "#lib/db.ts";
@@ -22,21 +21,22 @@
     visiting: boolean;
     showOfficials: boolean;
     canCurate: boolean;
-    canEdit: (entry: LinkEntry, curating: boolean) => boolean;
+    curating: boolean;
+    canEdit: (entry: LinkEntry) => boolean;
     onEdit: (entry: LinkEntry) => void;
     onPin: (entry: LinkEntry) => void;
     onBack: () => void;
+    onCurate: () => void;
   }
   let {
     code, name, pinned, groups, officials, suggestions, reader, readerLeads, visiting,
-    showOfficials, canCurate, canEdit, onEdit, onPin, onBack,
+    showOfficials, canCurate, curating, canEdit, onEdit, onPin, onBack, onCurate,
   }: Props = $props();
 
   const NEAR_KM = 100;
   const SHOWN_LINKS = 4;
   const SHOWN_CITIES = 3;
 
-  let curating = $state(false);
   let allLinks = $state(false);
   let allCities = $state(false);
   let chosen = $state<UserListItem | null>(null);
@@ -94,8 +94,6 @@
 </script>
 
 {#snippet contact(official: UserListItem)}
-  {@const email = deobfuscateContact(official.contact_email)}
-  {@const phone = deobfuscateContact(official.contact_phone)}
   <div class="flex items-center gap-3">
     <span class="grid place-items-center w-11 h-11 shrink-0 rounded-full bg-accent-soft/40 text-link text-sm font-semibold" aria-hidden="true">{initials(official.name)}</span>
     <span class="min-w-0 flex flex-col">
@@ -103,26 +101,14 @@
       <span class="text-xs text-ink-muted">{roleLine(official)}</span>
     </span>
   </div>
-  <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-sm">
-    {#if email}
-      <a href="mailto:{email}" class="min-h-11 inline-flex items-center text-link hover:text-link-soft">{email}</a>
-    {/if}
-    {#if official.discord_id}
-      <DiscordContact discordId={official.discord_id} username={official.contact_discord} />
-    {/if}
-    {#if phone}
-      {#if official.phone_is_whatsapp}
-        <a href="https://wa.me/{phone.replace(/[^0-9]/g, '')}" target="_blank" rel="noopener noreferrer" class="min-h-11 inline-flex items-center text-link hover:text-link-soft">WhatsApp</a>
-      {:else}
-        <span class="text-ink-muted">{phone}</span>
-      {/if}
-    {/if}
+  <div class="flex flex-wrap items-center gap-x-4 mt-1 text-sm">
+    <ContactChannels contact={official} />
   </div>
 {/snippet}
 
-<section class="mb-8" aria-labelledby="scene-title">
+<section class="@container mb-8" aria-label={name}>
   <div class="flex items-center justify-between gap-3 mb-3">
-    <h2 id="scene-title" class="text-lg font-medium text-ink-strong">
+    <h2 class="text-lg font-medium text-ink-strong">
       <span aria-hidden="true">{getCountryFlag(code)}</span> {name}
     </h2>
     <div class="flex items-center gap-1">
@@ -130,7 +116,7 @@
         <button type="button" onclick={onBack} class="min-h-11 px-3 text-sm text-link hover:text-link-soft">{m.community_scene_back()}</button>
       {/if}
       {#if canCurate}
-        <button type="button" onclick={() => { curating = !curating; }} aria-pressed={curating}
+        <button type="button" onclick={onCurate} aria-pressed={curating}
           class="min-h-11 px-3 rounded-full text-sm font-medium transition-colors {curating ? 'bg-accent-strong text-white' : 'text-link hover:bg-surface-hover'}">
           {m.community_curate()}
         </button>
@@ -178,10 +164,10 @@
   {/if}
 
   {#if links.length > 0}
-    <div class="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 gap-2">
+    <div class="grid grid-cols-1 @sm:grid-cols-2 @3xl:grid-cols-3 gap-2">
       {#each (allLinks ? links : links.slice(0, SHOWN_LINKS)) as entry (entry.user.uid + entry.link.url)}
         <CommunityLinkTile link={entry.link} ownerName={entry.user.name}
-          onEdit={canEdit(entry, curating) ? () => onEdit(entry) : undefined} />
+          onEdit={canEdit(entry) ? () => onEdit(entry) : undefined} />
       {/each}
     </div>
     {#if !allLinks && links.length > SHOWN_LINKS}
@@ -189,6 +175,10 @@
         {m.community_show_more({ count: String(links.length - SHOWN_LINKS) })}
       </button>
     {/if}
+  {/if}
+
+  {#if links.length === 0 && !(showOfficials && lead) && suggestions.length === 0}
+    <p class="text-sm text-ink-muted">{m.community_scene_empty({ country: name })}</p>
   {/if}
 
   {#if showOfficials && otherCities.length > 0}

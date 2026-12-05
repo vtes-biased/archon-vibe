@@ -570,17 +570,19 @@ and the upcoming-tournaments card, the page's one crimson CTA), the reader's
 subtitle under a title, which only restated it.
 
 **A link is a tile**: a platform-toned icon chip, its name, and one line under it —
-its owner's note, else the platform. Tiles sit in a grid, one column on a phone and
-up to three on a desktop. Content tiles are rows on a phone and **cover cards** from
-`sm` up, the cover being the platform's tone and mark until a thumbnail exists; the
-switch is the breakpoint, never a toggle, because the filters already fill the bar.
+its owner's note, else the platform. Tiles sit in a grid sized by **container queries**, so a
+tile set in a narrow column — a guide mockup — lays out as on a phone: one column,
+up to three when wide. Content tiles are rows when narrow and **cover cards** when
+wide, the cover being the platform's tone and mark; the switch is the width, never a
+toggle, because the filters already fill the bar.
 
 **A scene leads with a person.** A player sees the Prince nearest their city first
 and the National Coordinator one row below; a Prince, NC or IC, who has no Prince to
 find, sees the NC first. Other Princes are **city chips** — three, then "All" — that
 swap the lead card rather than listing every official. Lists past their first few
-items end in "Show N more". Edit pencils appear on the reader's own links, and on
-everyone's only in **Curate** mode, so a curator's page reads like a player's until
+items end in a control that shows the rest. Edit pencils appear on the reader's own links, and on
+everyone's only in **Curate** mode — toggled from the scene's header, for the whole
+page — so a curator's page reads like a player's until
 they ask for the tools.
 
 ## Member profile

@@ -7,7 +7,7 @@
   import { apiRequest } from "#lib/api.ts";
   import { toUserMessage } from "#lib/errors.ts";
   import { showToast } from "#lib/stores/toast.svelte.ts";
-  import { canModerateLink, canPromoteLinkNational, getCommunityLinkReference, linkPlacement } from "#lib/engine.ts";
+  import { canModerateLink, canPromoteLinkNational, getCommunityLinkReference, isOfficial, linkPlacement } from "#lib/engine.ts";
   import { getLocale } from "#lib/paraglide/runtime.js";
   import type { CommunityLink, LinkMedia } from "#lib/types.ts";
   import CommunityLinkTile from "./CommunityLinkTile.svelte";
@@ -49,7 +49,8 @@
   const isOwn = (e: LinkEntry) => e.user.uid === auth.user?.uid;
   const canPinContent = (e: LinkEntry) =>
     !e.link.moderation && linkPlacement(e.link) === "content" && canPromoteNational(ownCountry);
-  const canEdit = (e: LinkEntry, curating = true) =>
+  let curating = $state(false);
+  const canEdit = (e: LinkEntry) =>
     isOwn(e) || (curating && (canModerate(linkCountry(e)) || canPinContent(e)));
 
   const pinScope = (l: CommunityLink) =>
@@ -136,12 +137,12 @@
   const sceneCode = $derived(pickedCountry ?? ownCountry);
   const scene = $derived(sceneCode ? cardFor(sceneCode) : null);
   const reader = $derived(auth.user as UserListItem | null);
-  const readerLeads = $derived(!!auth.user?.roles?.some(r => r === "IC" || r === "NC" || r === "Prince"));
+  const readerLeads = $derived(isOfficial(auth.user));
   const suggestions = $derived.by(() => {
     if (!sceneCode || !canPromoteNational(sceneCode)) return [];
     const local = [...channelLinks.filter(e => linkCountry(e) === sceneCode),
       ...contentLinks.filter(e => e.user.country === sceneCode)];
-    return local.slice(0, 3);
+    return local.filter(e => e.link.moderation !== "hidden").slice(0, 3);
   });
 
   const topCountries = $derived.by(() => {
@@ -329,9 +330,9 @@
       {/each}
     </div>
   {:else}
-    <section class="mb-8" aria-labelledby="start-title">
+    <section class="@container mb-8" aria-labelledby="start-title">
       <h2 id="start-title" class="text-lg font-medium text-ink-strong mb-3">{m.community_start_here()}</h2>
-      <div class="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 gap-2">
+      <div class="grid grid-cols-1 @sm:grid-cols-2 @3xl:grid-cols-3 gap-2">
         {#each globalLinks as entry (entry.user.uid + entry.link.url)}
           <CommunityLinkTile link={entry.link} ownerName={entry.user.name}
             onEdit={canEdit(entry) ? () => { editing = entry; } : undefined} />
@@ -368,10 +369,12 @@
           visiting={scene.code !== ownCountry}
           {showOfficials}
           canCurate={canPromoteNational(scene.code)}
+          {curating}
           {canEdit}
           onEdit={(entry) => { editing = entry; }}
           onPin={pin}
           onBack={() => { pickedCountry = null; }}
+          onCurate={() => { curating = !curating; }}
         />
       {/key}
     {/if}
@@ -425,7 +428,7 @@
       mediaKinds={reference.mediaKinds}
       {selectedLanguages}
       {selectedMedia}
-      canEdit={(entry) => canEdit(entry)}
+      {canEdit}
       onToggleLanguage={toggleLanguage}
       onSelectMedia={(kind) => { selectedMedia = kind; }}
       onClearFilters={() => { selectedLanguages = []; selectedMedia = null; }}

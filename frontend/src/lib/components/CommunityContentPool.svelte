@@ -54,7 +54,7 @@
     [entry.user.name, ...(entry.link.languages ?? []).map(l => l.toUpperCase())].join(" · ");
 </script>
 
-<section class="mb-8" aria-labelledby="content-title">
+<section class="@container mb-8" aria-labelledby="content-title">
   <div class="flex items-center justify-between gap-3 mb-3">
     <h2 id="content-title" class="text-lg font-medium text-ink-strong">{m.community_section_content()}</h2>
     {#if languages.length > 0}
@@ -84,7 +84,7 @@
   </div>
 
   {#if items.length > 0}
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3">
+    <div class="grid grid-cols-1 @xl:grid-cols-2 @3xl:grid-cols-3 gap-2 @xl:gap-3">
       {#each (showAll ? items : items.slice(0, SHOWN)) as entry (entry.user.uid + entry.link.url)}
         <CommunityLinkTile link={entry.link} ownerName={entry.user.name} detail={who(entry)} cover
           onEdit={canEdit(entry) ? () => onEdit(entry) : undefined} />

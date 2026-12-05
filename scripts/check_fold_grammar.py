@@ -75,9 +75,6 @@ ALLOW = {
     "frontend/src/lib/components/help/OrganizerGuide.svelte": (
         "mockups drawing the console, not live controls"
     ),
-    "frontend/src/lib/components/help/PlayerGuide.svelte": (
-        "mockups drawing the console, not live controls"
-    ),
 }
 
 

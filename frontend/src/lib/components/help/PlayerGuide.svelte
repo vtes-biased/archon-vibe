@@ -2,16 +2,20 @@
   import { renderGuideSection } from "#lib/markdown.ts";
   import * as m from "#lib/paraglide/messages.js";
   import { formatScore, formatGwTp } from "#lib/utils.ts";
-  import { getRoleTone } from "#lib/roles.ts";
   import ExampleBox from "./ExampleBox.svelte";
   import Button from "#lib/components/Button.svelte";
-  import Badge from "#lib/components/Badge.svelte";
   import VpInput from "#lib/components/VpInput.svelte";
-  import CommunityLinkPills from "#lib/components/CommunityLinkPills.svelte";
-  import { KeyRound, Mail, UserPlus, Link, Unlink, QrCode, Gavel, Calendar, Copy, RefreshCw, Trophy, Lock, Monitor, Sun, Moon, Bell, Users, ChevronDown } from "@lucide/svelte";
+  import CommunityLinkTile from "#lib/components/CommunityLinkTile.svelte";
+  import CommunityScene from "#lib/components/CommunityScene.svelte";
+  import type { UserListItem } from "#lib/db.ts";
+  import { KeyRound, Mail, UserPlus, Link, Unlink, QrCode, Gavel, Calendar, Copy, RefreshCw, Trophy, Lock, Monitor, Sun, Moon, Bell, Users } from "@lucide/svelte";
   import DiscordIcon from "#lib/components/DiscordIcon.svelte";
   import GithubIcon from "#lib/components/GithubIcon.svelte";
 
+  const GUIDE_NC = {
+    uid: "guide-nc", name: "Jane Doe", country: "FR", city: "Paris", roles: ["NC"],
+    contact_email: "jane.doe@example.com", ratings: {}, win_count: 0,
+  } as unknown as UserListItem;
   const linkClass = "text-link hover:text-link-soft focus-visible:text-link-soft underline";
   const consentHtml = m.login_consent_html({
     terms: `<a href="/legal/terms" target="_blank" rel="noopener noreferrer" class="${linkClass}">${m.legal_terms_title()}</a>`,
@@ -279,35 +283,29 @@
 
 <ExampleBox>
   <div class="max-w-md">
-    <div class="bg-surface-card rounded-lg shadow border border-line overflow-hidden">
-      <button class="w-full flex items-center justify-between p-4 text-left">
-        <div class="flex items-center gap-2">
-          <span class="text-lg">🇫🇷</span>
-          <span class="font-medium text-ink-strong">France</span>
-          <span class="px-2 py-0.5 text-xs rounded bg-accent-soft/40 text-link">{m.community_your_country()}</span>
-          <span class="text-xs text-ink-faint">(3)</span>
-        </div>
-        <ChevronDown class="w-5 h-5 text-ink-faint" />
-      </button>
-      <div class="border-t border-line divide-y divide-line/50">
-        <div class="p-4 space-y-2">
-          <h3 class="text-sm font-medium text-ink-strong">{m.community_card_pinned()}</h3>
-          <CommunityLinkPills links={[{ type: "discord", url: "https://discord.gg/vtes-france", label: "VTES France", moderation: "national" }]} />
-        </div>
-        <div class="p-4 space-y-2">
-          <h3 class="text-sm font-medium text-ink-strong">{m.community_card_officials()}</h3>
-          <div class="flex items-center gap-2 flex-wrap">
-            <span class="font-medium text-ink-strong">Jane Doe</span>
-            <Badge tone={getRoleTone("NC")}>NC</Badge>
-          </div>
-          <div class="text-sm text-ink-muted">Paris</div>
-          <div class="flex flex-wrap gap-3 text-xs text-ink-muted">
-            <span class="text-link">jane.doe@example.com</span>
-            <span class="text-link">janedoe</span>
-          </div>
-        </div>
-      </div>
+    <h3 class="text-lg font-medium text-ink-strong mb-3">{m.community_start_here()}</h3>
+    <div class="mb-6">
+      <CommunityLinkTile ownerName="VEKN" link={{ type: "discord", url: "https://discord.gg/vtes", label: "VTES Discord", note: "The main community hangout", moderation: "global" }} />
     </div>
+    <CommunityScene
+      code="FR"
+      name="France"
+      pinned={[{ user: GUIDE_NC, link: { type: "discord", url: "https://discord.gg/vtes-france", label: "VTES France", moderation: "national" } }]}
+      groups={[]}
+      officials={[GUIDE_NC]}
+      suggestions={[]}
+      reader={null}
+      readerLeads={false}
+      visiting={false}
+      showOfficials={true}
+      canCurate={false}
+      curating={false}
+      canEdit={() => false}
+      onEdit={() => {}}
+      onPin={() => {}}
+      onBack={() => {}}
+      onCurate={() => {}}
+    />
   </div>
 </ExampleBox>
 
