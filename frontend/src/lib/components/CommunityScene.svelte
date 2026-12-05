@@ -142,7 +142,7 @@
     </div>
   {/if}
 
-  {#if canCurate && pinned.length === 0 && suggestions.length > 0}
+  {#if canCurate && curating && pinned.length === 0 && suggestions.length > 0}
     <div class="rounded-lg border border-dashed border-line-strong p-4 mb-3">
       <p class="text-sm font-medium text-ink-strong">{m.community_curate_empty_title({ country: name })}</p>
       <p class="text-sm text-ink-muted mb-3">{m.community_curate_empty_hint()}</p>
@@ -177,7 +177,7 @@
     {/if}
   {/if}
 
-  {#if links.length === 0 && !(showOfficials && lead) && suggestions.length === 0}
+  {#if links.length === 0 && !(showOfficials && lead) && !(curating && suggestions.length > 0)}
     <p class="text-sm text-ink-muted">{m.community_scene_empty({ country: name })}</p>
   {/if}
 
