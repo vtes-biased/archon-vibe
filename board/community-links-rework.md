@@ -38,3 +38,8 @@ changes, messages in all 5 locales.
    page's one crimson CTA, today inside Start here) kept with it. The country
    switcher — search and the Worldwide entry — moves into the scene header beside
    the country name, replacing the Other countries section below the cities.
+8. **The official Discord and r/VTES are worldwide.** The migration lists them
+   with no country; today they carry FR, which lets France's NC hide them. A
+   Community link carries no languages: the editor never showed the field for a
+   channel yet resubmitted it, so the stray `fr` on both reached only the public
+   API. The migration clears it.
