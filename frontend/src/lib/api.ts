@@ -178,7 +178,6 @@ export async function updateUser(
   roles?: string[],
   opts?: { suppressErrorToast?: boolean },
 ): Promise<User> {
-  // Omit a field to leave it unchanged; null or '' clears it, [] clears roles.
   const body: Record<string, unknown> = {};
   if (name) body.name = name;
   if (country) body.country = country;

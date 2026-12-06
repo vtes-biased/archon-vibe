@@ -59,10 +59,12 @@ discord_pushes: set[asyncio.Task] = set()
 def member_city(
     before: User | None, country: str | None, city: str | None, geoname_id: int | None
 ) -> tuple[str | None, int | None]:
-    """A member's city as a save leaves it, named from its GeoNames id; `country`
-    is the one the save leaves. An empty `city` clears it."""
+    """`country` is the one the save leaves."""
     if city == "":
         return None, None
+    held = before is not None and before.country == country
+    if geoname_id and held and geoname_id == before.city_geoname_id:
+        return before.city, before.city_geoname_id
     if geoname_id:
         picked = city_in(country, geoname_id)
         if not picked:
@@ -72,7 +74,7 @@ def member_city(
         return picked["name"], geoname_id
     if city:
         raise HTTPException(status_code=422, detail="Pick the city from the list")
-    if before is None or before.country != country:
+    if not held:
         return None, None
     return before.city, before.city_geoname_id
 

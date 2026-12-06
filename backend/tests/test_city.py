@@ -65,3 +65,25 @@ async def test_a_member_city_is_picked_never_typed(test_client):
     finally:
         async with db.get_connection() as conn:
             await conn.execute("DELETE FROM objects WHERE uid = %s", (member.uid,))
+
+
+@pytest.mark.asyncio
+async def test_resending_a_held_city_never_rechecks_it(test_client):
+    member = User(
+        uid=str(uuid7()),
+        modified=datetime.now(UTC),
+        name="M",
+        country="FR",
+        city="Malmö",
+        city_geoname_id=2692969,
+    )
+    await db.save_user(member)
+    try:
+        resent = {"nickname": "m", "city": "Malmö", "city_geoname_id": 2692969}
+        saved = await test_client.patch(
+            "/auth/me", json=resent, headers=make_auth_header(member.uid)
+        )
+        assert saved.status_code == 200
+    finally:
+        async with db.get_connection() as conn:
+            await conn.execute("DELETE FROM objects WHERE uid = %s", (member.uid,))
