@@ -7,9 +7,9 @@ changes, messages in all 5 locales.
 
 ## The take (the owner's asks, pushed one step further)
 
-1. **Three kinds, named Community, Content, Personal** in the UI. The stored
-   `placement` values stay `channel`, `content`, `profile`: the public API
-   exposes them, and renaming would migrate every stored link for a label. The
+1. **Three kinds, named Community, Content, Personal** — in the UI, the stored
+   `placement` values (`community`, `content`, `personal`, replacing `channel`
+   and `profile`) and the code alike, one migration over the stored links. The
    editor asks the kind first, as the shared segmented toggle, always visible (no
    Change button, no repeated "A …" wording); the type list then offers only
    the types that kind can take.
@@ -25,9 +25,11 @@ changes, messages in all 5 locales.
    keys off the listed countries: an NC of any of them (IC anywhere); a worldwide
    link is IC's alone. A national pin is held per country — an NC pins it in
    their own country's scene only — and the global pin stays IC's.
-5. **Public API stays backward compatible:** `countries` is added, and `country`
-   keeps answering with the link's country when it lists exactly one, else
-   null.
+5. **Public API changes in place:** `placement` answers the new names and
+   `countries` replaces `country`. The API has no minor version — `/v1` is its
+   only one — so the change ships in `/v1`, stated in `docs/public-api.md` and in
+   the release's changelog line. Primogen's community-links reader adapts in the
+   same window.
 6. **One site, one owner, closer:** `link_key()` folds a Discord invite's
    addresses (`discord.gg/X`, `discord.com/invite/X`, `discordapp.com/invite/X`)
    into one key — production held the official Discord twice under two of them.
