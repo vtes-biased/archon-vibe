@@ -30,3 +30,22 @@ answers whether a given deploy has made it actionable — the same check
 gates it and why, what to run, what proves it worked, and what it owes afterwards:
 people to tell, and the docs text that dies with it.
 
+
+## Pick or clear every member's typed city
+
+**Migration** `member-city-picked`
+
+**Gated on the commit that added this section** (`git log -1 --format=%h
+-S'member-city-picked' -- docs/post-deploy.md`), which made a member's city a
+GeoNames pick. The lifespan migration gives each member holding a city without an
+id the matching city of their country, and clears it otherwise — countryless
+members included, by the owner's call. Production held 69 such rows in December
+2026: 11 match, 58 clear.
+
+Verify on beta (`-d new_archon`) and production (`-d archon`):
+
+    sudo -u postgres psql -d archon -c "SELECT count(*) FROM objects WHERE type = 'user' AND coalesce(\"full\"->>'city', '') <> '' AND \"full\"->>'city_geoname_id' IS NULL"
+
+It worked when both answer `0`. **Owes afterwards**: delete the
+`member-city-picked` entry from `backend/src/migrations.py` and this section in the
+same commit.

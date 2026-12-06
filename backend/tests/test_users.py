@@ -48,7 +48,7 @@ async def test_create_user(test_client: AsyncClient, populated_db):
         json={
             "name": "Test User",
             "country": "US",
-            "city": "New York",
+            "city_geoname_id": 5128581,
             "nickname": "testuser",
         },
         headers=make_auth_header(admin.uid),
@@ -58,7 +58,7 @@ async def test_create_user(test_client: AsyncClient, populated_db):
     data = response.json()
     assert data["name"] == "Test User"
     assert data["country"] == "US"
-    assert data["city"] == "New York"
+    assert data["city"] == "New York City"
     assert data["nickname"] == "testuser"
     assert "uid" in data
     assert "modified" in data

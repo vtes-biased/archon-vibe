@@ -39,3 +39,29 @@ async def test_in_person_event_needs_a_geonames_city(test_client):
                     "DELETE FROM objects WHERE uid = %s", (created.json()["uid"],)
                 )
             await conn.execute("DELETE FROM objects WHERE uid = %s", (ic.uid,))
+
+
+@pytest.mark.asyncio
+async def test_a_member_city_is_picked_never_typed(test_client):
+    member = User(uid=str(uuid7()), modified=datetime.now(UTC), name="M", country="FR")
+    await db.save_user(member)
+    h = make_auth_header(member.uid)
+    try:
+        typed = await test_client.patch("/auth/me", json={"city": "Paris"}, headers=h)
+        assert typed.status_code == 422
+
+        abroad = {"city_geoname_id": 2692969}
+        foreign = await test_client.patch("/auth/me", json=abroad, headers=h)
+        assert foreign.status_code == 422
+
+        named = {"city": "Lutetia", "city_geoname_id": PARIS}
+        picked = await test_client.patch("/auth/me", json=named, headers=h)
+        assert picked.status_code == 200
+        user = picked.json()["user"]
+        assert (user["city"], user["city_geoname_id"]) == ("Paris", PARIS)
+
+        moved = await test_client.patch("/auth/me", json={"country": "SE"}, headers=h)
+        assert moved.json()["user"].get("city") is None
+    finally:
+        async with db.get_connection() as conn:
+            await conn.execute("DELETE FROM objects WHERE uid = %s", (member.uid,))

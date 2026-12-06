@@ -9,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid7
 
 import msgspec
+from litestar.exceptions import HTTPException
 
 from .broadcast import broadcast_resync
 from .db import (
@@ -40,6 +41,7 @@ from .db_oauth import (
     revoke_oauth_tokens_for_user_client,
 )
 from .decks import save_deck
+from .geonames import city_in
 from .models import (
     AuthMethod,
     DeckObject,
@@ -52,6 +54,27 @@ from .ratings import recompute_wins
 from .roles_hook import build_metadata, build_platform_info, sync_user_discord_roles
 
 discord_pushes: set[asyncio.Task] = set()
+
+
+def member_city(
+    before: User | None, country: str | None, city: str | None, geoname_id: int | None
+) -> tuple[str | None, int | None]:
+    """A member's city as a save leaves it, named from its GeoNames id; `country`
+    is the one the save leaves. An empty `city` clears it."""
+    if city == "":
+        return None, None
+    if geoname_id:
+        picked = city_in(country, geoname_id)
+        if not picked:
+            raise HTTPException(
+                status_code=422, detail=f"Invalid city for this country: {geoname_id}"
+            )
+        return picked["name"], geoname_id
+    if city:
+        raise HTTPException(status_code=422, detail="Pick the city from the list")
+    if before is None or before.country != country:
+        return None, None
+    return before.city, before.city_geoname_id
 
 
 async def save_member(before: User, after: User) -> BroadcastData:

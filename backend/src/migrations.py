@@ -16,6 +16,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from . import db
+from .geonames import load_cities
 from .models import ObjectType
 
 logger = logging.getLogger(__name__)
@@ -29,7 +30,36 @@ class Migration:
     rewrite: Callable[..., None]
 
 
-MIGRATIONS: tuple[Migration, ...] = ()
+def _pick_member_city(full: dict) -> None:
+    country = (full.get("country") or "").upper()
+    name = full["city"].casefold()
+    picked = next(
+        (
+            c
+            for c in load_cities()
+            if country
+            and c["country_code"].upper() == country
+            and name in (c["name"].casefold(), c["ascii_name"].casefold())
+        ),
+        None,
+    )
+    full["city"] = picked["name"] if picked else None
+    full["city_geoname_id"] = picked["geoname_id"] if picked else None
+
+
+MIGRATIONS: tuple[Migration, ...] = (
+    Migration(
+        name="member-city-picked",
+        obj_type=ObjectType.USER,
+        pending="""
+            SELECT uid FROM objects
+            WHERE type = 'user'
+              AND coalesce("full"->>'city', '') <> ''
+              AND "full"->>'city_geoname_id' IS NULL
+        """,
+        rewrite=_pick_member_city,
+    ),
+)
 
 _LOCK_ROW = 'SELECT "full", deleted_at FROM objects WHERE uid = %s FOR UPDATE'
 _LOCK_AUTH_METHOD = "SELECT data FROM auth_methods WHERE uid = %s FOR UPDATE"

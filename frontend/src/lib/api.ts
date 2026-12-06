@@ -154,16 +154,14 @@ export async function submitFeedback(
 export async function createUser(
   name: string,
   country: string,
-  city?: string | null,
+  cityGeonameId?: number | null,
   nickname?: string | null,
   email?: string | null,
   roles?: string[],
-  city_geoname_id?: number | null,
   opts?: { suppressErrorToast?: boolean },
 ): Promise<User> {
   const body: Record<string, unknown> = { name, country };
-  if (city) body.city = city;
-  if (city_geoname_id != null) body.city_geoname_id = city_geoname_id;
+  if (cityGeonameId != null) body.city_geoname_id = cityGeonameId;
   if (nickname) body.nickname = nickname;
   if (email) body.email = email;
   if (roles !== undefined) body.roles = roles;
@@ -175,18 +173,17 @@ export async function updateUser(
   uid: string,
   name?: string,
   country?: string,
-  city?: string | null,
+  cityGeonameId?: number | null,
   nickname?: string | null,
   roles?: string[],
-  city_geoname_id?: number | null,
   opts?: { suppressErrorToast?: boolean },
 ): Promise<User> {
-  // Omit a field to leave it unchanged; '' clears a string, [] clears roles.
+  // Omit a field to leave it unchanged; null or '' clears it, [] clears roles.
   const body: Record<string, unknown> = {};
   if (name) body.name = name;
   if (country) body.country = country;
-  if (city !== undefined) body.city = city ?? '';
-  if (city_geoname_id != null) body.city_geoname_id = city_geoname_id;
+  if (cityGeonameId === null) body.city = '';
+  else if (cityGeonameId !== undefined) body.city_geoname_id = cityGeonameId;
   if (nickname !== undefined) body.nickname = nickname ?? '';
   if (roles !== undefined) body.roles = roles;
 

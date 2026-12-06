@@ -232,7 +232,13 @@ and VEKN id only — the nickname is never shown.
 in-person events, the city field identifies the local play community — usually
 the nearest large city — so organizers and the IC can gauge community size and
 turnout. That is why the picker offers only larger cities (GeoNames entries
-above 15,000 population); an event's exact location belongs in Address.
+above 15,000 population); an event's exact location belongs in Address. **A
+city is picked from that list, never typed**: leaving the field without picking
+keeps nothing, and the field tells a member whose town is missing to pick the
+nearest larger one. The backend refuses a member or event save naming a city
+without its GeoNames id and takes the name from the id, since everything
+downstream is keyed on the id — the Community page's nearest-Prince lookup
+among them.
 
 **Visibility during an ongoing event** is organizer-set: standings Private /
 Cutoff / Top 10 / Public, decklists Winner / Finalists / All applied only after

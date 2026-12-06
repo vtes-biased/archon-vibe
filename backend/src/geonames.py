@@ -133,6 +133,13 @@ def city_by_id(geoname_id: int) -> City | None:
     return next((c for c in load_cities() if c["geoname_id"] == geoname_id), None)
 
 
+def city_in(country: str | None, geoname_id: int) -> City | None:
+    city = city_by_id(geoname_id)
+    if not city or city["country_code"].upper() != (country or "").upper():
+        return None
+    return city
+
+
 # Regex to strip parenthetical suffixes: "Washington (DC)" -> "Washington"
 _PAREN_RE = re.compile(r"\s*\(.*\)\s*$")
 

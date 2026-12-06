@@ -64,7 +64,7 @@ from ..decks import (
     withdraw_private_decks,
 )
 from ..engine_errors import EngineRejection
-from ..geonames import city_by_id, stored_country
+from ..geonames import city_in, stored_country
 from ..middleware.auth import get_optional_user
 from ..models import (
     Announcement,
@@ -511,8 +511,8 @@ def _host_city(
         raise HTTPException(
             status_code=422, detail="A city is required for an event that is not online"
         )
-    city = city_by_id(geoname_id)
-    if not city or city["country_code"].upper() != (country or "").upper():
+    city = city_in(country, geoname_id)
+    if not city:
         raise HTTPException(
             status_code=422, detail=f"Invalid city for this country: {geoname_id}"
         )

@@ -67,7 +67,6 @@ async def create_user(request: Request, data: CreateUserRequest) -> Response:
     country = stored_country(data.country)
     if data.country and country is None:
         raise HTTPException(status_code=422, detail=f"Invalid country: {data.country}")
-    city, city_geoname_id = data.city, data.city_geoname_id
     state, nickname, email, roles = data.state, data.nickname, data.email, data.roles
     if not current_user:
         raise HTTPException(status_code=401, detail="Authentication required")
@@ -105,6 +104,9 @@ async def create_user(request: Request, data: CreateUserRequest) -> Response:
                 status_code=409,
             )
 
+    city, city_geoname_id = accounts.member_city(
+        None, country, data.city, data.city_geoname_id
+    )
     vekn_id = await allocate_next_vekn_id()
 
     user = User(
@@ -242,15 +244,17 @@ async def update_user(
         or nickname is not None
         or validated_roles is not None
     ):
+        new_country = country if country is not None else user.country
+        city, city_geoname_id = accounts.member_city(
+            user, new_country, city, city_geoname_id
+        )
         user = msgspec.structs.replace(
             user,
             modified=datetime.now(UTC),
             name=name if name is not None else user.name,
-            country=country if country is not None else user.country,
-            city=city if city is not None else user.city,
-            city_geoname_id=city_geoname_id
-            if city_geoname_id is not None
-            else user.city_geoname_id,
+            country=new_country,
+            city=city,
+            city_geoname_id=city_geoname_id,
             state=state if state is not None else user.state,
             nickname=nickname if nickname is not None else user.nickname,
             roles=validated_roles if validated_roles is not None else user.roles,

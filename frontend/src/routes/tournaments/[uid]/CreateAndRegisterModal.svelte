@@ -163,7 +163,7 @@
       // No look-alike, or the official dismissed the review → mint.
       const newUser = await createUser(
         createName.trim(), createCountry || tournament.country || '', null, null, createEmail.trim(),
-        undefined, null, { suppressErrorToast: true }
+        undefined, { suppressErrorToast: true }
       );
       // The member now exists: keep the modal open on a failed add so the
       // organizer can retry rather than watch it close on a half-done job.

@@ -391,7 +391,7 @@
           countryCode={values.country}
           required
           disabled={disabled || !values.country}
-          onselect={() => onchange?.("city_geoname_id", values.city_geoname_id)}
+          onchange={() => onchange?.("city_geoname_id", values.city_geoname_id)}
         />
       {/key}
       {#if !values.country}

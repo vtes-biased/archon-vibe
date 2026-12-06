@@ -37,6 +37,7 @@ import sys
 import uuid
 from collections import Counter
 from datetime import UTC, date, datetime
+from functools import cache
 from pathlib import Path
 from typing import NamedTuple
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -59,7 +60,7 @@ from psycopg.rows import dict_row
 
 from backend.src import db
 from backend.src.decks import soft_delete_tournament
-from backend.src.geonames import normalize_country
+from backend.src.geonames import load_cities, normalize_country
 from backend.src.models import (
     AttributionKind,
     AuthMethod,
@@ -418,6 +419,11 @@ KNOWN_DROP_IN_TOURNAMENT: frozenset[tuple[str, str]] = frozenset(
 )
 
 
+@cache
+def city_names() -> dict[int, str]:
+    return {c["geoname_id"]: c["name"] for c in load_cities()}
+
+
 def build_user(row: dict, stats: Stats) -> tuple[db.User, dict]:
     """Old member row → (User, discord blob). Pure mapping, no I/O."""
     d = row["data"] or {}
@@ -431,6 +437,7 @@ def build_user(row: dict, stats: Stats) -> tuple[db.User, dict]:
             roles.append(mapped)
         else:
             stats.bump(f"warn.unknown_role:{r}")
+    city = city_names().get(d.get("city_geoname_id"))
 
     user = db.User(
         uid=uid,
@@ -438,8 +445,8 @@ def build_user(row: dict, stats: Stats) -> tuple[db.User, dict]:
         name=d.get("name") or "(unknown)",
         country=normalize_country(d.get("country") or ""),
         vekn_id=nz(row.get("vekn")) or nz(d.get("vekn")),
-        city=nz(d.get("city")),
-        city_geoname_id=d.get("city_geoname_id"),
+        city=city,
+        city_geoname_id=d.get("city_geoname_id") if city else None,
         nickname=nz(d.get("nickname")),
         # Roles are SEEDED here (first appearance of the member) and app-managed
         # from then on: no sync — VEKN or this one — ever writes roles again.

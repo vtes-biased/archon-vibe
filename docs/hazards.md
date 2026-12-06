@@ -104,6 +104,9 @@ current dump, which drops and renames cities between runs (143 and 249 against
 the shipped tables in December 2026), and a stored `city_geoname_id` that no
 longer resolves makes the event's next config edit a 422. A change to the city
 data's shape is applied to the shipped `cities.json` by geoname id instead.
+A stored city, event or member, is the table's name for its id copied at save
+time, never a typed one, so a renamed city reaches a stored row only on that row's
+next city save.
 
 **Dropping NFD combining marks is not an ASCII fold.** ł, ø, æ, ß and friends
 decompose to themselves, so a mark-dropping pass leaves a non-ASCII letter

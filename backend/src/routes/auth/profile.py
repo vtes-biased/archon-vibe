@@ -12,7 +12,7 @@ from litestar import Request, Response, delete, get, patch, post, put
 from litestar.exceptions import HTTPException
 from litestar.params import FromPath, FromQuery
 
-from ... import permissions
+from ... import accounts, permissions
 from ...broadcast import broadcast_precomputed
 from ...community_links import (
     CommunityLinkInput,
@@ -131,12 +131,9 @@ async def update_current_user(
                 "it must be changed by IC (or the country's NC for a Prince).",
             )
         user.country = new_country
-    if data.city is not None:
-        user.city = data.city if data.city else None
-        if not data.city:
-            user.city_geoname_id = None
-    if data.city_geoname_id is not None:
-        user.city_geoname_id = data.city_geoname_id if data.city_geoname_id else None
+    user.city, user.city_geoname_id = accounts.member_city(
+        before, user.country, data.city, data.city_geoname_id
+    )
     if data.contact_email is not None:
         user.contact_email = data.contact_email if data.contact_email else None
     if data.contact_phone is not None:

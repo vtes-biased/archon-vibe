@@ -12,7 +12,7 @@
         disabled = false,
         required = false,
         class: className = "",
-        onselect,
+        onchange,
     }: {
         id?: string;
         value?: string;
@@ -21,7 +21,7 @@
         disabled?: boolean;
         required?: boolean;
         class?: string;
-        onselect?: () => void;
+        onchange?: () => void;
     } = $props();
 
     let inputValue = $state(value);
@@ -29,6 +29,7 @@
     let showSuggestions = $state(false);
     let selectedIndex = $state(-1);
     let searching = $state(false);
+    let noMatch = $state(false);
     let searchTimeout: ReturnType<typeof setTimeout> | null = null;
 
     $effect(() => {
@@ -41,6 +42,7 @@
         if (!query || query.length < 2) {
             suggestions = [];
             showSuggestions = false;
+            noMatch = false;
             return;
         }
 
@@ -54,6 +56,7 @@
                 const results = await searchCities(query, countryCode, 10);
                 suggestions = results;
                 showSuggestions = results.length > 0;
+                noMatch = results.length === 0;
                 selectedIndex = -1;
             } catch (error) {
                 console.error("Failed to search cities:", error);
@@ -72,7 +75,7 @@
         showSuggestions = false;
         suggestions = [];
         selectedIndex = -1;
-        onselect?.();
+        onchange?.();
     }
 
     function handleKeydown(e: KeyboardEvent) {
@@ -99,11 +102,17 @@
     function handleBlur() {
         // Delay to allow click on suggestion
         setTimeout(() => {
+            if (searchTimeout) clearTimeout(searchTimeout);
+            searching = false;
             showSuggestions = false;
             selectedIndex = -1;
-            if (inputValue !== value) {
-                value = inputValue;
-                geonameId = null; // User typed freely, no selection
+            noMatch = false;
+            if (!inputValue.trim() && value && !required) {
+                value = "";
+                geonameId = null;
+                onchange?.();
+            } else {
+                inputValue = value;
             }
         }, 200);
     }
@@ -157,6 +166,12 @@
                     </div>
                 </button>
             {/each}
+        </div>
+    {:else if noMatch}
+        <div
+            class="absolute z-10 w-full mt-1 px-3 py-2 text-sm text-ink-muted bg-surface-card border border-line-strong rounded shadow-lg"
+        >
+            {m.city_no_match()}
         </div>
     {/if}
 </div>

@@ -130,10 +130,9 @@
         user.uid,
         editName.trim(),
         editCountry.trim().toUpperCase(),
-        editCity.trim() || null,
+        editCityGeonameId,
         editNickname.trim() || null,
         editRoles,
-        editCity.trim() ? editCityGeonameId : null,
         { suppressErrorToast: true },
       );
       onupdated?.(updated);
@@ -275,11 +274,10 @@
         const created = await createUser(
           editName.trim(),
           editCountry.trim().toUpperCase(),
-          editCity.trim() || null,
+          editCityGeonameId,
           editNickname.trim() || null,
           editEmail.trim() || null,
           editRoles,
-          editCity.trim() ? editCityGeonameId : null,
           { suppressErrorToast: true },
         );
         oncreated?.(created);
@@ -288,10 +286,9 @@
           user.uid,
           editName.trim(),
           editCountry.trim().toUpperCase(),
-          editCity.trim() || null,
+          editCityGeonameId,
           editNickname.trim() || null,
           editRoles,
-          editCity.trim() ? editCityGeonameId : null,
           { suppressErrorToast: true },
         );
         _isEditingLocal = false;
@@ -415,7 +412,7 @@
           bind:geonameId={editCityGeonameId}
           countryCode={editCountry}
           disabled={!editCountry}
-          onselect={() => mode !== "create" && immediateAutoSave()}
+          onchange={() => mode !== "create" && immediateAutoSave()}
         />
         {#if !editCountry}
           <p class="mt-1 text-xs text-ink-faint">

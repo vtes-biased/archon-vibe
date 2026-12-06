@@ -66,13 +66,13 @@
   function handleCountryChange() {
     editCity = "";
     editCityGeonameId = null;
-    saveFields({ country: editCountry || undefined, city: undefined, city_geoname_id: null });
+    saveFields({ country: editCountry || undefined, city: "", city_geoname_id: null });
   }
 
-  function handleCitySelect() {
+  function handleCityChange() {
     saveFields({
-      city: editCity || undefined,
-      city_geoname_id: editCity ? editCityGeonameId : null,
+      city: editCityGeonameId ? editCity : "",
+      city_geoname_id: editCityGeonameId,
       country: editCountry || undefined,
     });
   }
@@ -193,7 +193,7 @@
 
   <div>
     <label for="edit-city" class="block text-sm font-medium text-ink-muted mb-1">{m.city_nearest()}</label>
-    <CityAutocomplete id="edit-city" bind:value={editCity} bind:geonameId={editCityGeonameId} countryCode={editCountry} disabled={!editCountry} onselect={handleCitySelect} />
+    <CityAutocomplete id="edit-city" bind:value={editCity} bind:geonameId={editCityGeonameId} countryCode={editCountry} disabled={!editCountry} onchange={handleCityChange} />
     {#if !editCountry}
       <p class="mt-1 text-xs text-ink-faint">{m.city_select_country_first()}</p>
     {/if}
