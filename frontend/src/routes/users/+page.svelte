@@ -4,6 +4,7 @@
   import CommunityTab from '#lib/components/CommunityTab.svelte';
   import PromosTab from '#lib/components/promos/PromosTab.svelte';
   import Button from '#lib/components/Button.svelte';
+  import SegmentedToggle from '#lib/components/SegmentedToggle.svelte';
   import { Plus } from '@lucide/svelte';
   import { getAuthState } from '#lib/stores/auth.svelte.ts';
   import { isOfficial } from '#lib/engine.ts';
@@ -49,29 +50,16 @@
       {/if}
     </div>
 
-    <!-- Tab Toggle: equal thirds on mobile, hug content on desktop -->
-    <div class="grid grid-cols-3 sm:inline-flex sm:w-fit mb-6 bg-surface-card rounded-lg border border-line p-1">
-      <button
-        onclick={() => activeTab = 'community'}
-        aria-pressed={activeTab === 'community'}
-        class="px-4 py-2 text-sm font-medium rounded-md transition-colors {activeTab === 'community' ? 'bg-accent-strong text-white' : 'text-ink-muted hover:text-ink-bright'}"
-      >
-        {m.community_tab_community()}
-      </button>
-      <button
-        onclick={() => activeTab = 'members'}
-        aria-pressed={activeTab === 'members'}
-        class="px-4 py-2 text-sm font-medium rounded-md transition-colors {activeTab === 'members' ? 'bg-accent-strong text-white' : 'text-ink-muted hover:text-ink-bright'}"
-      >
-        {m.community_tab_members()}
-      </button>
-      <button
-        onclick={() => activeTab = 'promos'}
-        aria-pressed={activeTab === 'promos'}
-        class="px-4 py-2 text-sm font-medium rounded-md transition-colors {activeTab === 'promos' ? 'bg-accent-strong text-white' : 'text-ink-muted hover:text-ink-bright'}"
-      >
-        {m.community_tab_promos()}
-      </button>
+    <div class="mb-6">
+      <SegmentedToggle
+        options={[
+          { id: 'community', label: m.community_tab_community() },
+          { id: 'members', label: m.community_tab_members() },
+          { id: 'promos', label: m.community_tab_promos() },
+        ]}
+        bind:active={activeTab}
+        label={m.nav_users()}
+      />
     </div>
 
     {#if activeTab === 'community'}

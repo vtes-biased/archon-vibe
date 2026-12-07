@@ -3,6 +3,7 @@
   import { dialogPanel } from "#lib/actions/dialog.ts";
   import { apiRequest } from "#lib/api.ts";
   import Button from "#lib/components/Button.svelte";
+  import SegmentedToggle from "#lib/components/SegmentedToggle.svelte";
   import { LABELS } from "#lib/components/CommunityLinkPills.svelte";
   import UserPicker from "#lib/components/UserPicker.svelte";
   import { LANGUAGES, LANGUAGE_NAMES } from "#lib/data/languages.ts";
@@ -405,14 +406,12 @@
       {#if moderationChoices.length > 1}
         <div>
           <span class="block text-sm font-medium text-ink-muted mb-1">{m.community_card_pinned()}</span>
-          <div class="flex flex-wrap gap-2">
-            {#each moderationChoices as choice}
-              <button type="button" onclick={() => { moderation = choice.value; if (autosave) flush(); }}
-                aria-pressed={moderation === choice.value}
-                class="px-3 min-h-11 rounded-full text-sm font-medium transition-colors {moderation === choice.value ? 'bg-accent-strong text-white' : 'bg-surface-hover text-ink hover:bg-surface-active'}"
-              >{choice.label}</button>
-            {/each}
-          </div>
+          <SegmentedToggle
+            options={moderationChoices.map(choice => ({ id: choice.value, label: choice.label }))}
+            bind:active={moderation}
+            onchange={() => { if (autosave) flush(); }}
+            label={m.community_card_pinned()}
+          />
         </div>
       {/if}
 

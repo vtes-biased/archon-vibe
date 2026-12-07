@@ -8,6 +8,7 @@
   import { isBrowserOnline } from "#lib/stores/connectivity.svelte.ts";
   import { syncQueryParams, currentParams } from "#lib/url-filters.ts";
   import Button from "#lib/components/Button.svelte";
+  import SegmentedToggle from "#lib/components/SegmentedToggle.svelte";
   import PromoLedgerList from "./PromoLedgerList.svelte";
   import RecordMovementModal from "./RecordMovementModal.svelte";
   import { Boxes, Download } from "@lucide/svelte";
@@ -158,16 +159,12 @@
   {#if holdingBlocks.length === 0}
     <p class="text-sm text-ink-muted">{m.promo_inventory_no_holdings()}</p>
   {:else}
-    <div class="inline-flex w-fit mb-4 bg-surface-muted rounded-lg border border-line p-1">
-      {#each [["promo", m.promo_inventory_by_promo()], ["holder", m.promo_inventory_by_holder()]] as [value, label] (value)}
-        <button
-          onclick={() => (grouping = value as "promo" | "holder")}
-          aria-pressed={grouping === value}
-          class="px-3 py-1.5 text-sm font-medium rounded-md transition-colors {grouping === value ? 'bg-accent-strong text-white' : 'text-ink-muted hover:text-ink-bright'}"
-        >
-          {label}
-        </button>
-      {/each}
+    <div class="mb-4">
+      <SegmentedToggle
+        options={[{ id: "promo", label: m.promo_inventory_by_promo() }, { id: "holder", label: m.promo_inventory_by_holder() }]}
+        bind:active={grouping}
+        label={m.promo_inventory_title()}
+      />
     </div>
     <div class="space-y-4">
       {#if grouping === "promo"}

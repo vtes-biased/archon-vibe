@@ -12,6 +12,7 @@
   import { getStateTone, translateTournamentState } from "#lib/tournament-utils.ts";
   import Badge from "#lib/components/Badge.svelte";
   import InlineNotice from "#lib/components/InlineNotice.svelte";
+  import SegmentedToggle from "#lib/components/SegmentedToggle.svelte";
   import { zonedDate } from "#lib/utils.ts";
   import { syncQueryParams, currentParams, readPageParam, pageParam } from "#lib/url-filters.ts";
   import { Loader2, Trophy, Calendar, BookmarkPlus, BookmarkMinus, Copy, Check, Plus, SlidersHorizontal, X } from "@lucide/svelte";
@@ -412,35 +413,15 @@
     {#if auth.isAuthenticated}
       <div class="flex flex-wrap gap-2 mb-4">
         {#if canUseAgenda}
-          <div class="flex bg-surface-card rounded-lg border border-line p-1 w-fit">
-            <button
-              onclick={() => viewMode = "agenda"}
-              class="px-4 py-2 text-sm font-medium rounded-md transition-colors {viewMode === 'agenda' ? 'bg-accent-strong text-white' : 'text-ink-muted hover:text-ink-bright'}"
-            >
-              {m.tournaments_view_agenda()}
-            </button>
-            <button
-              onclick={() => viewMode = "all"}
-              class="px-4 py-2 text-sm font-medium rounded-md transition-colors {viewMode === 'all' ? 'bg-accent-strong text-white' : 'text-ink-muted hover:text-ink-bright'}"
-            >
-              {m.tournaments_view_all()}
-            </button>
-          </div>
+          <SegmentedToggle
+            options={[{ id: "agenda", label: m.tournaments_view_agenda() }, { id: "all", label: m.tournaments_view_all() }]}
+            bind:active={viewMode}
+          />
         {/if}
-        <div class="flex bg-surface-card rounded-lg border border-line p-1 w-fit">
-          <button
-            onclick={() => selectedTab = "upcoming"}
-            class="px-4 py-2 text-sm font-medium rounded-md transition-colors {selectedTab === 'upcoming' ? 'bg-accent-strong text-white' : 'text-ink-muted hover:text-ink-bright'}"
-          >
-            {m.tournaments_state_upcoming()}
-          </button>
-          <button
-            onclick={() => selectedTab = "past"}
-            class="px-4 py-2 text-sm font-medium rounded-md transition-colors {selectedTab === 'past' ? 'bg-accent-strong text-white' : 'text-ink-muted hover:text-ink-bright'}"
-          >
-            {m.tournaments_tab_past()}
-          </button>
-        </div>
+        <SegmentedToggle
+          options={[{ id: "upcoming", label: m.tournaments_state_upcoming() }, { id: "past", label: m.tournaments_tab_past() }]}
+          bind:active={selectedTab}
+        />
       </div>
     {/if}
 

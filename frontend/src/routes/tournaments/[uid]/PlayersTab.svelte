@@ -15,6 +15,7 @@
   import { UserPlus, Dice3, CircleCheck, CircleHelp, TriangleAlert, CircleX, FileX, X, EyeOff, Trash2, Ellipsis, Replace, Dices, Printer, SlidersHorizontal, ChevronDown, ChevronRight, Banknote } from "@lucide/svelte";
   import ActionMenu from "#lib/components/ActionMenu.svelte";
   import FoldableSection from "#lib/components/FoldableSection.svelte";
+  import SegmentedToggle from "#lib/components/SegmentedToggle.svelte";
   import CreateAndRegisterModal from "./CreateAndRegisterModal.svelte";
   import OrganizerDeck, { isDeckBehindViewLog } from "./OrganizerDeck.svelte";
   import Button from "#lib/components/Button.svelte";
@@ -448,17 +449,6 @@
 </script>
 
 <div class="space-y-4">
-  <!-- One option in the sort/filter menu. Touch floor applies: the menu is
-       narrow, but it is still tapped standing at a table. -->
-  {#snippet optionChip(label: string, selected: boolean, choose: () => void, tone: string)}
-    <button
-      type="button"
-      onclick={choose}
-      aria-pressed={selected}
-      class="px-3 py-2 min-h-[44px] sm:min-h-0 sm:py-1 text-xs rounded transition-colors {selected ? tone : 'bg-surface-hover/50 text-ink-muted hover:text-ink-bright'}"
-    >{label}</button>
-  {/snippet}
-
   <!-- Per-player "More" drawer: rare/destructive tail (drop/remove + sanction lead,
        proxy demoted). Shared by the mobile card and the desktop expand row. -->
   {#snippet moreDrawer(player: Player, puid: string)}
@@ -785,38 +775,41 @@
          instead of ~400px of controls. -->
     <div class="flex items-center gap-2">
       <ActionMenu label={m.players_sort_filter()} icon={SlidersHorizontal} indicator={filtersActive}>
-        <div class="w-48 space-y-3">
+        <div class="w-56 space-y-3">
           <div>
             <p class="text-[11px] uppercase tracking-wide text-ink-faint mb-1">{m.players_sort_by()}</p>
-            <div class="flex flex-wrap gap-1">
-              {#if standings.length > 0}
-                {@render optionChip(m.players_sort_standings(), playerSort === 'standings', () => playerSort = 'standings', 'bg-surface-active text-ink-strong')}
-              {/if}
-              {@render optionChip(m.players_sort_name(), playerSort === 'name', () => playerSort = 'name', 'bg-surface-active text-ink-strong')}
-              {@render optionChip(m.players_sort_vekn(), playerSort === 'vekn', () => playerSort = 'vekn', 'bg-surface-active text-ink-strong')}
-              {@render optionChip(m.players_sort_registration(), playerSort === 'registration', () => playerSort = 'registration', 'bg-surface-active text-ink-strong')}
-              {#if isOrganizer}
-                {@render optionChip(m.players_sort_payment(), playerSort === 'payment', () => playerSort = 'payment', 'bg-surface-active text-ink-strong')}
-              {/if}
-            </div>
+            <SegmentedToggle
+              options={[
+                ...(standings.length > 0 ? [{ id: 'standings' as const, label: m.players_sort_standings() }] : []),
+                { id: 'name', label: m.players_sort_name() },
+                { id: 'vekn', label: m.players_sort_vekn() },
+                { id: 'registration', label: m.players_sort_registration() },
+                ...(isOrganizer ? [{ id: 'payment' as const, label: m.players_sort_payment() }] : []),
+              ]}
+              bind:active={playerSort}
+              label={m.players_sort_by()}
+              block
+            />
           </div>
           {#if isOrganizer}
             <div>
               <p class="text-[11px] uppercase tracking-wide text-ink-faint mb-1">{m.payment_column()}</p>
-              <div class="flex flex-wrap gap-1">
-                {@render optionChip(m.common_all(), paymentFilter === 'all', () => paymentFilter = 'all', 'bg-surface-active text-ink-strong')}
-                {@render optionChip(m.payment_pending(), paymentFilter === 'Pending', () => paymentFilter = 'Pending', 'btn-pending')}
-                {@render optionChip(m.payment_paid(), paymentFilter === 'Paid', () => paymentFilter = 'Paid', 'btn-success')}
-              </div>
+              <SegmentedToggle
+                options={[{ id: 'all', label: m.common_all() }, { id: 'Pending', label: m.payment_pending() }, { id: 'Paid', label: m.payment_paid() }]}
+                bind:active={paymentFilter}
+                label={m.payment_column()}
+                block
+              />
             </div>
             {#if tournament.decklist_required}
               <div>
                 <p class="text-[11px] uppercase tracking-wide text-ink-faint mb-1">{m.tournament_col_deck()}</p>
-                <div class="flex flex-wrap gap-1">
-                  {@render optionChip(m.common_all(), deckFilter === 'all', () => deckFilter = 'all', 'bg-surface-active text-ink-strong')}
-                  {@render optionChip(m.decks_missing(), deckFilter === 'missing', () => deckFilter = 'missing', 'btn-pending')}
-                  {@render optionChip(m.deck_filter_problems(), deckFilter === 'problems', () => deckFilter = 'problems', 'btn-pending')}
-                </div>
+                <SegmentedToggle
+                  options={[{ id: 'all', label: m.common_all() }, { id: 'missing', label: m.decks_missing() }, { id: 'problems', label: m.deck_filter_problems() }]}
+                  bind:active={deckFilter}
+                  label={m.tournament_col_deck()}
+                  block
+                />
               </div>
             {/if}
           {/if}

@@ -5,6 +5,7 @@
   import ExampleBox from "./ExampleBox.svelte";
   import Button from "#lib/components/Button.svelte";
   import VpInput from "#lib/components/VpInput.svelte";
+  import SegmentedToggle from "#lib/components/SegmentedToggle.svelte";
   import CommunityLinkTile from "#lib/components/CommunityLinkTile.svelte";
   import CommunityScene from "#lib/components/CommunityScene.svelte";
   import type { UserListItem } from "#lib/db.ts";
@@ -27,16 +28,11 @@
   <VpInput value={selected} options={[0, 0.5, 1, 1.5, 2, 3, 4]} onchange={() => {}} />
 {/snippet}
 
-{#snippet unselectedTab(label: string)}
-  <span class="flex-1 py-2 px-4 text-center text-sm font-medium text-ink-muted">{label}</span>
-{/snippet}
-
 {@html renderGuideSection(m.pg_intro())}
 
 <ExampleBox>
-  <div class="flex bg-surface-muted rounded-lg p-1 max-w-xs">
-    {@render unselectedTab(m.login_tab_login())}
-    <Button variant="primary" size="lg" class="flex-1 rounded-md">{m.login_tab_signup()}</Button>
+  <div class="max-w-xs">
+    <SegmentedToggle options={[{ id: "login", label: m.login_tab_login() }, { id: "signup", label: m.login_tab_signup() }]} active="signup" block />
   </div>
 </ExampleBox>
 
@@ -378,10 +374,7 @@
 
 <ExampleBox>
   <div class="space-y-3 max-w-sm">
-    <div class="flex bg-surface-card rounded-lg border border-line p-1 w-fit">
-      <Button variant="primary" size="lg" class="rounded-md">{m.tournaments_view_agenda()}</Button>
-      {@render unselectedTab(m.tournaments_view_all())}
-    </div>
+    <SegmentedToggle options={[{ id: "agenda", label: m.tournaments_view_agenda() }, { id: "all", label: m.tournaments_view_all() }]} active="agenda" />
     <!-- Two moments, in order: generate the feed once, then subscribe either way. -->
     <Button variant="primary" size="sm">{m.tournaments_calendar_generate()}</Button>
     <div class="border-t border-line pt-3 space-y-1.5">

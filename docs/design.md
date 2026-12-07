@@ -396,10 +396,17 @@ distinguish "nothing matches these filters" from "nothing here yet"** and offer 
 one-click Clear filters.
 
 **Tabs come in two idioms and they are not interchangeable.** A **segmented pill
-toggle** filters the page under it — a few short labels, no icons, every label
-always visible (`/rankings`, `/users`). A **tab strip** swaps the panel beneath a
-subject that stays put: `TabStrip.svelte` owns it and no surface hand-rolls it —
-icon always, the label spelled out on the **active tab only** below `sm`,
+toggle** picks one of a few values for what sits under it — a list filter, a sort,
+a form mode: `SegmentedToggle.svelte` owns it and no surface hand-rolls it. A few
+short labels, no icons, every label always visible, so the row wraps rather than
+scrolls; one look, accent fill on the pressed segment, with no per-option tone;
+each segment a 44px `aria-pressed` button in a `role="group"` named by its
+caption where it has one; `block` for equal segments filling the width, otherwise
+it hugs its labels. Not this idiom: a multi-select chip row (content languages),
+options that carry an icon, a flag or a hint (theme, language, link placement), and
+independent on/off filters (the `/users` officials' toggles). A **tab strip** swaps
+the panel beneath a subject that stays put: `TabStrip.svelte` owns it and no
+surface hand-rolls it — icon always, the label spelled out on the **active tab only** below `sm`,
 `aria-label` the full label at every width, `aria-current="page"` on the active
 one, and the row scrolls rather than wraps. The active-only label is what makes
 three or four tabs survive five locales at 360px; a text-shrinking fix is fragile

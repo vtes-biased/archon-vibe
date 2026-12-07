@@ -5,6 +5,7 @@
   import { getCountries, getSortedCountries, getCountryFlag } from "#lib/geonames.ts";
   import DeceasedIcon from "#lib/components/DeceasedIcon.svelte";
   import Button from "#lib/components/Button.svelte";
+  import SegmentedToggle from "#lib/components/SegmentedToggle.svelte";
   import { HOF_MIN_WINS, boardScore, rankMembers, ratingCategoryLabel, type RankingBoard } from "#lib/tournament-utils.ts";
   import { Trophy, Loader2, ChevronLeft, ChevronRight } from "@lucide/svelte";
   import { goto } from "$app/navigation";
@@ -131,15 +132,8 @@
   <div class="max-w-6xl mx-auto">
     <h1 class="text-3xl font-semibold text-accent mb-6">{m.rankings_page_title()}</h1>
 
-    <div class="flex flex-wrap gap-y-1 mb-6 bg-surface-card rounded-lg border border-line p-1 w-fit max-w-full">
-      {#each tabs as tab}
-        <button
-          onclick={() => { activeTab = tab.value; }}
-          class="px-4 py-2 text-sm font-medium rounded-md whitespace-nowrap transition-colors {activeTab === tab.value ? 'bg-accent-strong text-white' : 'text-ink-muted hover:text-ink-bright'}"
-        >
-          {tab.labelFn()}
-        </button>
-      {/each}
+    <div class="mb-6">
+      <SegmentedToggle options={tabs.map(t => ({ id: t.value, label: t.labelFn() }))} bind:active={activeTab} label={m.rankings_page_title()} />
     </div>
 
     <p class="text-ink-muted text-sm mb-6">{tabs.find(t => t.value === activeTab)?.captionFn()}</p>

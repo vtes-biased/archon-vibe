@@ -17,6 +17,7 @@
   import { Mail, KeyRound } from '@lucide/svelte';
   import DiscordIcon from "#lib/components/DiscordIcon.svelte";
   import Button from '#lib/components/Button.svelte';
+  import SegmentedToggle from '#lib/components/SegmentedToggle.svelte';
   import { looksLikeEmail } from "#lib/utils.ts";
   import * as m from '#lib/paraglide/messages.js';
 
@@ -189,23 +190,13 @@
 
     <div class="bg-surface-card rounded-lg shadow-lg p-8 border border-line">
       {#if !magicLinkSent && !resetEmailSent && !forgotPassword}
-        <div class="flex mb-6 bg-surface-muted rounded-lg p-1">
-          <button
-            onclick={() => { mode = "login"; consentChecked = false; }}
-            class="flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors {mode === 'login'
-              ? 'bg-accent-strong text-white'
-              : 'text-ink-muted hover:text-ink-bright'}"
-          >
-            {m.login_tab_login()}
-          </button>
-          <button
-            onclick={() => { mode = "signup"; consentChecked = false; }}
-            class="flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors {mode === 'signup'
-              ? 'bg-accent-strong text-white'
-              : 'text-ink-muted hover:text-ink-bright'}"
-          >
-            {m.login_tab_signup()}
-          </button>
+        <div class="mb-6">
+          <SegmentedToggle
+            options={[{ id: "login", label: m.login_tab_login() }, { id: "signup", label: m.login_tab_signup() }]}
+            bind:active={mode}
+            onchange={() => { consentChecked = false; }}
+            block
+          />
         </div>
       {/if}
 

@@ -8,6 +8,7 @@
   import { CircleX, TriangleAlert } from '@lucide/svelte';
   import AttributionPicker from '#lib/components/AttributionPicker.svelte';
   import Button from '#lib/components/Button.svelte';
+  import SegmentedToggle from '#lib/components/SegmentedToggle.svelte';
   import * as m from '#lib/paraglide/messages.js';
 
   let {
@@ -164,22 +165,14 @@
 </script>
 
 <div class="space-y-3">
-  <div class="flex gap-2 flex-wrap">
-    <button
-      onclick={() => mode = 'url'}
-      disabled={!online}
-      class="px-3 py-1.5 text-sm rounded-lg transition-colors {mode === 'url' ? 'bg-accent-strong-hover text-white' : 'bg-surface-hover text-ink hover:bg-surface-active'} {!online ? 'opacity-40 cursor-not-allowed' : ''}"
-    >{m.deck_upload_from_url()}</button>
-    <button
-      onclick={() => mode = 'text'}
-      class="px-3 py-1.5 text-sm rounded-lg transition-colors {mode === 'text' ? 'bg-accent-strong-hover text-white' : 'bg-surface-hover text-ink hover:bg-surface-active'}"
-    >{m.deck_upload_paste()}</button>
-    <button
-      onclick={() => mode = 'qr'}
-      disabled={!online}
-      class="px-3 py-1.5 text-sm rounded-lg transition-colors {mode === 'qr' ? 'bg-accent-strong-hover text-white' : 'bg-surface-hover text-ink hover:bg-surface-active'} {!online ? 'opacity-40 cursor-not-allowed' : ''}"
-    >{m.deck_upload_scan_qr()}</button>
-  </div>
+  <SegmentedToggle
+    options={[
+      { id: 'url', label: m.deck_upload_from_url(), disabled: !online },
+      { id: 'text', label: m.deck_upload_paste() },
+      { id: 'qr', label: m.deck_upload_scan_qr(), disabled: !online },
+    ]}
+    bind:active={mode}
+  />
   {#if !online}
     <p class="text-xs text-ink-faint">{m.deck_upload_online_only()}</p>
   {/if}

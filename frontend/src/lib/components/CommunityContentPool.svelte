@@ -1,5 +1,6 @@
 <script lang="ts">
   import CommunityLinkTile from "./CommunityLinkTile.svelte";
+  import SegmentedToggle from "./SegmentedToggle.svelte";
   import { LANGUAGE_NAMES } from "#lib/data/languages.ts";
   import type { CommunityLink, LinkMedia } from "#lib/types.ts";
   import type { UserListItem } from "#lib/db.ts";
@@ -42,10 +43,6 @@
     social: m.community_media_social,
   };
 
-  const segment = (active: boolean) =>
-    `flex-1 min-h-11 px-3 rounded-md text-sm font-medium whitespace-nowrap transition-colors ${
-      active ? "bg-surface-card text-ink-strong shadow-sm" : "text-ink-muted hover:text-ink-bright"
-    }`;
   const languageChip = (active: boolean) =>
     `px-3 min-h-11 rounded-full text-sm transition-colors ${
       active ? "bg-accent-strong text-white" : "bg-surface-hover text-ink hover:bg-surface-active"
@@ -76,11 +73,14 @@
     </div>
   {/if}
 
-  <div class="flex gap-1 p-1 mb-3 rounded-lg bg-surface-hover overflow-x-auto" role="group" aria-label={m.community_section_content()}>
-    <button type="button" onclick={() => onSelectMedia(null)} aria-pressed={selectedMedia === null} class={segment(selectedMedia === null)}>{m.community_filter_all()}</button>
-    {#each mediaKinds as kind}
-      <button type="button" onclick={() => onSelectMedia(kind)} aria-pressed={selectedMedia === kind} class={segment(selectedMedia === kind)}>{MEDIA_LABEL[kind]()}</button>
-    {/each}
+  <div class="mb-3">
+    <SegmentedToggle
+      options={[{ id: "all", label: m.community_filter_all() }, ...mediaKinds.map(kind => ({ id: kind, label: MEDIA_LABEL[kind]() }))]}
+      active={selectedMedia ?? "all"}
+      onchange={(id) => onSelectMedia(id === "all" ? null : id)}
+      label={m.community_section_content()}
+      block
+    />
   </div>
 
   {#if items.length > 0}

@@ -6,6 +6,7 @@
   import { getAuthState } from "#lib/stores/auth.svelte.ts";
   import { getCountryFlag } from "#lib/geonames.ts";
   import Button from "#lib/components/Button.svelte";
+  import SegmentedToggle from "#lib/components/SegmentedToggle.svelte";
   import UserPicker from "#lib/components/UserPicker.svelte";
   import { Plus, X } from "@lucide/svelte";
   import * as m from '#lib/paraglide/messages.js';
@@ -161,17 +162,7 @@
     </div>
 
     <form novalidate onsubmit={(e) => { e.preventDefault(); submit(); }} class="p-6 space-y-4">
-      <div class="grid grid-cols-3 bg-surface-muted rounded-lg border border-line p-1">
-        {#each kinds as k (k)}
-          <button
-            type="button"
-            onclick={() => (kind = k)}
-            class="px-3 py-2 min-h-[44px] text-sm font-medium rounded-md transition-colors {kind === k ? 'bg-accent-strong text-white' : 'text-ink-muted hover:text-ink-bright'}"
-          >
-            {kindLabels[k]()}
-          </button>
-        {/each}
-      </div>
+      <SegmentedToggle options={kinds.map(k => ({ id: k, label: kindLabels[k]() }))} bind:active={kind} label={m.promo_movement_title()} block />
 
       <div>
         <span class="block text-sm text-ink-muted mb-1">{m.promo_movement_quantities_label()} *</span>
