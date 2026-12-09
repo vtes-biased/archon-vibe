@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
   import { Printer } from '@lucide/svelte';
   import * as m from '#lib/paraglide/messages.js';
 
@@ -28,6 +27,26 @@
         color: { dark: '#000000', light: '#ffffff' },
       });
     });
+  });
+
+  $effect(() => {
+    if (!('wakeLock' in navigator)) return;
+    let sentinel: WakeLockSentinel | null = null;
+    let shown = true;
+    const acquire = () => {
+      if (document.visibilityState !== 'visible') return;
+      navigator.wakeLock.request('screen').then(
+        (s) => { if (shown) sentinel = s; else s.release(); },
+        () => {},
+      );
+    };
+    acquire();
+    document.addEventListener('visibilitychange', acquire);
+    return () => {
+      shown = false;
+      document.removeEventListener('visibilitychange', acquire);
+      sentinel?.release();
+    };
   });
 
   function printQr() {

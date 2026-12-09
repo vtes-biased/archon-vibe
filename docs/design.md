@@ -764,6 +764,11 @@ Standing decisions:
   They are what anyone came to read on the *player* banner; on the console the
   organizer wrote them, and twenty of them pushed the working surface out of the
   first viewport.
+- **The screen stays on while the check-in QR is shown**, in the action bar or
+  the Tools sheet, so a phone left at the door keeps showing it without being
+  unlocked: a screen wake lock held while the QR is open, taken again when the
+  page returns to the foreground, dropped when it closes. A browser without the
+  Wake Lock API lets the screen sleep as usual.
 
 Rejected, with the reason that killed each: **per-tab status counts** and **a
 masthead reporting live round state**, both because the action bar's guidance line
