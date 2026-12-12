@@ -8,7 +8,8 @@ both. CI jobs install their tools with `jdx/mise-action` from the same `mise.loc
 each only the ones it needs; two builds bring their own toolchain instead, the
 engine wheel (`PyO3/maturin-action`'s stable Rust) and the e2e stack
 (`frontend/Dockerfile.test`'s `rust:slim` and `node:24-slim` images). Python comes from `.python-version`, which deploy reads too, and stays
-at the version the servers' distro ships by default, not the newest release;
+at the default Python of production's Ubuntu LTS, not the newest release (beta's
+Debian is not the reference);
 deploy installs that version through uv, never the distro's own interpreter. Two places
 cannot read the file and repeat the version: `backend/Dockerfile`'s base image and
 the `-i` of the wheel build in `.github/workflows/release-artifacts.yml`.
@@ -42,6 +43,7 @@ the task name reach the task (`mise run test-backend -k sanctions`).
 | `jwt-keys`, `vapid-keys` | generate a per-environment keypair ([configuration](#configuration)) |
 | `release` | stamp the changelog and push a tag ([release order](#the-release-order)) |
 | `deploy-beta`, `deploy-prod`, `setup-prod`, `reboot-prod`, `add-admin-prod` | pyinfra runs ([deployment](#deployment)) |
+| `rehearsal-machine` | the OrbStack machine an OS upgrade is rehearsed on ([deployment](#deployment)) |
 | `clean` | remove build artifacts |
 
 ## The dev IC account
@@ -367,6 +369,18 @@ is `lpanhaleux`, beside the `deploy` account; `ubuntu`, the image's, takes no ke
 of ours. Kernel reboots are never
 automatic: tournaments run in every timezone, so `setup-prod` warns when one is
 pending and a person picks the moment to run `mise run reboot-prod`.
+
+**An OS upgrade is rehearsed on an OrbStack machine**, since beta runs Debian and
+belongs to server-setup. `mise run rehearsal-machine [codename]` builds
+`archon-rehearsal` from production's own `setup.py` and `deploy.py`, through the
+`rehearsal` stage in `deploy/`: throwaway secrets, so its backups, health checks,
+Fluent Bit, mail, push and bot all fail authentication instead of reaching anything
+real, and a beta dump for data. Then `do-release-upgrade` on the machine, setup and
+deploy again, and the smoke test. It covers apt, the PostgreSQL cluster, nginx and
+the units, not the kernel. What the container itself breaks is not a finding: the
+PostgreSQL generator (the script enables the cluster's unit), `systemd-timesyncd`,
+`systemd-resolved` (so the network wait fails), the bot without a token, and
+pyinfra's reconnect after `reboot.py`.
 
 Three services and three vhosts per environment: the app, the Discord bot, and the
 **public read API**, which installs nothing of its own — it runs a second uvicorn

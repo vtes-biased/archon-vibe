@@ -14,12 +14,9 @@ HERE = Path(__file__).resolve().parent
 secrets = load(str(HERE / f"secrets/{host.data.stage}.sops.yaml"))
 
 s.packages(postgres_version="17")
-# they depend on PGDG's newest major: an upgrade would install it beside 17
-apt.packages(
-    name="No unversioned postgresql",
-    packages=["postgresql", "postgresql-client"],
-    present=False,
-)
+# it depends on PGDG's newest major: an upgrade would install it beside 17. Not
+# postgresql-client: postgresql-client-17 provides that name, so pyinfra removes it on every run
+apt.packages(name="No unversioned postgresql", packages=["postgresql"], present=False)
 s.services(journal_max_use="256M", journal_max_age="1month", fail2ban=False)
 s.nginx()
 s.ssh()

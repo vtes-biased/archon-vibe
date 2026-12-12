@@ -19,3 +19,8 @@ creation_rules:
     age: *prod
   - path_regex: secrets/prod/
     age: *prod
+  - path_regex: secrets/rehearsal\.sops\.yaml$
+    unencrypted_regex: _(client_id|installation_id|public_keys?|username|access_key)$
+    age: *beta
+  - path_regex: secrets/rehearsal/
+    age: *beta

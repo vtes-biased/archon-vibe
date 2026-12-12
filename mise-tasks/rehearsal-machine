@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+#MISE description="Build the OrbStack machine that rehearses a production OS upgrade: production's setup and deploy, with beta's data"
+#USAGE arg "[release]" help="Ubuntu codename to start from" default="noble"
+set -euo pipefail
+machine=archon-rehearsal
+domain=archon.rehearsal.internal
+release=${usage_release:-noble}
+cd "$(dirname "$0")/../deploy"
+play() { uv run --group deploy pyinfra inventory.py "$1" --limit rehearsal -y; }
+
+orb create --arch amd64 "ubuntu:$release" "$machine"
+# what a cloud image has and OrbStack's does not
+orb run -m "$machine" sudo bash -c '
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -qq && apt-get install -y -qq ufw openssh-server ubuntu-release-upgrader-core curl >/dev/null
+  systemctl enable --now ssh'
+play setup.py
+# PostgreSQL's systemd generator does nothing in an OrbStack machine; Let's Encrypt cannot reach one
+orb run -m "$machine" sudo bash -c "
+  systemctl enable --now postgresql@\$(pg_lsclusters -h | awk '{print \$1\"-\"\$2}')
+  for d in $domain api.$domain bot.$domain; do
+    mkdir -p /etc/letsencrypt/live/\$d
+    openssl req -x509 -newkey rsa:2048 -nodes -days 90 -subj /CN=\$d -addext subjectAltName=DNS:\$d \
+      -keyout /etc/letsencrypt/live/\$d/privkey.pem -out /etc/letsencrypt/live/\$d/fullchain.pem 2>/dev/null
+    cp /etc/letsencrypt/live/\$d/fullchain.pem /etc/letsencrypt/live/\$d/chain.pem
+  done"
+# the first run reads the cluster's conf.d before PostgreSQL is installed, so writes none
+play setup.py
+play deploy.py
+ssh -i ~/.ssh/deploy deploy@57.129.110.107 "sudo -u postgres pg_dump -Fc new_archon" |
+  orb run -m "$machine" sudo bash -c '
+    cat > /var/tmp/beta.dump && chmod 644 /var/tmp/beta.dump
+    systemctl stop archon-backend archon-public-api archon-bot
+    sudo -u postgres dropdb archon && sudo -u postgres createdb -O archon archon
+    sudo -u postgres pg_restore --no-owner --role=archon -d archon /var/tmp/beta.dump
+    rm /var/tmp/beta.dump'
+play deploy.py
