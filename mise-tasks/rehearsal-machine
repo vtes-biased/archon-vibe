@@ -15,7 +15,7 @@ orb run -m "$machine" sudo bash -c '
   apt-get update -qq && apt-get install -y -qq ufw openssh-server ubuntu-release-upgrader-core curl >/dev/null
   systemctl enable --now ssh'
 play setup.py
-# PostgreSQL's systemd generator does nothing in an OrbStack machine; Let's Encrypt cannot reach one
+# Let's Encrypt cannot reach the machine
 orb run -m "$machine" sudo bash -c "
   systemctl enable --now postgresql@\$(pg_lsclusters -h | awk '{print \$1\"-\"\$2}')
   for d in $domain api.$domain bot.$domain; do

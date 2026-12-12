@@ -9,13 +9,12 @@ from pyinfra.operations import apt, files, server, systemd
 from pyinfra.operations.util import any_changed
 from server_setup.secrets import load, put_secret
 
-# prod only: beta's box belongs to the server-setup fleet
+# never beta: its box belongs to the server-setup fleet
 HERE = Path(__file__).resolve().parent
 secrets = load(str(HERE / f"secrets/{host.data.stage}.sops.yaml"))
 
 s.packages(postgres_version="17")
-# it depends on PGDG's newest major: an upgrade would install it beside 17. Not
-# postgresql-client: postgresql-client-17 provides that name, so pyinfra removes it on every run
+# not postgresql-client: postgresql-client-17 provides that name, so pyinfra removes it on every run
 apt.packages(name="No unversioned postgresql", packages=["postgresql"], present=False)
 s.services(journal_max_use="256M", journal_max_age="1month", fail2ban=False)
 s.nginx()
