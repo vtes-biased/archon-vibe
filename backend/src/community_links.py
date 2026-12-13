@@ -262,11 +262,17 @@ def countries_and_moderation(
     )
 
     if state is None:
-        mod = (
-            None
-            if where is LinkPlacement.PERSONAL and current_mod is LinkModeration.GLOBAL
-            else current_mod
-        )
+        if where is LinkPlacement.PERSONAL and current_mod is LinkModeration.GLOBAL:
+            if actor.uid != owner.uid and not permissions.can_promote_link_global(
+                actor
+            ):
+                raise HTTPException(
+                    status_code=403,
+                    detail="Only IC can change a globally pinned link",
+                )
+            mod = None
+        else:
+            mod = current_mod
     elif state == "global":
         if where is LinkPlacement.PERSONAL:
             raise HTTPException(

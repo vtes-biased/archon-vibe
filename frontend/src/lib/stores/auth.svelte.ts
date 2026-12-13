@@ -2,7 +2,7 @@ const API_BASE = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 import * as m from '#lib/paraglide/messages.js';
 import { toUserMessage } from '#lib/errors.ts';
 import { fetchOrNetworkError } from '#lib/error-codes.ts';
-import type { User } from "#lib/types.ts";
+import type { CommunityLink, User } from "#lib/types.ts";
 import { syncManager } from "#lib/sync.ts";
 import { forgetViews } from "#lib/last-view.ts";
 
@@ -423,14 +423,7 @@ export interface ProfileUpdate {
   contact_email?: string;
   contact_phone?: string;
   phone_is_whatsapp?: boolean;
-  community_links?: {
-    type: string;
-    url: string;
-    label: string;
-    languages?: string[];
-    country?: string | null;
-    state?: string;
-  }[];
+  community_links?: (CommunityLink & { state?: string })[];
 }
 
 export async function updateProfile(data: ProfileUpdate): Promise<boolean> {

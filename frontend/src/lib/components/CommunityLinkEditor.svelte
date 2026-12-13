@@ -108,7 +108,15 @@
   const isGlobalModerator = $derived(canModerateLink(auth.user, null).allowed);
   const canPinGlobal = $derived(canPromoteLinkGlobal(auth.user).allowed);
   const pinOnly = $derived(isContent && !canEditUrl && !canModerateOriginal);
-  const canEditCountries = $derived(canEditUrl || isGlobalModerator);
+  const canRemoveCountry = (code: string) =>
+    canEditUrl || isGlobalModerator || (canModerateLink(auth.user, code).allowed && countries.length > 1);
+  const addableCountries = $derived(
+    canEditUrl || isGlobalModerator
+      ? sortedCountries.filter(o => !countries.includes(o.iso_code))
+      : actorCountry && !countries.includes(actorCountry)
+        ? sortedCountries.filter(o => o.iso_code === actorCountry)
+        : []
+  );
 
   const canPinOwnCountry = $derived(
     !isPersonal
@@ -122,17 +130,21 @@
   const ownCountryPinned = $derived(!!actorCountry && pinnedCountries.includes(actorCountry));
   const otherPinned = $derived(pinnedCountries.filter(c => c !== actorCountry));
 
-  const statusChoices = $derived([
-    ...(canModerateCurrent || (canPinGlobal && !isPersonal)
-      ? [{ id: "none", label: m.community_status_normal() }]
-      : []),
-    ...(canPinGlobal && !isPersonal
-      ? [{ id: "global", label: m.community_moderate_promote_global() }]
-      : []),
-    ...(canModerateCurrent
-      ? [{ id: "hidden", label: m.community_moderate_hide() }]
-      : []),
-  ]);
+  const statusChoices = $derived(
+    savedModeration === "global" && !canPinGlobal
+      ? []
+      : [
+          ...(canModerateCurrent || (canPinGlobal && !isPersonal)
+            ? [{ id: "none", label: m.community_status_normal() }]
+            : []),
+          ...(canPinGlobal && !isPersonal
+            ? [{ id: "global", label: m.community_moderate_promote_global() }]
+            : []),
+          ...(canModerateCurrent
+            ? [{ id: "hidden", label: m.community_moderate_hide() }]
+            : []),
+        ]
+  );
 
   const ownerMode = $derived(
     original
@@ -239,6 +251,9 @@
       pinnedCountries = [];
       if (moderation === "global") moderation = "none";
     } else if (next === "community") {
+      if (!canEditUrl && !isGlobalModerator && countries.length === 0 && actorCountry) {
+        countries = [actorCountry];
+      }
       pinnedCountries = pinnedCountries.filter(c => countries.includes(c));
     }
   }
@@ -389,9 +404,10 @@
             <span class="block text-sm font-medium text-ink-muted mb-1">{m.community_link_countries()}</span>
             <div class="flex flex-wrap items-center gap-1.5">
               {#each countries as code (code)}
-                <span class="inline-flex items-center gap-1 pl-2 {canEditCountries ? 'pr-1' : 'pr-2'} py-1 rounded-full bg-surface-hover text-ink-bright text-xs">
+                {@const removable = canRemoveCountry(code)}
+                <span class="inline-flex items-center gap-1 pl-2 {removable ? 'pr-1' : 'pr-2'} py-1 rounded-full bg-surface-hover text-ink-bright text-xs">
                   <span aria-hidden="true">{getCountryFlag(code)}</span> {countryName(code)}
-                  {#if canEditCountries}
+                  {#if removable}
                     <button type="button" aria-label={m.community_link_remove_country({ country: countryName(code) })}
                       onclick={() => {
                         countries = countries.filter(c => c !== code);
@@ -403,7 +419,7 @@
                   {/if}
                 </span>
               {/each}
-              {#if canEditCountries}
+              {#if addableCountries.length > 0}
                 <select value="" aria-label={m.community_link_add_country()}
                   onchange={(e) => {
                     const c = e.currentTarget.value; e.currentTarget.value = "";
@@ -411,7 +427,7 @@
                   }}
                   class="px-2 py-1.5 border border-line-strong rounded bg-surface-card text-ink-muted text-xs">
                   <option value="" disabled selected>+ {m.community_link_add_country()}</option>
-                  {#each sortedCountries.filter(o => !countries.includes(o.iso_code)) as option (option.iso_code)}
+                  {#each addableCountries as option (option.iso_code)}
                     <option value={option.iso_code}>{option.name} {getCountryFlag(option.iso_code)}</option>
                   {/each}
                 </select>

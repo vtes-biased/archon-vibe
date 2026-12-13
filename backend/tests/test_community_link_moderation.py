@@ -207,6 +207,69 @@ async def test_multi_country_community_link_pins_are_per_country(
 
 
 @pytest.mark.asyncio
+async def test_nc_cannot_make_a_link_worldwide_or_strip_a_global_pin(
+    test_client: AsyncClient, test_db
+):
+    """Switching a content/personal link to worldwide community or flipping a
+    globally pinned link to personal stays IC-only."""
+    fr_nc = await _insert_user(roles=[Role.NC], country="FR", community_links=[])
+    content_url = "https://youtube.com/@frclub"
+    global_url = "https://discord.gg/global-fr"
+    owner = await _insert_user(
+        roles=[],
+        country="FR",
+        community_links=[
+            CommunityLink(
+                type="youtube",
+                url=content_url,
+                label="FR Club",
+                placement="content",
+                languages=["fr"],
+            ),
+            CommunityLink(
+                type="discord",
+                url=global_url,
+                label="Global FR",
+                placement="community",
+                countries=["FR"],
+                moderation="global",
+            ),
+        ],
+    )
+    endpoint = f"/api/users/{owner.uid}/community-link-moderation"
+
+    for body in (
+        {"url": content_url, "placement": "community"},
+        {"url": content_url, "placement": "community", "countries": []},
+    ):
+        assert (
+            await test_client.patch(
+                endpoint, json=body, headers=make_auth_header(fr_nc.uid)
+            )
+        ).status_code == 403
+
+    assert (
+        await test_client.patch(
+            endpoint,
+            json={"url": content_url, "placement": "community", "countries": ["FR"]},
+            headers=make_auth_header(fr_nc.uid),
+        )
+    ).status_code == 200
+
+    assert (
+        await test_client.patch(
+            endpoint,
+            json={"url": global_url, "placement": "personal"},
+            headers=make_auth_header(fr_nc.uid),
+        )
+    ).status_code == 403
+    stored = {
+        link.url: link for link in (await db.get_user_by_uid(owner.uid)).community_links
+    }
+    assert stored[global_url].moderation == "global"
+
+
+@pytest.mark.asyncio
 async def test_self_moderation_allowed(test_client: AsyncClient, test_db):
     """Self-moderation is allowed (was 403 before): an official pins their own
     link. Re-introducing the self-target block would silently break this."""

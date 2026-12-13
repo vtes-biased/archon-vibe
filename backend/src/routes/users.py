@@ -425,20 +425,28 @@ async def edit_community_link(
         target,
         data.url,
     )
-    if where is LinkPlacement.COMMUNITY and data.countries is not None:
-        changed = set(countries) ^ set(prior.countries)
-        if any(not permissions.can_moderate_link(current_user, c) for c in changed):
-            raise HTTPException(
-                status_code=403, detail="Can only change your own country on this link"
-            )
+    if where is LinkPlacement.COMMUNITY:
+        was_worldwide = (
+            community_links.placement_of(prior) is LinkPlacement.COMMUNITY
+            and not prior.countries
+        )
         if (
-            prior.countries
-            and not countries
+            not countries
+            and not was_worldwide
             and not permissions.can_moderate_link(current_user, None)
         ):
             raise HTTPException(
                 status_code=403, detail="Only IC can make a link worldwide"
             )
+        if data.countries is not None or (
+            community_links.placement_of(prior) is not LinkPlacement.COMMUNITY
+        ):
+            changed = set(countries) ^ set(prior.countries)
+            if any(not permissions.can_moderate_link(current_user, c) for c in changed):
+                raise HTTPException(
+                    status_code=403,
+                    detail="Can only change your own country on this link",
+                )
 
     edited = community_links.kept_thumbnail(
         msgspec.structs.replace(

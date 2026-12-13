@@ -578,7 +578,7 @@ when the reader has no country), then **Content**. Section titles stand alone �
 no subtitle under a title, which only restated it.
 
 **A link is a tile**: a platform-toned icon chip, its name, and the platform
-under it (no free-text note). Tiles sit in a grid sized by **container
+under it. Tiles sit in a grid sized by **container
 queries**, so a tile set in a narrow column — a guide mockup — lays out as on a
 phone: one column, up to three when wide. Content tiles are rows when narrow
 and **cover cards** when wide, the cover being the site's own preview image,
@@ -587,7 +587,7 @@ because the filters already fill the bar.
 
 **A scene leads with a person.** Its header carries the country switcher —
 search plus the **Worldwide** entry and quick picks — right beside the country
-name, replacing any separate countries section below the cities. A player sees
+name. A player sees
 the Princes of the city nearest theirs first — a big city may have several, all
 in the one card — and the National Coordinator one row below; a Prince, NC or
 IC, who has no Prince to find, sees the NC first. Other cities are **city
@@ -604,7 +604,7 @@ with when it stopped and with no Unhide, since only the next good check brings
 it back; its owner's profile carries the same date under the link.
 
 **The link editor asks the kind first**, always visible as the shared segmented
-toggle (**Community**, **Content**, **Personal**) with no Change button; the
+toggle (**Community**, **Content**, **Personal**); the
 platform list then offers only the types that kind accepts (Read and Watch &
 listen platforms for Content). Community links carry a multi-country chip
 picker (empty = worldwide/online) and no languages; Content links carry

@@ -1738,7 +1738,6 @@
   "community_all_languages": "Todos los idiomas",
   "community_link_language_required": "Los enlaces de contenido necesitan al menos un idioma, para que quien lee pueda filtrarlos.",
   "community_link_pin_drop_warning": "Este enlace está fijado. Cambiar su dirección lo desfija hasta que un oficial lo vuelva a fijar.",
-  "community_card_pinned": "Fijados",
   "community_pin_none": "Sin fijar",
   "community_status_label": "Visibilidad",
   "community_status_normal": "Normal",
