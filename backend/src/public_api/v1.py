@@ -316,9 +316,10 @@ async def list_community_links() -> Stream:
     sql = (
         "SELECT o.uid, link.idx, jsonb_build_object("
         "'vekn_id', o.\"api\"->>'vekn_id', "
-        "'link', link.value || jsonb_build_object('country', "
-        "coalesce(link.value->>'country', o.\"api\"->>'country'), 'placement', "
-        "coalesce(link.value->>'placement', %s::jsonb->>(link.value->>'type'))))::text "
+        "'link', link.value || jsonb_build_object("
+        "'countries', coalesce(link.value->'countries', '[]'::jsonb), "
+        "'pinned_countries', coalesce(link.value->'pinned_countries', '[]'::jsonb), "
+        "'placement', coalesce(link.value->>'placement', %s::jsonb->>(link.value->>'type'))))::text "
         "FROM objects o CROSS JOIN LATERAL jsonb_array_elements("
         "coalesce(o.\"api\"->'community_links', '[]'::jsonb)) "
         "WITH ORDINALITY AS link(value, idx) "

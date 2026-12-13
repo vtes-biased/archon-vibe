@@ -893,13 +893,17 @@ upload also resolves any open signature request in the same write.
 Member-contributed links to external community resources, with moderator
 oversight. `community_links` is a field on `User`, defaulting to `[]`.
 
-`CommunityLink`: `type`, `url`, `label`, `note` (one line under the name, at most
-80 characters), `languages` (ISO 639-1, capped at 5),
-`country`, `placement`, and `moderation` — **one value, not a record**: `hidden`, `national`
-(NC) or `global` (IC), null when no moderator has acted. Who moderated and when
-is logged, never stored: nothing read it back, and an audit field on a synced
-object is one every projection then has to withhold. The backend validates only
-the two-letter shape of a language code.
+`CommunityLink`: `type`, `url`, `label`, `languages` (ISO 639-1, capped at 5;
+content links only — cleared on community and personal links), `countries`
+(ISO 3166-1 alpha-2 codes a community link serves; empty means worldwide or
+online, and always empty on content or personal links), `pinned_countries`
+(ISO 3166-1 alpha-2 codes of the scenes that pin the link nationally),
+`placement`, and `moderation` — `hidden` or `global` (IC), null otherwise;
+national pins live per country in `pinned_countries`, mutually exclusive with
+`hidden` and `global`. Who moderated and when is logged, never stored: nothing
+read it back, and an audit field on a synced object is one every projection
+then has to withhold. The backend validates only the two-letter shape of a
+language or country code.
 
 The curated list of content languages lives in `languages.ts`, labelled by
 endonym. It is a **separate and wider vocabulary than the five interface
@@ -909,25 +913,25 @@ the pool's filter has to stay legible against, and a missing language is one
 line.
 
 `engine/src/community.rs` owns the type table: one row per platform giving its
-default **placement**, its **media** kind (`watch`, `read` or `social`; none for
-a chat venue, which therefore cannot be content) and whether the editor must
-**ask** — Facebook, Instagram, X, Bluesky, plain websites serve a club and a
-person alike. Social platforms default to `channel`. Python builds
-`LINK_DEFAULT_PLACEMENT` and `LINK_MEDIA` from it at import and raises if the
-enum has drifted; the frontend reads it through `getCommunityLinkReference()`.
-Adding a platform is a row there plus a label, colour and icon in
-`CommunityLinkPills.svelte`.
+default **placement** (`community` or `content`) and its **media** kind (`read`
+or `watch`; none for chat venues and social platforms — Facebook, Instagram, X,
+Bluesky, Reddit — which therefore cannot be content, refused by the backend and
+not offered by the editor). Social platforms default to `community`. Python
+builds `LINK_DEFAULT_PLACEMENT` and `LINK_MEDIA` from it at import and raises
+if the enum has drifted; the frontend reads it through
+`getCommunityLinkReference()`. Adding a platform is a row there plus a label,
+colour and icon in `CommunityLinkPills.svelte`.
 
-**A link carries its own placement**: `channel` (a group or club, listed with
-its country's groups), `content` (something its owner makes, in the pool) or
-`profile` (the owner's own page — a deck-builder or social profile — shown on
-their profile only, never on the Community tab, never pinned and needing no
-language). The field is optional and null means the type's default, which spared
-the live links a stored-value migration; `linkPlacement()` and `placement_of()`
-resolve it. The engine's `detect()` reads type and placement off the address —
-a YouTube channel is content, a Facebook `/groups/` page a channel, a
-`vtesdecks.com/user/` page or a phpBB profile a profile — and the editor asks
-"What is it?" only where neither the address nor the type settles it.
+**Three kinds, one vocabulary**: `community` (a group, club, server or social
+page listed in each of its countries' scenes, or under Worldwide when it lists
+none), `content` (Read or Watch & listen, in the pool) or `personal` (the
+owner's own page — a deck-builder or social profile — shown on their profile
+only, never on the Community tab, never pinned and carrying neither countries
+nor languages). `linkPlacement()` and `placement_of()` fall back to the type's
+default when `placement` is null. The engine's `detect()` reads type and
+placement off the address — a Discord invite or Facebook `/groups/` page is
+`community`, a YouTube channel is `content`, a `vtesdecks.com/user/` page or
+phpBB profile is `personal`.
 
 **A link needs a name people recognise.** An empty name or a bare platform name
 ("Instagram") is refused, except a stored name resubmitted unchanged, so a legacy
@@ -935,40 +939,40 @@ nameless link never blocks its owner's other edits; it displays as "{owner} on
 {Platform}" until renamed. The suggested name is the page title cut down by
 `tidy_title()` — Discord's invite phrasing and site boilerplate segments go.
 
-**A channel carries its own country**, defaulting to the owner's at creation and
-owner-settable — the Brazilian Discord run from Portugal. It is **required**: an
-unpinned channel lands in its country's card, so one without a country would sit
-in a card nobody can reach. The editor's country field has no empty choice, so a
-member with no country of their own picks one there rather than being turned
-away.
+**A community link lists zero or more countries.** Empty means worldwide or
+online, shown under the **Worldwide** scene in the country switcher; non-empty
+shows in every listed country's scene. Moderation keys off the listed
+countries: an NC of any of them (IC anywhere), while a worldwide link is IC's
+alone. A moderator editing another member's community link may only add or
+remove countries they coordinate, and only IC may make a link worldwide.
 
-**Content carries a country only while pinned national**, and it is the
-pinner's: any NC may pin an unpinned content link into their own card, the
-backend taking the actor's country, and unpinning clears it. Asking the owner for
-one read as an audience restriction (gh-44) when content serves whoever reads its
-languages. A pin held by one country is refused to another; a hidden or global
-link needs the owner country's authority to be pinned. The pin is all that reach
-grants — no hiding, no field edits. Unpinned content is moderated by its owner's
-country. Every moderation decision keys off the link's country where it has one,
-the owner's otherwise.
+**National pins are held per country** in `pinned_countries`. For a community
+link, valid pin countries are a subset of its listed `countries` (a worldwide
+link has no national pins; IC pins it globally). For a content link (which
+carries no `countries` of its own — asking the owner for one read as an
+audience restriction, gh-44), any NC may independently pin or unpin it into
+their own country's scene without editing, hiding or touching other countries'
+pins; moderating a content or personal link keys off its owner's country.
+Removing a country from a community link prunes that country's pin.
 
 **Placement follows the pins, not the platform**, because platform does not
-determine function: an NC's Instagram is an announcements channel and a player's
-is content. A global pin puts a link in **Start here** and a national pin at the
-head of its country's scene whatever its placement; only an unpinned link falls
-back to its placement, a channel into its country's scene and content into the
-pool. The page shows Start here, one scene — the reader's country, or the one they
-picked from Other countries (the three with most links and officials, plus a
-search) — and the content pool, filtered by media and by languages seeded once
+determine function. A global pin sits in the highlighted band at the top of the
+Community tab, and a national pin at the head of each pinning country's scene
+whatever its kind; a content link pinned in the currently viewed country is
+omitted from the Content pool below so it never duplicates on screen, while
+staying in the pool for every other scene. The page shows the highlighted top
+band, one scene — the reader's country, or Worldwide when they have none, with
+the country switcher (search plus Worldwide) in the scene header — and the
+content pool, filtered by Read / Watch & listen and by languages seeded once
 from the reader's locale and country language, never re-asserted
 ([design](design.md#community-page)). A scene's lead contact is the Prince nearest
 the reader's city within 100 km, measured on GeoNames coordinates, for a reader
 holding no official role; otherwise, or with no such Prince, the NC. Officials and
-their contact details sit behind sign-in. A curator whose scene has nothing pinned
-is offered its country's links to pin, since getting each NC to pin a few links is
-what actually launches the page. `?sponsor=1` hides every link section and narrows
-the officials cards to the visitor's country, falling back to every country with a
-reachable official.
+their contact details sit behind sign-in. A curator whose country scene has
+nothing pinned is offered its country's links to pin, since getting each NC to
+pin a few links is what actually launches the page. `?sponsor=1` hides every link
+section and narrows the officials cards to the visitor's country, falling back to
+every country with a reachable official.
 
 A content link must declare a language, since the pool filters on one. A
 language-less link predating that rule may be resubmitted unchanged — the whole
@@ -985,35 +989,36 @@ of one URL blank the whole page.
 
 **One site, one owner.** Two members' links are compared on the engine's
 `link_key()` — host and path, without scheme, `www.`, trailing slash, fragment or
-tracking parameters — and an address another member already lists is refused on
-add (409, naming the holder; the editor warns before saving from its synced copy
-and points to the National Coordinator). Only newly added keys are checked, so
-the duplicates that predate the rule save unchanged until an official settles
-them. The check reads every member holding a link, a few dozen rows through
+tracking parameters, folding Discord invite addresses (`discord.gg/X`,
+`discord.com/invite/X`, `discordapp.com/invite/X`) onto `discord.gg/X` — and an
+address another member already lists is refused on add (409, naming the holder;
+the editor warns before saving from its synced copy and points to the National
+Coordinator). Only newly added keys are checked, so the duplicates that predate
+the rule save unchanged until an official settles them. The check reads every
+member holding a link, a few dozen rows through
 `idx_objects_user_community_links`; two members adding one site at the same
 instant can both pass, and the duplicate is settled like a legacy one rather
 than serialised for. An official settles it by **moving** the link: the
-moderation endpoint's `owner_uid` hands it whole — name, pin, languages — to a
-member holding a VEKN ID, gated on `moderate_link` in the link's country, the
+moderation endpoint's `owner_uid` hands it whole — name, pins, languages — to a
+member holding a VEKN ID, gated on `moderate_link` over the link's scope, the
 receiver saved before the giver so a failure leaves a duplicate, never a loss.
 Moving a copy to a member who already lists the address drops it and leaves
 theirs untouched.
 `POST /api/users/{uid}/community-links` lets an NC or Prince in their own
 country, and IC anywhere, **file a new link for a member** (`add_link_for_member`)
-— the club's Discord its organiser never got round to adding. On update, existing moderation is re-applied by URL
-match, so a rewritten URL drops its pin and the editor warns as it is typed. A
-hide is the exception: `hidden_links` remembers every hidden `link_key()` until a
-moderator sets the link to another state, so an owner who rewrites a link to the
-same key, or deletes and re-adds it, gets it back hidden.
-Hidden and the two pins are mutually exclusive, so a link carries **one
-four-valued state** — `none` (stored null) / `hidden` / `national` / `global` —
-and both editors set it through `community_links.py`, which gates each value on
-the capability it needs: `moderate_link` for none and hidden, `promote_link_national`,
-`promote_link_global`. Officials curate their own links through that same
-country-scoped grant, not a self-service exemption, which is what lets the editor
-carry the state itself: an NC files their country's Discord already pinned rather
-than saving it and hunting for an icon. An absent `state` leaves moderation
-alone, so an ordinary resubmission never clears someone else's decision.
+— the club's Discord its organiser never got round to adding. On update, existing
+pins and moderation are re-applied by URL match, so a rewritten URL drops its
+pins and the editor warns as it is typed. A hide is the exception: `hidden_links`
+remembers every hidden `link_key()` until a moderator sets the link to another
+state, so an owner who rewrites a link to the same key, or deletes and re-adds
+it, gets it back hidden.
+Hidden, global pin and national pins are mutually exclusive. `community_links.py`
+gates every transition on its capability: `moderate_link` for hide/unhide,
+`promote_link_national` per added or removed country in `pinned_countries`, and
+`promote_link_global` for setting or clearing a global pin. Officials curate
+their own links through those same country-scoped grants, not a self-service
+exemption. An absent `state` or `pinned_countries` leaves existing moderation
+or pins alone, so an ordinary resubmission never clears someone else's decision.
 
 A card shows a link and, for anyone who may change it, one edit button — the
 whole surface, no inline moderation icons. `PATCH /auth/me` carries the owner's

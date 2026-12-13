@@ -49,3 +49,23 @@ Verify on beta (`-d new_archon`) and production (`-d archon`):
 It worked when both answer `0`. **Owes afterwards**: delete the
 `member-city-picked` entry from `backend/src/migrations.py` and this section in the
 same commit.
+
+
+## Rework stored community links
+
+**Migration** `rework-community-links`
+
+**Gated on the commit that added this section** (`git log -1 --format=%h
+-S'rework-community-links' -- docs/post-deploy.md`), which renamed placements
+to `community`/`content`/`personal`, replaced `country` and `moderation:
+"national"` with `countries` and per-country `pinned_countries`, dropped
+`note`, cleared stray languages on non-content links, and set the official
+Discord and r/VTES worldwide (no country).
+
+Verify on beta (`-d new_archon`) and production (`-d archon`):
+
+    sudo -u postgres psql -d archon -c "SELECT count(*) FROM objects WHERE type = 'user' AND \"full\"->'community_links' <> '[]'::jsonb AND EXISTS (SELECT 1 FROM jsonb_array_elements(\"full\"->'community_links') el WHERE el ? 'country' OR el ? 'note' OR NOT (el ? 'countries') OR NOT (el ? 'pinned_countries') OR el->>'placement' IS NULL OR el->>'placement' IN ('channel', 'profile') OR el->>'moderation' = 'national' OR (el->>'placement' <> 'content' AND coalesce(el->'languages', '[]'::jsonb) <> '[]'::jsonb))"
+
+It worked when both answer `0`. **Owes afterwards**: delete the
+`rework-community-links` entry from `backend/src/migrations.py` and this section
+in the same commit.

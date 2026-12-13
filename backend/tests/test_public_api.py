@@ -25,10 +25,12 @@ from src.db_oauth import (
 )
 from src.models import (
     AttributionKind,
+    CommunityLink,
     DeckAttribution,
     DeckListsMode,
     DeckObject,
     League,
+    LinkPlacement,
     OAuthClient,
     OAuthScope,
     OAuthToken,
@@ -43,7 +45,12 @@ from src.models import (
     User,
 )
 from src.public_api import db as public_db
-from src.public_api.examples import MEMBER_TOURNAMENT, ROUND_DECKS, SANCTION
+from src.public_api.examples import (
+    COMMUNITY_LINK_ENTRY,
+    MEMBER_TOURNAMENT,
+    ROUND_DECKS,
+    SANCTION,
+)
 from src.public_api.main import app
 from src.public_api.schemas import COMPONENTS
 from src.routes.oauth import ACCESS_TOKEN_LIFETIME, _create_oauth_jwt, ph
@@ -198,8 +205,9 @@ class TestPublishedExamples:
             (Tournament, MEMBER_TOURNAMENT),
             (DeckObject, ROUND_DECKS["rounds"][0]["decks"][0]),
             (Sanction, SANCTION),
+            (CommunityLink, COMMUNITY_LINK_ENTRY["link"]),
         ],
-        ids=["tournament", "deck", "sanction"],
+        ids=["tournament", "deck", "sanction", "community_link"],
     )
     def test_an_example_still_decodes_into_its_model(self, struct, payload):
         msgspec.json.decode(msgspec.json.encode(payload), type=struct)
@@ -487,3 +495,60 @@ class TestExportDeckOwnership:
                     "DELETE FROM objects WHERE uid = ANY(%s)",
                     ([event.uid, *(d.uid for d in decks)],),
                 )
+
+
+class TestCommunityLinksStream:
+    @pytest.mark.asyncio
+    async def test_community_links_emits_placement_countries_and_pins(
+        self, test_client, live_api
+    ):
+        now = datetime.now(UTC)
+        member = User(
+            uid=str(uuid7()),
+            modified=now,
+            name="Linker",
+            country="FR",
+            vekn_id="7654322",
+            community_links=[
+                CommunityLink(
+                    type="discord",
+                    url="https://discord.gg/vtes-world",
+                    label="World Discord",
+                    placement=LinkPlacement.COMMUNITY,
+                    countries=[],
+                ),
+                CommunityLink(
+                    type="forum",
+                    url="https://forum.vtes.fr/",
+                    label="VTES France",
+                    countries=["BE", "FR"],
+                    pinned_countries=["FR"],
+                ),
+            ],
+        )
+        await db.save_user(member)
+        client_id, secret = await _register("links-reader", [OAuthScope.API_READ])
+        token = (await _mint(test_client, client_id, secret)).json()["access_token"]
+        resp = await live_api.get(
+            "/v1/community-links", headers={"Authorization": f"Bearer {token}"}
+        )
+        assert resp.status_code == 200, resp.text
+        rows = [
+            json.loads(line)["data"]["link"]
+            for line in resp.text.splitlines()
+            if json.loads(line)["type"] == "community_link"
+        ]
+        by_url = {row["url"]: row for row in rows}
+        world = by_url["https://discord.gg/vtes-world"]
+        assert (world["placement"], world["countries"], world["pinned_countries"]) == (
+            "community",
+            [],
+            [],
+        )
+        assert "country" not in world and "note" not in world
+        fr = by_url["https://forum.vtes.fr/"]
+        assert (fr["placement"], fr["countries"], fr["pinned_countries"]) == (
+            "community",
+            ["BE", "FR"],
+            ["FR"],
+        )

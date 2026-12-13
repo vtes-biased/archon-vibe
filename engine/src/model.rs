@@ -9,7 +9,6 @@ pub mod arg {
     pub const ADDED: &str = "added";
     pub const ADV: &str = "adv";
     pub const ALLOWED: &str = "allowed";
-    pub const ASK: &str = "ask";
     pub const ATTRIBUTION: &str = "attribution";
     pub const AUTHOR: &str = "author";
     pub const BARE_NAMES: &str = "bare_names";

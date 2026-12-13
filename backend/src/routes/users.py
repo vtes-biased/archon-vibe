@@ -375,10 +375,10 @@ class LinkEditRequest(msgspec.Struct):
     type: str | None = None
     label: str | None = None
     languages: list[str] | None = None
-    country: str | None = None
+    countries: list[str] | None = None
+    pinned_countries: list[str] | None = None
     state: str | None = None
     placement: str | None = None
-    note: str | None = None
     owner_uid: str | None = None
 
 
@@ -396,13 +396,12 @@ async def edit_community_link(
     if prior is None:
         raise HTTPException(status_code=404, detail="Link not found on target user")
 
-    curates = permissions.can_moderate_link(
-        current_user, prior.country or target.country
-    )
+    curates = community_links.can_moderate_link_for(current_user, prior, target)
     pins_content = (
         community_links.placement_of(prior) is LinkPlacement.CONTENT
         and prior.moderation is None
-        and data.state == "national"
+        and data.pinned_countries is not None
+        and permissions.can_promote_link_national(current_user, current_user.country)
     )
     if not curates and not pins_content:
         raise HTTPException(
@@ -416,17 +415,30 @@ async def edit_community_link(
         where,
         prior,
     )
-    country, mod = community_links.country_and_moderation(
-        current_user, where, data.country, data.state, prior, target, data.url
+    countries, pins, mod = community_links.countries_and_moderation(
+        current_user,
+        where,
+        data.countries,
+        data.pinned_countries,
+        data.state,
+        prior,
+        target,
+        data.url,
     )
-    if (
-        country
-        and country != prior.country
-        and not permissions.can_moderate_link(current_user, country)
-    ):
-        raise HTTPException(
-            status_code=403, detail="Can only move a link into your own country"
-        )
+    if where is LinkPlacement.COMMUNITY and data.countries is not None:
+        changed = set(countries) ^ set(prior.countries)
+        if any(not permissions.can_moderate_link(current_user, c) for c in changed):
+            raise HTTPException(
+                status_code=403, detail="Can only change your own country on this link"
+            )
+        if (
+            prior.countries
+            and not countries
+            and not permissions.can_moderate_link(current_user, None)
+        ):
+            raise HTTPException(
+                status_code=403, detail="Only IC can make a link worldwide"
+            )
 
     edited = community_links.kept_thumbnail(
         msgspec.structs.replace(
@@ -435,17 +447,15 @@ async def edit_community_link(
             label=prior.label
             if data.label is None
             else community_links.validated_label(data.label, prior),
-            note=prior.note
-            if data.note is None
-            else community_links.validated_note(data.note),
             languages=languages,
-            country=country,
+            countries=countries,
+            pinned_countries=pins,
             moderation=mod,
             placement=where,
         )
     )
     pinned_only = community_links.kept_thumbnail(
-        msgspec.structs.replace(prior, country=country, moderation=mod, placement=where)
+        msgspec.structs.replace(prior, pinned_countries=pins, placement=where)
     )
     fetch = (
         [data.url]

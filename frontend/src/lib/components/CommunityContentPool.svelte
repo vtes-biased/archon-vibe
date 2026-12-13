@@ -38,9 +38,8 @@
   );
 
   const MEDIA_LABEL: Record<LinkMedia, () => string> = {
-    watch: m.community_media_watch,
     read: m.community_media_read,
-    social: m.community_media_social,
+    watch: m.community_media_watch,
   };
 
   const languageChip = (active: boolean) =>

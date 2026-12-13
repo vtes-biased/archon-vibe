@@ -13,9 +13,9 @@
     detectCommunityLink, getCommunityLinkReference, linkPlacement,
   } from "#lib/engine.ts";
   import { getAuthState } from "#lib/stores/auth.svelte.ts";
-  import { getSortedCountries, getCountryFlag } from "#lib/geonames.ts";
+  import { getCountries, getCountryFlag, getSortedCountries } from "#lib/geonames.ts";
   import type { CommunityLink, CommunityLinkType, LinkPlacement } from "#lib/types.ts";
-  import { Loader2, Trash2, X } from "@lucide/svelte";
+  import { Loader2, Pin, Trash2, X } from "@lucide/svelte";
   import * as m from '#lib/paraglide/messages.js';
 
   type Owner = Pick<UserListItem, "uid" | "name" | "country">;
@@ -27,24 +27,21 @@
     takenUrls?: string[];
     defaultLanguage: string;
     onclose: () => void;
-    onsave: (link: CommunityLink, state: string | null, newOwner: Owner | null, previousUrl: string | null) => Promise<boolean>;
+    onsave: (
+      link: CommunityLink,
+      state: string | null,
+      pinnedCountries: string[] | null,
+      newOwner: Owner | null,
+      previousUrl: string | null,
+    ) => Promise<boolean>;
     ondelete?: (url: string) => void;
   }
   let { link, owner, canEditUrl = true, takenUrls = [], defaultLanguage, onclose, onsave, ondelete }: Props = $props();
 
   const MAX_LANGUAGES = 5;
-  const PLACES: LinkPlacement[] = ["channel", "content", "profile"];
-  const PLACE_LABEL: Record<LinkPlacement, () => string> = {
-    channel: m.community_link_place_channel,
-    content: m.community_link_place_content,
-    profile: m.community_link_place_profile,
-  };
-  const PLACE_HINT: Record<LinkPlacement, () => string> = {
-    channel: m.community_link_place_channel_hint,
-    content: m.community_link_place_content_hint,
-    profile: m.community_link_place_profile_hint,
-  };
   const sortedCountries = getSortedCountries();
+  const countriesByCode = getCountries();
+  const countryName = (code: string) => countriesByCode[code]?.name || code;
   const reference = getCommunityLinkReference();
 
   // Snapshot at open: an SSE frame must not rewrite the form mid-edit.
@@ -52,17 +49,21 @@
   const original = link;
   /* svelte-ignore state_referenced_locally */
   const currentOwner = owner;
-  let type = $state<CommunityLinkType>(original?.type ?? "website");
+  /* svelte-ignore state_referenced_locally */
+  const initialCountry = currentOwner?.country ?? getAuthState().user?.country ?? null;
+  let placement = $state<LinkPlacement>(original ? linkPlacement(original) : "community");
+  let type = $state<CommunityLinkType>(original?.type ?? "discord");
   let url = $state(original?.url ?? "");
   let committedUrl = $state(original?.url ?? "");
   let label = $state(original?.label ?? "");
-  let note = $state(original?.note ?? "");
   // svelte-ignore state_referenced_locally
   let languages = $state<string[]>([...(original?.languages ?? (original ? [] : [defaultLanguage]))]);
   // svelte-ignore state_referenced_locally
-  let country = $state(original?.country ?? currentOwner?.country ?? getAuthState().user?.country ?? "");
-  let placement = $state<LinkPlacement | null>(original ? linkPlacement(original) : null);
-  let choosing = $state(false);
+  let countries = $state<string[]>(
+    original ? [...(original.countries ?? [])] : (initialCountry ? [initialCountry] : [])
+  );
+  // svelte-ignore state_referenced_locally
+  let pinnedCountries = $state<string[]>([...(original?.pinned_countries ?? [])]);
   let newOwner = $state<Owner | null>(null);
   let suggestion = $state("");
   let fetching = $state(false);
@@ -76,34 +77,67 @@
   let holders = $state(new Map<string, Owner>());
 
   const auth = $derived(getAuthState());
-  const ownerCountry = $derived(newOwner?.country ?? currentOwner?.country ?? auth.user?.country ?? null);
+  const actorCountry = $derived(auth.user?.country ?? null);
+  const ownerCountry = $derived(newOwner?.country ?? currentOwner?.country ?? actorCountry);
   const ownerUid = $derived(newOwner?.uid ?? currentOwner?.uid ?? auth.user?.uid);
   const currentModeration = original?.moderation ?? "none";
   let moderation = $state<string>(currentModeration);
   let savedModeration = currentModeration;
+  let savedPins = [...(original?.pinned_countries ?? [])].sort();
+
+  const isCommunity = $derived(placement === "community");
   const isContent = $derived(placement === "content");
-  const isChannel = $derived(placement === "channel");
-  // svelte-ignore state_referenced_locally
-  const pinnedIn = currentModeration === "national" ? original?.country ?? currentOwner?.country ?? null : null;
-  const scope = $derived(isChannel ? country || null : pinnedIn ?? ownerCountry);
-  const canHide = $derived(canModerateLink(auth.user, scope).allowed);
-  const pinOnly = $derived(isContent && !canEditUrl && !canHide);
-  const canPinNational = $derived(
-    isContent && !pinnedIn
-      ? (currentModeration === "none" || canHide) && canPromoteLinkNational(auth.user, auth.user?.country ?? null).allowed
-      : canPromoteLinkNational(auth.user, scope).allowed
+  const isPersonal = $derived(placement === "personal");
+
+  const availableTypes = $derived(
+    isContent ? reference.types.filter(t => reference.media[t] !== null) : reference.types
   );
+
+  const canModerateList = (list: string[]) =>
+    list.length > 0 ? list.some(c => canModerateLink(auth.user, c).allowed) : canModerateLink(auth.user, null).allowed;
+  const canModerateOriginal = $derived(
+    original
+      ? (linkPlacement(original) === "community"
+        ? canModerateList(original.countries ?? [])
+        : canModerateLink(auth.user, currentOwner?.country ?? actorCountry).allowed)
+      : true
+  );
+  const canModerateCurrent = $derived(
+    isCommunity ? canModerateList(countries) : canModerateLink(auth.user, ownerCountry).allowed
+  );
+  const isGlobalModerator = $derived(canModerateLink(auth.user, null).allowed);
   const canPinGlobal = $derived(canPromoteLinkGlobal(auth.user).allowed);
-  const moderationChoices = $derived([
-    ...(canHide || pinOnly ? [{ value: "none", label: m.community_pin_none() }] : []),
-    ...(canPinNational && placement !== "profile" ? [{ value: "national", label: m.community_moderate_promote_national() }] : []),
-    ...(canPinGlobal && placement !== "profile" ? [{ value: "global", label: m.community_moderate_promote_global() }] : []),
-    ...(canHide ? [{ value: "hidden", label: m.community_moderate_hide() }] : []),
+  const pinOnly = $derived(isContent && !canEditUrl && !canModerateOriginal);
+  const canEditCountries = $derived(canEditUrl || isGlobalModerator);
+
+  const canPinOwnCountry = $derived(
+    !isPersonal
+    && !!actorCountry
+    && canPromoteLinkNational(auth.user, actorCountry).allowed
+    && (isContent || countries.includes(actorCountry))
+  );
+  const canPinAny = $derived(
+    !isPersonal && (isGlobalModerator ? (isContent || countries.length > 0) : canPinOwnCountry)
+  );
+  const ownCountryPinned = $derived(!!actorCountry && pinnedCountries.includes(actorCountry));
+  const otherPinned = $derived(pinnedCountries.filter(c => c !== actorCountry));
+
+  const statusChoices = $derived([
+    ...(canModerateCurrent || (canPinGlobal && !isPersonal)
+      ? [{ id: "none", label: m.community_status_normal() }]
+      : []),
+    ...(canPinGlobal && !isPersonal
+      ? [{ id: "global", label: m.community_moderate_promote_global() }]
+      : []),
+    ...(canModerateCurrent
+      ? [{ id: "hidden", label: m.community_moderate_hide() }]
+      : []),
   ]);
+
   const ownerMode = $derived(
     original
-      ? currentOwner && currentOwner.uid !== auth.user?.uid && canModerateLink(auth.user, scope).allowed ? "move" : null
-      : canAddLinkForMember(auth.user, auth.user?.country ?? null).allowed ? "file" : null
+      ? currentOwner && currentOwner.uid !== auth.user?.uid && canModerateOriginal ? "move" : null
+      : canAddLinkForMember(auth.user, actorCountry).allowed ? "file" : null
   );
   const ownerRefused = $derived(
     !original && !!newOwner && newOwner.uid !== auth.user?.uid && !canAddLinkForMember(auth.user, newOwner.country).allowed
@@ -118,23 +152,31 @@
   });
   const nameMissing = $derived(!label.trim() || (label.trim() !== original?.label && reference.bareNames.has(label.trim().toLowerCase())));
   const needsLanguage = $derived(isContent && languages.length === 0);
-  const dropsPin = $derived(!!original?.moderation && original.moderation !== "hidden" && url.trim() !== savedUrl);
-  const showChoice = $derived(choosing || placement === null);
+  const dropsPin = $derived(
+    (original?.moderation === "global" || (original?.pinned_countries?.length ?? 0) > 0) && url.trim() !== savedUrl
+  );
+
+  const sortedCountriesDraft = $derived(isCommunity ? [...countries].sort() : []);
+  const sortedPinsDraft = $derived(
+    moderation !== "none" || isPersonal
+      ? []
+      : isCommunity
+        ? [...pinnedCountries].filter(c => countries.includes(c)).sort()
+        : [...pinnedCountries].sort()
+  );
 
   const draft = $derived<CommunityLink>({
     type,
     url: (autosave ? committedUrl : url).trim(),
     label: label.trim(),
-    note: note.trim(),
-    languages: placement === "profile" ? [] : languages,
-    country: isChannel ? country || null : null,
+    languages: isContent ? languages : [],
+    countries: sortedCountriesDraft,
     placement,
   });
   const valid = $derived(
-    draft.url.startsWith("http") && !urlTaken && !claimedBy && !nameMissing && !!placement &&
-    !needsLanguage && !(isChannel && !country) && !ownerRefused
+    draft.url.startsWith("http") && !urlTaken && !claimedBy && !nameMissing && !needsLanguage && !ownerRefused
   );
-  const signature = $derived(JSON.stringify([draft, moderation]));
+  const signature = $derived(JSON.stringify([draft, moderation, sortedPinsDraft]));
   // svelte-ignore state_referenced_locally
   let savedSignature = $state(signature);
   // svelte-ignore state_referenced_locally
@@ -150,14 +192,17 @@
     clearTimeout(timer);
     chain = chain.then(async () => {
       if (!valid || signature === savedSignature) return true;
-      const sent = { signature, link: draft, moderation };
+      const sent = { signature, link: draft, moderation, pins: sortedPinsDraft };
       saving = true;
-      const ok = await onsave(sent.link, sent.moderation === savedModeration ? null : sent.moderation, null, savedUrl);
+      const stateArg = sent.moderation === savedModeration ? null : sent.moderation;
+      const pinsArg = JSON.stringify(sent.pins) === JSON.stringify(savedPins) ? null : sent.pins;
+      const ok = await onsave(sent.link, stateArg, pinsArg, null, savedUrl);
       saving = false;
       if (ok) {
         savedSignature = sent.signature;
         savedUrl = sent.link.url;
         savedModeration = sent.moderation;
+        savedPins = [...sent.pins];
       }
       return ok;
     });
@@ -174,7 +219,7 @@
 
   async function moveTo(user: Owner) {
     if (!(await flush())) return;
-    if (await onsave(draft, null, user, savedUrl)) onclose();
+    if (await onsave(draft, null, null, user, savedUrl)) onclose();
   }
 
   onMount(async () => {
@@ -185,21 +230,44 @@
     holders = map;
   });
 
+  function onPlacementChange(next: LinkPlacement) {
+    placement = next;
+    if (next === "content" && !reference.media[type]) {
+      type = reference.types.find(t => reference.media[t] !== null) ?? "website";
+    }
+    if (next === "personal") {
+      pinnedCountries = [];
+      if (moderation === "global") moderation = "none";
+    } else if (next === "community") {
+      pinnedCountries = pinnedCountries.filter(c => countries.includes(c));
+    }
+  }
+
   function onUrlChange() {
     const trimmed = url.trim();
     committedUrl = trimmed;
     if (!trimmed.startsWith("http")) return;
     const detected = detectCommunityLink(trimmed);
     if (detected.type) type = detected.type;
-    placement = detected.placement ?? (reference.ask[type] ? null : reference.placement[type]);
-    if (placement === "content" && !reference.media[type]) placement = null;
-    choosing = false;
+    if (detected.placement) {
+      onPlacementChange(detected.placement);
+    } else if (placement === "content" && !reference.media[type]) {
+      onPlacementChange(reference.placement[type]);
+    }
     suggestLabel(trimmed);
   }
 
-  function pickType(value: CommunityLinkType) {
-    type = value;
-    if (placement === "content" && !reference.media[value]) placement = null;
+  function onStatusChange(next: string) {
+    moderation = next;
+    if (next !== "none") pinnedCountries = [];
+    if (autosave) flush();
+  }
+
+  function togglePin(code: string) {
+    pinnedCountries = pinnedCountries.includes(code)
+      ? pinnedCountries.filter(c => c !== code)
+      : [...pinnedCountries, code].sort();
+    if (autosave) flush();
   }
 
   async function suggestLabel(trimmed: string) {
@@ -224,7 +292,9 @@
     touched = true;
     if (!valid) return;
     const filed = newOwner && newOwner.uid !== auth.user?.uid ? newOwner : null;
-    if (await onsave(draft, moderation === currentModeration ? null : moderation, filed, null)) onclose();
+    const stateArg = moderation === currentModeration ? null : moderation;
+    const pinsArg = sortedPinsDraft.length > 0 ? sortedPinsDraft : null;
+    if (await onsave(draft, stateArg, pinsArg, filed, null)) onclose();
   }
 
   const inputClass = "w-full px-3 py-2 border border-line-strong rounded bg-surface-card text-ink-bright focus:ring-2 focus:ring-accent focus:border-transparent";
@@ -259,6 +329,21 @@
     <div class="p-6 space-y-4">
       <fieldset disabled={pinOnly} class="min-w-0 space-y-4 disabled:opacity-50">
         <div>
+          <span class="block text-sm font-medium text-ink-muted mb-1">{m.community_link_kind()}</span>
+          <SegmentedToggle
+            options={[
+              { id: "community" as LinkPlacement, label: m.community_link_kind_community() },
+              { id: "content" as LinkPlacement, label: m.community_link_kind_content() },
+              { id: "personal" as LinkPlacement, label: m.community_link_kind_personal() },
+            ]}
+            active={placement}
+            onchange={onPlacementChange}
+            label={m.community_link_kind()}
+            block
+          />
+        </div>
+
+        <div>
           <label for="link-url" class="block text-sm font-medium text-ink-muted mb-1">{m.community_link_url()}</label>
           <div class="relative">
             <input id="link-url" type="url" bind:value={url} onchange={onUrlChange} disabled={!canEditUrl}
@@ -277,6 +362,15 @@
         </div>
 
         <div>
+          <label for="link-type" class="block text-sm font-medium text-ink-muted mb-1">{m.community_link_type()}</label>
+          <select id="link-type" bind:value={type} class={inputClass}>
+            {#each availableTypes as value (value)}
+              <option {value}>{LABELS[value]}</option>
+            {/each}
+          </select>
+        </div>
+
+        <div>
           <label for="link-label" class="block text-sm font-medium text-ink-muted mb-1">{m.community_link_label()}</label>
           <input id="link-label" type="text" bind:value={label} class={inputClass} />
           {#if suggestion && suggestion !== label}
@@ -290,62 +384,40 @@
           {/if}
         </div>
 
-        <div>
-          <label for="link-note" class="block text-sm font-medium text-ink-muted mb-1">{m.community_link_note()}</label>
-          <input id="link-note" type="text" bind:value={note} maxlength="80" class={inputClass} />
-          <p class="mt-1 text-xs text-ink-faint">{m.community_link_note_hint()}</p>
-        </div>
-
-        {#if showChoice}
-          <div class="space-y-3">
-            <span class="block text-sm font-medium text-ink-muted">{m.community_link_what()}</span>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              {#each PLACES as place}
-                <button type="button" onclick={() => { placement = place; choosing = false; }}
-                  disabled={place === "content" && !reference.media[type]}
-                  aria-pressed={placement === place}
-                  class="min-h-11 px-3 py-2 rounded-lg border text-left transition-colors disabled:opacity-40 {placement === place ? 'border-accent-strong border-2 text-ink-strong' : 'border-line-strong text-ink hover:bg-surface-hover'}">
-                  <span class="block text-sm font-medium">{PLACE_LABEL[place]()}</span>
-                  <span class="block text-xs text-ink-muted">{PLACE_HINT[place]()}</span>
-                </button>
-              {/each}
-            </div>
-            <div>
-              <label for="link-type" class="block text-xs text-ink-muted mb-1">{m.community_link_type()}</label>
-              <select id="link-type" value={type} onchange={(e) => pickType(e.currentTarget.value as CommunityLinkType)} class={inputClass}>
-                {#each reference.types as value}
-                  <option {value}>{LABELS[value]}</option>
-                {/each}
-              </select>
-            </div>
-            {#if touched && !placement}
-              <p class="text-xs text-link">{m.community_link_what()}</p>
-            {/if}
-          </div>
-        {:else if placement}
-          <div class="flex items-center justify-between gap-3 text-sm">
-            <span class="text-ink">
-              <span class="font-medium text-ink-strong">{LABELS[type]} · {PLACE_LABEL[placement]()}</span>
-              <span class="block text-xs text-ink-muted">{PLACE_HINT[placement]()}</span>
-            </span>
-            <button type="button" onclick={() => { choosing = true; }}
-              class="min-h-11 px-3 text-link hover:text-link-soft transition-colors">{m.community_link_place_change()}</button>
-          </div>
-        {/if}
-
-        {#if isChannel}
+        {#if isCommunity}
           <div>
-            <label for="link-country" class="block text-sm font-medium text-ink-muted mb-1">{m.common_country()}</label>
-            <select id="link-country" bind:value={country} class={inputClass}>
-              <option value="" disabled>{m.user_country_placeholder()}</option>
-              {#each sortedCountries as option}
-                <option value={option.iso_code}>{option.name} {getCountryFlag(option.iso_code)}</option>
+            <span class="block text-sm font-medium text-ink-muted mb-1">{m.community_link_countries()}</span>
+            <div class="flex flex-wrap items-center gap-1.5">
+              {#each countries as code (code)}
+                <span class="inline-flex items-center gap-1 pl-2 {canEditCountries ? 'pr-1' : 'pr-2'} py-1 rounded-full bg-surface-hover text-ink-bright text-xs">
+                  <span aria-hidden="true">{getCountryFlag(code)}</span> {countryName(code)}
+                  {#if canEditCountries}
+                    <button type="button" aria-label={m.community_link_remove_country({ country: countryName(code) })}
+                      onclick={() => {
+                        countries = countries.filter(c => c !== code);
+                        pinnedCountries = pinnedCountries.filter(c => c !== code);
+                      }}
+                      class="grid place-items-center w-6 h-6 -m-1 rounded-full text-ink-faint hover:text-link cursor-pointer">
+                      <X class="w-3.5 h-3.5" />
+                    </button>
+                  {/if}
+                </span>
               {/each}
-            </select>
-            {#if touched && !country}
-              <p class="mt-1 text-xs text-link">{m.community_link_country_required()}</p>
-            {/if}
-            <p class="mt-1 text-xs text-ink-faint">{m.community_link_country_hint()}</p>
+              {#if canEditCountries}
+                <select value="" aria-label={m.community_link_add_country()}
+                  onchange={(e) => {
+                    const c = e.currentTarget.value; e.currentTarget.value = "";
+                    if (c && !countries.includes(c)) countries = [...countries, c].sort();
+                  }}
+                  class="px-2 py-1.5 border border-line-strong rounded bg-surface-card text-ink-muted text-xs">
+                  <option value="" disabled selected>+ {m.community_link_add_country()}</option>
+                  {#each sortedCountries.filter(o => !countries.includes(o.iso_code)) as option (option.iso_code)}
+                    <option value={option.iso_code}>{option.name} {getCountryFlag(option.iso_code)}</option>
+                  {/each}
+                </select>
+              {/if}
+            </div>
+            <p class="mt-1 text-xs text-ink-faint">{m.community_link_countries_hint()}</p>
           </div>
         {:else if isContent}
           <div>
@@ -369,7 +441,7 @@
                   }}
                   class="px-2 py-1.5 border border-line-strong rounded bg-surface-card text-ink-muted text-xs">
                   <option value="" disabled selected>+ {m.profile_add_language()}</option>
-                  {#each LANGUAGES.filter(l => !languages.includes(l.value)) as language}
+                  {#each LANGUAGES.filter(l => !languages.includes(l.value)) as language (language.value)}
                     <option value={language.value}>{language.label}</option>
                   {/each}
                 </select>
@@ -403,15 +475,76 @@
         </div>
       {/if}
 
-      {#if moderationChoices.length > 1}
+      {#if statusChoices.length > 1}
         <div>
-          <span class="block text-sm font-medium text-ink-muted mb-1">{m.community_card_pinned()}</span>
+          <span class="block text-sm font-medium text-ink-muted mb-1">{m.community_status_label()}</span>
           <SegmentedToggle
-            options={moderationChoices.map(choice => ({ id: choice.value, label: choice.label }))}
-            bind:active={moderation}
-            onchange={() => { if (autosave) flush(); }}
-            label={m.community_card_pinned()}
+            options={statusChoices}
+            active={moderation}
+            onchange={onStatusChange}
+            label={m.community_status_label()}
           />
+        </div>
+      {/if}
+
+      {#if moderation === "none" && canPinAny}
+        <div>
+          <span class="block text-sm font-medium text-ink-muted mb-1">{m.community_pinned_in()}</span>
+          {#if isGlobalModerator}
+            {#if isCommunity}
+              <div class="flex flex-wrap gap-2">
+                {#each countries as code (code)}
+                  {@const active = pinnedCountries.includes(code)}
+                  <button type="button" onclick={() => togglePin(code)} aria-pressed={active}
+                    class="inline-flex items-center gap-1.5 px-3 min-h-11 rounded-full text-sm font-medium transition-colors {active ? 'bg-accent-strong text-white' : 'bg-surface-hover text-ink hover:bg-surface-active'}">
+                    <Pin class="w-3.5 h-3.5" aria-hidden="true" />
+                    <span aria-hidden="true">{getCountryFlag(code)}</span> {countryName(code)}
+                  </button>
+                {/each}
+              </div>
+            {:else}
+              <div class="flex flex-wrap items-center gap-1.5">
+                {#each pinnedCountries as code (code)}
+                  <span class="inline-flex items-center gap-1 pl-2 pr-1 py-1 rounded-full bg-surface-hover text-ink-bright text-xs">
+                    <span aria-hidden="true">{getCountryFlag(code)}</span> {countryName(code)}
+                    <button type="button" aria-label={m.community_link_remove_country({ country: countryName(code) })}
+                      onclick={() => togglePin(code)}
+                      class="grid place-items-center w-6 h-6 -m-1 rounded-full text-ink-faint hover:text-link cursor-pointer">
+                      <X class="w-3.5 h-3.5" />
+                    </button>
+                  </span>
+                {/each}
+                <select value="" aria-label={m.community_link_add_country()}
+                  onchange={(e) => {
+                    const c = e.currentTarget.value; e.currentTarget.value = "";
+                    if (c && !pinnedCountries.includes(c)) togglePin(c);
+                  }}
+                  class="px-2 py-1.5 border border-line-strong rounded bg-surface-card text-ink-muted text-xs">
+                  <option value="" disabled selected>+ {m.community_link_add_country()}</option>
+                  {#each sortedCountries.filter(o => !pinnedCountries.includes(o.iso_code)) as option (option.iso_code)}
+                    <option value={option.iso_code}>{option.name} {getCountryFlag(option.iso_code)}</option>
+                  {/each}
+                </select>
+              </div>
+            {/if}
+          {:else if actorCountry}
+            <SegmentedToggle
+              options={[
+                { id: "off", label: m.community_pin_none() },
+                { id: "on", label: m.community_pin_in({ country: countryName(actorCountry) }) },
+              ]}
+              active={ownCountryPinned ? "on" : "off"}
+              onchange={(v) => {
+                if ((v === "on") !== ownCountryPinned) togglePin(actorCountry);
+              }}
+              label={m.community_pinned_in()}
+            />
+            {#if otherPinned.length > 0}
+              <p class="mt-1 text-xs text-ink-faint">
+                {m.community_pinned_also({ countries: otherPinned.map(c => `${getCountryFlag(c)} ${countryName(c)}`).join(", ") })}
+              </p>
+            {/if}
+          {/if}
         </div>
       {/if}
 

@@ -19,19 +19,19 @@ export type CommunityLinkType = "discord" | "telegram" | "whatsapp" | "forum" | 
 
 // Placement and media come from engine/src/community.rs — read them at runtime
 // via getCommunityLinkReference() in #lib/engine.ts.
-export type LinkPlacement = "channel" | "content" | "profile";
-export type LinkMedia = "watch" | "read" | "social";
+export type LinkPlacement = "community" | "content" | "personal";
+export type LinkMedia = "read" | "watch";
 
-export type LinkModeration = "hidden" | "national" | "global";
+export type LinkModeration = "hidden" | "global";
 
 export interface CommunityLink {
   type: CommunityLinkType;
   url: string;
   label: string;
-  note?: string;
   thumbnail?: string | null;
-  languages?: string[]; // ISO 639-1 codes; empty/absent = shows under every filter
-  country?: string | null; // a channel's served country, a content link's pinning one; absent = the owner's
+  languages?: string[]; // ISO 639-1 codes; content links only
+  countries?: string[]; // ISO 3166-1 alpha-2 codes; empty = worldwide/online for community links
+  pinned_countries?: string[]; // ISO 3166-1 alpha-2 codes where this link is nationally pinned
   moderation?: LinkModeration | null;
   placement?: LinkPlacement | null; // absent = the type's default, see linkPlacement() in #lib/engine.ts
   unreachable_since?: string | null;

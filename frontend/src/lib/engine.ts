@@ -318,7 +318,6 @@ export interface CommunityLinkReference {
   mediaKinds: LinkMedia[];
   placement: Record<CommunityLinkType, LinkPlacement>;
   media: Record<CommunityLinkType, LinkMedia | null>;
-  ask: Record<CommunityLinkType, boolean>;
   bareNames: Set<string>;
 }
 
@@ -334,7 +333,6 @@ export function getCommunityLinkReference(): CommunityLinkReference {
     mediaKinds: raw.media_kinds,
     placement: byType<LinkPlacement>("placement"),
     media: byType<LinkMedia | null>("media"),
-    ask: byType<boolean>("ask"),
     bareNames: new Set(raw.bare_names),
   };
   return communityLinkReference;

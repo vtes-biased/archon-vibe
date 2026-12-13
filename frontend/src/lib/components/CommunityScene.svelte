@@ -1,14 +1,15 @@
 <script lang="ts">
   import CommunityLinkTile from "./CommunityLinkTile.svelte";
   import ContactChannels from "./ContactChannels.svelte";
-  import { getCountryFlag, loadCities } from "#lib/geonames.ts";
+  import { getCountries, getCountryFlag, loadCities } from "#lib/geonames.ts";
   import type { CommunityLink } from "#lib/types.ts";
   import type { UserListItem } from "#lib/db.ts";
-  import { ChevronRight, EyeOff, Pin, Unlink } from "@lucide/svelte";
+  import { ChevronRight, EyeOff, Globe, Pin, Search, Unlink } from "@lucide/svelte";
   import * as m from '#lib/paraglide/messages.js';
 
   interface LinkEntry { user: UserListItem; link: CommunityLink }
   interface City { key: string; name: string; princes: UserListItem[] }
+  interface CountryOption { code: string; name: string }
 
   interface Props {
     code: string;
@@ -24,21 +25,26 @@
     showOfficials: boolean;
     canCurate: boolean;
     curating: boolean;
+    knownCountries?: CountryOption[];
+    topCountries?: string[];
+    ownCountry?: string | null;
     canEdit: (entry: LinkEntry) => boolean;
     onEdit: (entry: LinkEntry) => void;
     onPin: (entry: LinkEntry) => void;
     onUnhide: (entry: LinkEntry) => void;
-    onBack: () => void;
+    onSelectScene?: (code: string) => void;
     onCurate: () => void;
   }
   let {
     code, name, pinned, groups, hidden, officials, suggestions, reader, readerLeads, visiting,
-    showOfficials, canCurate, curating, canEdit, onEdit, onPin, onUnhide, onBack, onCurate,
+    showOfficials, canCurate, curating, knownCountries = [], topCountries = [], ownCountry = null,
+    canEdit, onEdit, onPin, onUnhide, onSelectScene, onCurate,
   }: Props = $props();
 
   const NEAR_KM = 100;
   const SHOWN_LINKS = 4;
   const SHOWN_CITIES = 3;
+  const countries = getCountries();
   const since = (iso: string) =>
     new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
@@ -46,7 +52,10 @@
   let allCities = $state(false);
   let chosen = $state<string | null>(null);
   let nearest = $state<string | null>(null);
+  let switching = $state(false);
+  let searchQuery = $state("");
 
+  const isWorldwide = $derived(code === "worldwide");
   const others = $derived(officials.filter(o => o.uid !== reader?.uid));
   const coordinators = $derived(others.filter(o => o.roles?.includes("NC")));
   const princes = $derived(others.filter(o => o.roles?.includes("Prince")));
@@ -69,12 +78,36 @@
   );
   const leads = $derived(leadCity ? leadCity.princes : coordinators.slice(0, 1));
   const otherCities = $derived(cities.filter(c => c.key !== leadCity?.key));
+  const pinnedKeys = $derived(new Set(pinned.map(e => e.user.uid + e.link.url)));
   const links = $derived([...pinned, ...groups]);
+
+  const searchMatches = $derived.by(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return [];
+    const results: CountryOption[] = [];
+    const worldName = m.community_worldwide();
+    if (worldName.toLowerCase().includes(query) || "worldwide".includes(query)) {
+      results.push({ code: "worldwide", name: worldName });
+    }
+    for (const c of knownCountries) {
+      if (c.name.toLowerCase().includes(query) || c.code.toLowerCase().includes(query)) {
+        results.push(c);
+        if (results.length >= 9) break;
+      }
+    }
+    return results;
+  });
+
+  function pickScene(target: string) {
+    switching = false;
+    searchQuery = "";
+    onSelectScene?.(target);
+  }
 
   $effect(() => {
     const home = reader?.city_geoname_id;
     const candidates = princes.filter(p => p.city_geoname_id);
-    if (!local || !home || candidates.length === 0) { nearest = null; return; }
+    if (isWorldwide || !local || !home || candidates.length === 0) { nearest = null; return; }
     let cancelled = false;
     loadCities().then((cities) => {
       if (cancelled) return;
@@ -127,14 +160,25 @@
 {/snippet}
 
 <section class="@container mb-8" aria-label={name}>
-  <div class="flex items-center justify-between gap-3 mb-3">
-    <h2 class="text-lg font-medium text-ink-strong">
-      <span aria-hidden="true">{getCountryFlag(code)}</span> {name}
-    </h2>
-    <div class="flex items-center gap-1">
-      {#if visiting && reader?.country}
-        <button type="button" onclick={onBack} class="min-h-11 px-3 text-sm text-link hover:text-link-soft">{m.community_scene_back()}</button>
+  <div class="flex items-center justify-between gap-2 mb-3">
+    <div class="flex items-center gap-2 min-w-0">
+      <h2 class="text-lg font-medium text-ink-strong truncate">
+        {#if isWorldwide}
+          <Globe class="inline w-5 h-5 -mt-0.5 mr-1 text-ink-muted" aria-hidden="true" />{name}
+        {:else}
+          <span aria-hidden="true">{getCountryFlag(code)}</span> {name}
+        {/if}
+      </h2>
+      {#if onSelectScene}
+        <button type="button" onclick={() => { switching = !switching; searchQuery = ""; }}
+          aria-expanded={switching} aria-label={m.community_switch_country()}
+          class="inline-flex items-center gap-1.5 min-h-11 px-3 shrink-0 rounded-full text-sm text-ink-muted hover:text-ink-strong hover:bg-surface-hover transition-colors">
+          <Search class="w-4 h-4" />
+          <span class="hidden sm:inline">{m.community_switch_country()}</span>
+        </button>
       {/if}
+    </div>
+    <div class="flex items-center gap-1 shrink-0">
       {#if canCurate}
         <button type="button" onclick={onCurate} aria-pressed={curating}
           class="min-h-11 px-3 rounded-full text-sm font-medium transition-colors {curating ? 'bg-accent-strong text-white' : 'text-link hover:bg-surface-hover'}">
@@ -144,7 +188,64 @@
     </div>
   </div>
 
-  {#if showOfficials && leads.length > 0}
+  {#if switching && onSelectScene}
+    <div class="mb-4 p-3 rounded-lg border border-line bg-surface-card space-y-3">
+      <div class="relative">
+        <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-faint" />
+        <!-- svelte-ignore a11y_autofocus -->
+        <input
+          type="text"
+          bind:value={searchQuery}
+          autofocus
+          placeholder={m.community_search_countries()}
+          class="w-full pl-9 pr-3 min-h-11 border border-line-strong rounded-lg bg-surface text-ink-bright text-sm focus:ring-2 focus:ring-accent focus:border-transparent"
+        />
+      </div>
+      {#if searchQuery.trim()}
+        {#if searchMatches.length > 0}
+          <div class="border border-line rounded-lg divide-y divide-line max-h-60 overflow-auto">
+            {#each searchMatches as match (match.code)}
+              <button
+                type="button"
+                onclick={() => pickScene(match.code)}
+                class="w-full flex items-center gap-2 px-3 min-h-11 text-left text-sm text-ink-bright hover:bg-surface-muted transition-colors"
+              >
+                {#if match.code === "worldwide"}
+                  <Globe class="w-4 h-4 text-ink-muted shrink-0" aria-hidden="true" />
+                {:else}
+                  <span aria-hidden="true">{getCountryFlag(match.code)}</span>
+                {/if}
+                <span>{match.name}</span>
+              </button>
+            {/each}
+          </div>
+        {:else}
+          <p class="text-sm text-ink-muted px-1">{m.community_no_countries_match()}</p>
+        {/if}
+      {:else}
+        <div class="flex flex-wrap items-center gap-2">
+          {#if ownCountry && code !== ownCountry}
+            <button type="button" onclick={() => pickScene(ownCountry)}
+              class="inline-flex items-center gap-1.5 px-3 min-h-11 rounded-full text-sm font-medium border border-accent-soft-border bg-accent-soft/30 text-link hover:bg-accent-soft/50 transition-colors">
+              <span aria-hidden="true">{getCountryFlag(ownCountry)}</span> {countries[ownCountry]?.name || ownCountry}
+            </button>
+          {/if}
+          {#if !isWorldwide}
+            <button type="button" onclick={() => pickScene("worldwide")} class="inline-flex items-center gap-1.5 {chip}">
+              <Globe class="w-4 h-4 text-ink-muted" aria-hidden="true" /> {m.community_worldwide()}
+            </button>
+          {/if}
+          {#each topCountries as top (top)}
+            <button type="button" onclick={() => pickScene(top)} class={chip}>
+              <span aria-hidden="true">{getCountryFlag(top)}</span> {countries[top]?.name || top}
+            </button>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  {/if}
+
+  {#if !isWorldwide && showOfficials && leads.length > 0}
     <div class="rounded-lg border border-line bg-surface-card p-4 mb-3">
       {#if local && !cityKnown && princes.length > 0}
         <div class="flex items-center justify-between gap-3 mb-3 p-3 rounded border text-sm banner-info">
@@ -164,7 +265,7 @@
     </div>
   {/if}
 
-  {#if canCurate && curating && pinned.length === 0 && suggestions.length > 0}
+  {#if !isWorldwide && canCurate && curating && pinned.length === 0 && suggestions.length > 0}
     <div class="rounded-lg border border-dashed border-line-strong p-4 mb-3">
       <p class="text-sm font-medium text-ink-strong">{m.community_curate_empty_title({ country: name })}</p>
       <p class="text-sm text-ink-muted mb-3">{m.community_curate_empty_hint()}</p>
@@ -189,6 +290,7 @@
     <div class="grid grid-cols-1 @sm:grid-cols-2 @3xl:grid-cols-3 gap-2">
       {#each (allLinks ? links : links.slice(0, SHOWN_LINKS)) as entry (entry.user.uid + entry.link.url)}
         <CommunityLinkTile link={entry.link} ownerName={entry.user.name}
+          pinned={pinnedKeys.has(entry.user.uid + entry.link.url)}
           onEdit={canEdit(entry) ? () => onEdit(entry) : undefined} />
       {/each}
     </div>
@@ -199,7 +301,7 @@
     {/if}
   {/if}
 
-  {#if links.length === 0 && !(showOfficials && leads.length > 0) && !(curating && suggestions.length > 0)}
+  {#if links.length === 0 && (isWorldwide || !(showOfficials && leads.length > 0)) && !(curating && suggestions.length > 0)}
     <p class="text-sm text-ink-muted">{m.community_scene_empty({ country: name })}</p>
   {/if}
 
@@ -232,7 +334,7 @@
     </div>
   {/if}
 
-  {#if showOfficials && otherCities.length > 0}
+  {#if !isWorldwide && showOfficials && otherCities.length > 0}
     <div class="flex flex-wrap items-center gap-2 mt-4">
       <span class="w-full text-sm text-ink-muted">{m.community_other_cities({ country: name })}</span>
       {#each (allCities ? otherCities : otherCities.slice(0, SHOWN_CITIES)) as city (city.key)}

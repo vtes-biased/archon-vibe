@@ -10,15 +10,15 @@
     ownerName: string;
     detail?: string;
     cover?: boolean;
+    pinned?: boolean;
     onEdit?: () => void;
   }
-  let { link, ownerName, detail, cover = false, onEdit }: Props = $props();
+  let { link, ownerName, detail, cover = false, pinned = false, onEdit }: Props = $props();
 
   const name = $derived(
     link.label || m.community_link_owner_label({ name: ownerName, platform: LABELS[link.type] })
   );
-  const second = $derived(detail ?? (link.note || LABELS[link.type]));
-  const pinned = $derived(link.moderation === "national");
+  const second = $derived(detail ?? LABELS[link.type]);
   let broken = $state(false);
   const image = $derived(broken ? null : link.thumbnail ?? null);
 </script>

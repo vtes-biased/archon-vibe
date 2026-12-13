@@ -279,14 +279,13 @@
 
 <ExampleBox>
   <div class="max-w-md">
-    <h3 class="text-lg font-medium text-ink-strong mb-3">{m.community_start_here()}</h3>
-    <div class="mb-6">
-      <CommunityLinkTile ownerName="VEKN" link={{ type: "discord", url: "https://discord.gg/vtes", label: "VTES Discord", note: "The main community hangout", moderation: "global" }} />
+    <div class="rounded-xl border border-accent-soft-border bg-accent-soft/25 p-3 mb-6">
+      <CommunityLinkTile ownerName="VEKN" link={{ type: "discord", url: "https://discord.gg/vtes", label: "VTES Discord", placement: "community", countries: [], moderation: "global" }} />
     </div>
     <CommunityScene
       code="FR"
       name="France"
-      pinned={[{ user: GUIDE_NC, link: { type: "discord", url: "https://discord.gg/vtes-france", label: "VTES France", moderation: "national" } }]}
+      pinned={[{ user: GUIDE_NC, link: { type: "discord", url: "https://discord.gg/vtes-france", label: "VTES France", placement: "community", countries: ["FR"], pinned_countries: ["FR"] } }]}
       groups={[]}
       hidden={[]}
       officials={[GUIDE_NC]}
@@ -301,7 +300,6 @@
       onEdit={() => {}}
       onPin={() => {}}
       onUnhide={() => {}}
-      onBack={() => {}}
       onCurate={() => {}}
     />
   </div>

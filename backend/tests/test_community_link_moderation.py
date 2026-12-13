@@ -8,8 +8,8 @@ internationally, a non-official slipping through) would silently push
 unauthorized content into the public projection seen by the whole community.
 The matrix below pins each authorized/forbidden cell at the HTTP interface,
 so a behavior-preserving refactor of the route's `match` block stays green
-while any loosening of the policy turns it red. The one cross-country promotion
-allowed is an NC pinning an unpinned content link into their own card.
+while any loosening of the policy turns it red. Any NC may also pin or unpin
+a non-hidden content link in their own country's scene independently.
 """
 
 from datetime import UTC, datetime
@@ -34,7 +34,14 @@ async def _insert_user(roles: list[Role], country: str = "FR", **kwargs) -> User
         roles=roles,
         community_links=kwargs.pop(
             "community_links",
-            [CommunityLink(type="discord", url=LINK_URL, label="VTES")],
+            [
+                CommunityLink(
+                    type="discord",
+                    url=LINK_URL,
+                    label="VTES",
+                    countries=[country] if country else [],
+                )
+            ],
         ),
         **kwargs,
     )
@@ -42,42 +49,45 @@ async def _insert_user(roles: list[Role], country: str = "FR", **kwargs) -> User
     return user
 
 
-# (moderator_roles, state, target_country, expected_status)
+# (moderator_roles, payload, target_country, expected_status)
 # moderator is always FR; target_country flips the same-country dimension.
 MATRIX = [
     # --- non-official is locked out of every action ---
-    ([], "hidden", "FR", 403),
-    ([Role.JUDGE], "hidden", "FR", 403),
+    ([], {"state": "hidden"}, "FR", 403),
+    ([Role.JUDGE], {"state": "hidden"}, "FR", 403),
     # --- hide/clear: IC anywhere, NC same-country only; never a Prince ---
-    ([Role.IC], "hidden", "FR", 200),
-    ([Role.IC], "hidden", "US", 200),
-    ([Role.NC], "hidden", "FR", 200),
-    ([Role.NC], "hidden", "US", 403),
-    ([Role.PRINCE], "none", "FR", 403),
-    ([Role.PRINCE], "none", "US", 403),
+    ([Role.IC], {"state": "hidden"}, "FR", 200),
+    ([Role.IC], {"state": "hidden"}, "US", 200),
+    ([Role.NC], {"state": "hidden"}, "FR", 200),
+    ([Role.NC], {"state": "hidden"}, "US", 403),
+    ([Role.PRINCE], {"state": "none"}, "FR", 403),
+    ([Role.PRINCE], {"state": "none"}, "US", 403),
+    # --- worldwide community link: IC only ---
+    ([Role.IC], {"state": "hidden"}, "", 200),
+    ([Role.NC], {"state": "hidden"}, "", 403),
     # --- promote_national: IC anywhere, NC same-country; NOT Prince ---
-    ([Role.IC], "national", "US", 200),
-    ([Role.NC], "national", "FR", 200),
-    ([Role.NC], "national", "US", 403),
-    ([Role.PRINCE], "national", "FR", 403),
+    ([Role.IC], {"pinned_countries": ["US"]}, "US", 200),
+    ([Role.NC], {"pinned_countries": ["FR"]}, "FR", 200),
+    ([Role.NC], {"pinned_countries": ["US"]}, "US", 403),
+    ([Role.PRINCE], {"pinned_countries": ["FR"]}, "FR", 403),
     # --- promote_global: IC only ---
-    ([Role.IC], "global", "FR", 200),
-    ([Role.NC], "global", "FR", 403),
-    ([Role.PRINCE], "global", "FR", 403),
+    ([Role.IC], {"state": "global"}, "FR", 200),
+    ([Role.NC], {"state": "global"}, "FR", 403),
+    ([Role.PRINCE], {"state": "global"}, "FR", 403),
 ]
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("roles,state,target_country,expected", MATRIX)
+@pytest.mark.parametrize("roles,payload,target_country,expected", MATRIX)
 async def test_moderation_permission_matrix(
-    test_client: AsyncClient, test_db, roles, state, target_country, expected
+    test_client: AsyncClient, test_db, roles, payload, target_country, expected
 ):
     moderator = await _insert_user(roles=roles, country="FR", vekn_id=None)
     target = await _insert_user(roles=[], country=target_country)
 
     response = await test_client.patch(
         f"/api/users/{target.uid}/community-link-moderation",
-        json={"url": LINK_URL, "state": state},
+        json={"url": LINK_URL, **payload},
         headers=make_auth_header(moderator.uid),
     )
     assert response.status_code == expected
@@ -85,8 +95,8 @@ async def test_moderation_permission_matrix(
 
 @pytest.mark.asyncio
 async def test_promote_persists_scope(test_client: AsyncClient, test_db):
-    """A successful promote stores the one moderation value the frontend filter
-    consumes — national for the country's NC, global for IC."""
+    """A national pin lives per country in `pinned_countries`; a global pin
+    lives in `moderation`."""
     nc = await _insert_user(roles=[Role.NC], country="FR")
     ic = await _insert_user(roles=[Role.IC], country="FR")
     target_nat = await _insert_user(roles=[], country="FR")
@@ -94,12 +104,13 @@ async def test_promote_persists_scope(test_client: AsyncClient, test_db):
 
     r1 = await test_client.patch(
         f"/api/users/{target_nat.uid}/community-link-moderation",
-        json={"url": LINK_URL, "state": "national"},
+        json={"url": LINK_URL, "pinned_countries": ["FR"]},
         headers=make_auth_header(nc.uid),
     )
     assert r1.status_code == 200
     stored = await db.get_user_by_uid(target_nat.uid)
-    assert stored.community_links[0].moderation == "national"
+    assert stored.community_links[0].pinned_countries == ["FR"]
+    assert stored.community_links[0].moderation is None
 
     r2 = await test_client.patch(
         f"/api/users/{target_intl.uid}/community-link-moderation",
@@ -109,6 +120,90 @@ async def test_promote_persists_scope(test_client: AsyncClient, test_db):
     assert r2.status_code == 200
     stored = await db.get_user_by_uid(target_intl.uid)
     assert stored.community_links[0].moderation == "global"
+    assert stored.community_links[0].pinned_countries == []
+
+
+@pytest.mark.asyncio
+async def test_multi_country_community_link_pins_are_per_country(
+    test_client: AsyncClient, test_db
+):
+    """Each listed country's NC may pin/unpin only their own country without
+    disturbing the others."""
+    owner = await _insert_user(
+        roles=[],
+        country="FR",
+        community_links=[
+            CommunityLink(
+                type="discord",
+                url=LINK_URL,
+                label="Francophonie",
+                countries=["BE", "FR"],
+            )
+        ],
+    )
+    fr_nc = await _insert_user(roles=[Role.NC], country="FR", community_links=[])
+    be_nc = await _insert_user(roles=[Role.NC], country="BE", community_links=[])
+    us_nc = await _insert_user(roles=[Role.NC], country="US", community_links=[])
+    endpoint = f"/api/users/{owner.uid}/community-link-moderation"
+
+    assert (
+        await test_client.patch(
+            endpoint,
+            json={"url": LINK_URL, "pinned_countries": ["FR"]},
+            headers=make_auth_header(fr_nc.uid),
+        )
+    ).status_code == 200
+    assert (
+        await test_client.patch(
+            endpoint,
+            json={"url": LINK_URL, "pinned_countries": ["BE", "FR"]},
+            headers=make_auth_header(be_nc.uid),
+        )
+    ).status_code == 200
+    stored = (await db.get_user_by_uid(owner.uid)).community_links[0]
+    assert stored.pinned_countries == ["BE", "FR"]
+
+    assert (
+        await test_client.patch(
+            endpoint,
+            json={"url": LINK_URL, "pinned_countries": ["FR"]},
+            headers=make_auth_header(fr_nc.uid),
+        )
+    ).status_code == 403
+    assert (
+        await test_client.patch(
+            endpoint,
+            json={"url": LINK_URL, "countries": ["FR"]},
+            headers=make_auth_header(fr_nc.uid),
+        )
+    ).status_code == 403
+    assert (
+        await test_client.patch(
+            endpoint,
+            json={"url": LINK_URL, "state": "hidden"},
+            headers=make_auth_header(us_nc.uid),
+        )
+    ).status_code == 403
+
+    assert (
+        await test_client.patch(
+            endpoint,
+            json={"url": LINK_URL, "pinned_countries": ["BE"]},
+            headers=make_auth_header(fr_nc.uid),
+        )
+    ).status_code == 200
+    stored = (await db.get_user_by_uid(owner.uid)).community_links[0]
+    assert stored.pinned_countries == ["BE"]
+
+    assert (
+        await test_client.patch(
+            endpoint,
+            json={"url": LINK_URL, "state": "hidden", "pinned_countries": []},
+            headers=make_auth_header(fr_nc.uid),
+        )
+    ).status_code == 200
+    stored = (await db.get_user_by_uid(owner.uid)).community_links[0]
+    assert (stored.moderation, stored.pinned_countries) == ("hidden", [])
 
 
 @pytest.mark.asyncio
@@ -136,8 +231,8 @@ async def test_any_nc_pins_unpinned_content_into_their_own_card(
         CommunityLink(type="youtube", url=url, label="VTES", languages=["pt"])
     ]
     await db.save_user(owner)
-    fr_nc = await _insert_user(roles=[Role.NC], country="FR")
-    us_nc = await _insert_user(roles=[Role.NC], country="US")
+    fr_nc = await _insert_user(roles=[Role.NC], country="FR", community_links=[])
+    us_nc = await _insert_user(roles=[Role.NC], country="US", community_links=[])
     endpoint = f"/api/users/{owner.uid}/community-link-moderation"
 
     async def send(actor: User, **body) -> int:
@@ -147,15 +242,15 @@ async def test_any_nc_pins_unpinned_content_into_their_own_card(
         return response.status_code
 
     assert await send(fr_nc, state="hidden") == 403
-    assert await send(fr_nc, state="national", label="Renamed") == 403
-    assert await send(fr_nc, state="national") == 200
+    assert await send(fr_nc, pinned_countries=["FR"], label="Renamed") == 403
+    assert await send(fr_nc, pinned_countries=["FR"]) == 200
+    assert await send(us_nc, pinned_countries=["FR", "US"]) == 200
     stored = (await db.get_user_by_uid(owner.uid)).community_links[0]
-    assert (stored.moderation, stored.country) == ("national", "FR")
+    assert stored.pinned_countries == ["FR", "US"]
 
-    assert await send(us_nc, state="national") == 403
-    assert await send(fr_nc, state="none") == 200
+    assert await send(fr_nc, pinned_countries=["US"]) == 200
     stored = (await db.get_user_by_uid(owner.uid)).community_links[0]
-    assert (stored.moderation, stored.country) == (None, None)
+    assert stored.pinned_countries == ["US"]
 
 
 @pytest.mark.asyncio
@@ -166,7 +261,7 @@ async def test_nc_moves_a_link_to_another_member(test_client: AsyncClient, test_
     prince = await _insert_user(roles=[Role.PRINCE], community_links=[])
     target = await _insert_user(roles=[], vekn_id="2000001")
     receiver = await _insert_user(roles=[], vekn_id="2000002", community_links=[])
-    move = {"url": LINK_URL, "state": "national", "owner_uid": receiver.uid}
+    move = {"url": LINK_URL, "pinned_countries": ["FR"], "owner_uid": receiver.uid}
 
     response = await test_client.patch(
         f"/api/users/{target.uid}/community-link-moderation",
@@ -183,7 +278,7 @@ async def test_nc_moves_a_link_to_another_member(test_client: AsyncClient, test_
     assert response.status_code == 200
     assert (await db.get_user_by_uid(target.uid)).community_links == []
     [moved] = (await db.get_user_by_uid(receiver.uid)).community_links
-    assert (moved.url, moved.moderation) == (LINK_URL, "national")
+    assert (moved.url, moved.pinned_countries) == (LINK_URL, ["FR"])
 
 
 @pytest.mark.asyncio
@@ -197,7 +292,11 @@ async def test_moving_a_duplicate_to_its_other_holder_settles_it(
         vekn_id="2000002",
         community_links=[
             CommunityLink(
-                type="discord", url=LINK_URL + "/", label="Kept", moderation="national"
+                type="discord",
+                url=LINK_URL + "/",
+                label="Kept",
+                countries=["FR"],
+                pinned_countries=["FR"],
             )
         ],
     )
@@ -209,7 +308,7 @@ async def test_moving_a_duplicate_to_its_other_holder_settles_it(
     assert response.status_code == 200
     assert (await db.get_user_by_uid(target.uid)).community_links == []
     [kept] = (await db.get_user_by_uid(keeper.uid)).community_links
-    assert (kept.label, kept.moderation) == ("Kept", "national")
+    assert (kept.label, kept.pinned_countries) == ("Kept", ["FR"])
 
 
 @pytest.mark.asyncio
@@ -260,7 +359,17 @@ async def test_a_hide_outlives_its_owner_removing_and_re_adding_the_link(
     async with db.get_connection() as conn:
         await conn.execute("DELETE FROM hidden_links")
 
-    for links in ([], [{"type": "discord", "url": LINK_URL + "/", "label": "VTES"}]):
+    for links in (
+        [],
+        [
+            {
+                "type": "discord",
+                "url": LINK_URL + "/",
+                "label": "VTES",
+                "countries": ["FR"],
+            }
+        ],
+    ):
         response = await test_client.patch(
             "/auth/me",
             json={"community_links": links},
@@ -281,7 +390,14 @@ async def test_a_hide_outlives_its_owner_removing_and_re_adding_the_link(
     response = await test_client.patch(
         "/auth/me",
         json={
-            "community_links": [{"type": "discord", "url": LINK_URL, "label": "VTES"}]
+            "community_links": [
+                {
+                    "type": "discord",
+                    "url": LINK_URL,
+                    "label": "VTES",
+                    "countries": ["FR"],
+                }
+            ]
         },
         headers=make_auth_header(owner.uid),
     )

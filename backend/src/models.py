@@ -128,9 +128,9 @@ class CommunityLinkType(StrEnum):
 
 
 class LinkPlacement(StrEnum):
-    CHANNEL = "channel"
+    COMMUNITY = "community"
     CONTENT = "content"
-    PROFILE = "profile"
+    PERSONAL = "personal"
 
 
 _LINK_REFERENCE = json.loads(PyEngine().community_link_reference())
@@ -151,7 +151,6 @@ LINK_BARE_NAMES: frozenset[str] = frozenset(_LINK_REFERENCE["bare_names"])
 
 class LinkModeration(StrEnum):
     HIDDEN = "hidden"
-    NATIONAL = "national"
     GLOBAL = "global"
 
 
@@ -159,25 +158,28 @@ class CommunityLink(msgspec.Struct, kw_only=True, frozen=True):
     type: CommunityLinkType
     url: str
     label: str = ""
-    note: Annotated[
-        str,
-        msgspec.Meta(description="One line on what the link is for, under its name."),
-    ] = ""
     languages: Annotated[
         list[str],
         msgspec.Meta(
-            description="ISO 639-1 codes. Empty means the link is not "
-            "language-specific."
+            description="ISO 639-1 codes for a content link. Empty for community "
+            "and personal links."
         ),
     ] = msgspec.field(default_factory=list)
-    country: Annotated[
-        str | None,
+    countries: Annotated[
+        list[str],
         msgspec.Meta(
-            description="ISO 3166-1 alpha-2 code of the country a channel serves, "
-            "or that a content link is pinned into. Null falls back to the "
-            "owner's country."
+            description="ISO 3166-1 alpha-2 codes of the countries a community "
+            "link serves. Empty means worldwide or online (and always empty for "
+            "content or personal links)."
         ),
-    ] = None
+    ] = msgspec.field(default_factory=list)
+    pinned_countries: Annotated[
+        list[str],
+        msgspec.Meta(
+            description="ISO 3166-1 alpha-2 codes of the countries whose scene "
+            "pins this link nationally."
+        ),
+    ] = msgspec.field(default_factory=list)
     thumbnail: Annotated[
         str | None,
         msgspec.Meta(description="Served path of the link's preview image, if any."),
@@ -185,17 +187,17 @@ class CommunityLink(msgspec.Struct, kw_only=True, frozen=True):
     placement: Annotated[
         LinkPlacement | None,
         msgspec.Meta(
-            description="Where the link is listed: a group or club (channel), "
+            description="Kind of link: a community group or club (community), "
             "something its owner makes (content), or the owner's own profile only "
-            "(profile). Null takes its type's default."
+            "(personal). Null takes its type's default."
         ),
     ] = None
     moderation: Annotated[
         LinkModeration | None,
         msgspec.Meta(
-            description="A moderator's decision on the link: hidden, or promoted "
-            "to a country's card (national, NC) or the global one (global, IC). "
-            "Null when no moderator has acted."
+            description="A moderator's global decision on the link: hidden, or "
+            "pinned globally at the top of the Community page (global, IC). "
+            "Null otherwise; per-country national pins live in `pinned_countries`."
         ),
     ] = None
     unreachable_since: Annotated[

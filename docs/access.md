@@ -42,11 +42,12 @@ omitted from the rows below.
 | `manage_oauth_clients` | DEV — global |
 | `manage_nda` | PTC — global (request, upload, view and download playtest NDA records) |
 
-`moderate_link` and `promote_link_national` scope on the **link's** country, which
-a channel carries as a field of its own defaulting to its owner's — so an NC
-curates every link serving their country wherever its owner lives. Content has a
-country only while pinned national, and any NC may pin unpinned content into
-their own card, which is the one cross-country reach the grant gives
+`moderate_link` and `promote_link_national` scope on a **community** link's
+listed `countries` — an NC of any listed country moderates it, while a
+worldwide link (empty `countries`) is IC's alone. National pins are held per
+country in `pinned_countries`: an NC pins or unpins a link in their own
+country's scene only, including any non-hidden content link, while moderating a
+content or personal link keys off its owner's country
 ([architecture](architecture.md#community-links)).
 
 `set_archival_results` is IC-only rather than organizer, because the rows it

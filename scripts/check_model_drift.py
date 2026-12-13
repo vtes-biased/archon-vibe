@@ -51,7 +51,6 @@ TS_ONLY = {
     "Continent": "geography, sourced from the engine rather than stored",
     "Country": "geography, sourced from the engine rather than stored",
     "LinkMedia": "display-side classification of a community link",
-    "LinkPlacement": "display-side classification of a community link",
     "OfflinePlayer": "an offline bundle's player, never stored server-side",
     "VtesCard": "the card catalog, sourced from the engine rather than stored",
 }

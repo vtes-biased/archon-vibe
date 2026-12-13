@@ -403,7 +403,7 @@ scrolls; one look, accent fill on the pressed segment, with no per-option tone;
 each segment a 44px `aria-pressed` button in a `role="group"` named by its
 caption where it has one; `block` for equal segments filling the width, otherwise
 it hugs its labels. Not this idiom: a multi-select chip row (content languages),
-options that carry an icon, a flag or a hint (theme, language, link placement), and
+options that carry an icon, a flag or a hint (theme, language), and
 independent on/off filters (the `/users` officials' toggles). A **tab strip** swaps
 the panel beneath a subject that stays put: `TabStrip.svelte` owns it and no
 surface hand-rolls it — icon always, the label spelled out on the **active tab only** below `sm`,
@@ -571,35 +571,46 @@ would restate what the sentence already says.
 
 ## Community page
 
-The Community tab reads top to bottom as a way in: **Start here** (the global pins
-and the upcoming-tournaments card, the page's one crimson CTA), the reader's
-**scene**, **Other countries**, then **Content**. Section titles stand alone — no
-subtitle under a title, which only restated it.
+The Community tab reads top to bottom as a way in: a **highlighted top band**
+(no heading) holding the global pins and the upcoming-tournaments card (the
+page's one crimson CTA), the reader's **scene** (defaulting to **Worldwide**
+when the reader has no country), then **Content**. Section titles stand alone —
+no subtitle under a title, which only restated it.
 
-**A link is a tile**: a platform-toned icon chip, its name, and one line under it —
-its owner's note, else the platform. Tiles sit in a grid sized by **container queries**, so a
-tile set in a narrow column — a guide mockup — lays out as on a phone: one column,
-up to three when wide. Content tiles are rows when narrow and **cover cards** when
-wide, the cover being the site's own preview image, else the platform's tone and
-mark; the switch is the width, never a
-toggle, because the filters already fill the bar.
+**A link is a tile**: a platform-toned icon chip, its name, and the platform
+under it (no free-text note). Tiles sit in a grid sized by **container
+queries**, so a tile set in a narrow column — a guide mockup — lays out as on a
+phone: one column, up to three when wide. Content tiles are rows when narrow
+and **cover cards** when wide, the cover being the site's own preview image,
+else the platform's tone and mark; the switch is the width, never a toggle,
+because the filters already fill the bar.
 
-**A scene leads with a person.** A player sees the Princes of the city nearest theirs
-first — a big city may have several, all in the one card — and the National
-Coordinator one row below; a Prince, NC or IC, who has no Prince to find, sees the NC
-first. Other cities are **city chips**, one per city — three, then "All" — that swap
-the lead card rather than listing every official. Lists past their first few
-items end in a control that shows the rest. Edit pencils appear on the reader's own links, and on
-everyone's only in **Curate** mode — toggled from the scene's header, for the whole
-page — so a curator's page reads like a player's until
-they ask for the tools. Hidden links show only there, dimmed at the scene's foot with
-an **Unhide** beside each; their owner sees the hide on their own profile, never
-through a notification, since a hide is reversible and a message would read as a
-reprimand. A link that stopped answering waits in that same foot list, marked with
-when it stopped and with no Unhide, since only the next good check brings it back;
-its owner's profile carries the same date under the link. The link editor saves an existing link as it is edited, with the URL
-committed on blur so a half-typed address never drops a pin; adding a link is the
-one explicit action, since nothing exists to save into until it is valid.
+**A scene leads with a person.** Its header carries the country switcher —
+search plus the **Worldwide** entry and quick picks — right beside the country
+name, replacing any separate countries section below the cities. A player sees
+the Princes of the city nearest theirs first — a big city may have several, all
+in the one card — and the National Coordinator one row below; a Prince, NC or
+IC, who has no Prince to find, sees the NC first. Other cities are **city
+chips**, one per city — three, then "All" — that swap the lead card rather than
+listing every official. Lists past their first few items end in a control that
+shows the rest. Edit pencils appear on the reader's own links, and on
+everyone's only in **Curate** mode — toggled from the scene's header, for the
+whole page — so a curator's page reads like a player's until they ask for the
+tools. Hidden links show only there, dimmed at the scene's foot with an
+**Unhide** beside each; their owner sees the hide on their own profile, never
+through a notification, since a hide is reversible and a message would read as
+a reprimand. A link that stopped answering waits in that same foot list, marked
+with when it stopped and with no Unhide, since only the next good check brings
+it back; its owner's profile carries the same date under the link.
+
+**The link editor asks the kind first**, always visible as the shared segmented
+toggle (**Community**, **Content**, **Personal**) with no Change button; the
+platform list then offers only the types that kind accepts (Read and Watch &
+listen platforms for Content). Community links carry a multi-country chip
+picker (empty = worldwide/online) and no languages; Content links carry
+languages. The editor saves an existing link as it is edited, with the URL
+committed on blur so a half-typed address never drops a pin; adding a link is
+the one explicit action, since nothing exists to save into until it is valid.
 
 ## Member profile
 

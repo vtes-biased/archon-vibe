@@ -31,16 +31,15 @@ logger = logging.getLogger(__name__)
 _engine = PyEngine()
 
 MAX_LANGUAGES = 5
-MAX_NOTE = 80
 
 
 class CommunityLinkInput(msgspec.Struct):
     type: str
     url: str
     label: str = ""
-    note: str = ""
     languages: list[str] = []
-    country: str | None = None
+    countries: list[str] = []
+    pinned_countries: list[str] | None = None
     state: str | None = None
     placement: str | None = None
 
@@ -214,93 +213,133 @@ def refuse_claimed(claim: tuple[str, User] | None) -> None:
         )
 
 
-def moderation_for(
-    actor: User,
-    state: str,
-    country: str | None,
-    current: LinkModeration | None,
-    target_uid: str,
-    url: str,
-) -> LinkModeration | None:
-    if state == "global":
-        allowed = permissions.can_promote_link_global(actor)
-    elif state == "national":
-        allowed = permissions.can_promote_link_national(actor, country)
-    elif state in ("none", "hidden"):
-        allowed = permissions.can_moderate_link(actor, country)
-    else:
-        raise HTTPException(status_code=422, detail=f"Invalid moderation: {state}")
-    if not allowed:
-        raise HTTPException(
-            status_code=403,
-            detail=f"You don't have the authority to set a link {state} in {country}",
-        )
-    if state == (current.value if current else "none"):
-        return current
-    logger.info(f"{actor.uid} moderated {target_uid}'s {url} ({country}) to {state}")
-    return None if state == "none" else LinkModeration(state)
+def can_moderate_countries(actor: User, countries: Sequence[str]) -> bool:
+    if not countries:
+        return permissions.can_moderate_link(actor, None)
+    return any(permissions.can_moderate_link(actor, c) for c in countries)
 
 
-def country_and_moderation(
+def can_moderate_link_for(actor: User, link: CommunityLink, owner: User) -> bool:
+    if placement_of(link) is LinkPlacement.COMMUNITY:
+        return can_moderate_countries(actor, link.countries)
+    return permissions.can_moderate_link(actor, owner.country)
+
+
+def countries_and_moderation(
     actor: User,
     where: LinkPlacement,
-    raw_country: str | None,
+    raw_countries: Sequence[str] | None,
+    raw_pinned: Sequence[str] | None,
     state: str | None,
     prior: CommunityLink | None,
     owner: User,
     url: str,
     hidden: bool = False,
-) -> tuple[str | None, LinkModeration | None]:
-    """The country and moderation a link is saved with; `hidden` says a
-    moderator hid this address before."""
-    if prior:
-        current = prior.moderation
+) -> tuple[list[str], list[str], LinkModeration | None]:
+    """The countries, national pins and global/hidden state a link is saved
+    with; `hidden` says a moderator hid this address before."""
+    if where is LinkPlacement.COMMUNITY:
+        if raw_countries is not None:
+            countries = validated_countries(raw_countries)
+        elif prior is not None:
+            countries = list(prior.countries)
+        else:
+            countries = []
     else:
-        current = LinkModeration.HIDDEN if hidden else None
-    if where is LinkPlacement.PROFILE:
-        if state in ("national", "global"):
-            raise HTTPException(
-                status_code=422,
-                detail="A link listed on its owner's profile only cannot be pinned",
-            )
-        if current is not LinkModeration.HIDDEN:
-            current = None
-        if state is None:
-            return None, current
-        return None, moderation_for(
-            actor, state, owner.country, current, owner.uid, url
-        )
+        countries = []
 
-    if where is LinkPlacement.CHANNEL:
-        country = validated_country(
-            raw_country, (prior and prior.country) or owner.country
-        )
-        if state is None:
-            return country, current
-        return country, moderation_for(actor, state, country, current, owner.uid, url)
+    if prior:
+        current_mod = prior.moderation
+        current_pins = list(prior.pinned_countries)
+    else:
+        current_mod = LinkModeration.HIDDEN if hidden else None
+        current_pins = []
 
-    pinned_in = None
-    if current is LinkModeration.NATIONAL:
-        pinned_in = (prior and prior.country) or owner.country
+    mod_allowed = (
+        can_moderate_countries(actor, countries)
+        if where is LinkPlacement.COMMUNITY
+        else permissions.can_moderate_link(actor, owner.country)
+    )
+
     if state is None:
-        return pinned_in, current
-    sits_in = pinned_in or owner.country
-    lands_in = sits_in
-    if state == "national" and current is not LinkModeration.NATIONAL:
-        if current is not None and not permissions.can_moderate_link(actor, sits_in):
+        mod = (
+            None
+            if where is LinkPlacement.PERSONAL and current_mod is LinkModeration.GLOBAL
+            else current_mod
+        )
+    elif state == "global":
+        if where is LinkPlacement.PERSONAL:
+            raise HTTPException(
+                status_code=422, detail="A personal link cannot be pinned"
+            )
+        if not permissions.can_promote_link_global(actor):
             raise HTTPException(
                 status_code=403,
-                detail=f"Only a moderator in {sits_in} can pin a {current.value} link",
+                detail="Only IC can pin a link globally",
             )
-        lands_in = validated_country(actor.country, None)
-    elif state == "national" and not permissions.can_promote_link_national(
-        actor, pinned_in
-    ):
-        raise HTTPException(
-            status_code=403, detail=f"This link is already pinned in {pinned_in}"
+        mod = LinkModeration.GLOBAL
+    elif state in ("none", "hidden"):
+        if (
+            current_mod is LinkModeration.GLOBAL
+            and not permissions.can_promote_link_global(actor)
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail="Only IC can change a globally pinned link",
+            )
+        if not mod_allowed:
+            raise HTTPException(
+                status_code=403,
+                detail=f"You don't have the authority to set this link {state}",
+            )
+        mod = None if state == "none" else LinkModeration.HIDDEN
+    else:
+        raise HTTPException(status_code=422, detail=f"Invalid moderation: {state}")
+
+    if state is not None and mod != current_mod:
+        logger.info(
+            f"{actor.uid} moderated {owner.uid}'s {url} ({countries}) to {state}"
         )
-    mod = moderation_for(actor, state, lands_in, current, owner.uid, url)
-    return (lands_in if mod is LinkModeration.NATIONAL else None), mod
+
+    if mod is not None or where is LinkPlacement.PERSONAL:
+        if raw_pinned:
+            raise HTTPException(
+                status_code=422,
+                detail="A personal, hidden or globally pinned link cannot be pinned nationally",
+            )
+        pins: list[str] = []
+    elif raw_pinned is None:
+        pins = (
+            [c for c in current_pins if c in countries]
+            if where is LinkPlacement.COMMUNITY
+            else list(current_pins)
+        )
+    else:
+        desired = validated_countries(raw_pinned)
+        if where is LinkPlacement.COMMUNITY:
+            outside = [c for c in desired if c not in countries]
+            if outside:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Cannot pin in a country not listed on this link: {', '.join(outside)}",
+                )
+        baseline = (
+            [c for c in current_pins if c in countries]
+            if where is LinkPlacement.COMMUNITY
+            else current_pins
+        )
+        changed = set(desired) ^ set(baseline)
+        for country in sorted(changed):
+            if not permissions.can_promote_link_national(actor, country):
+                raise HTTPException(
+                    status_code=403,
+                    detail=f"You don't have the authority to pin a link in {country}",
+                )
+        if changed:
+            logger.info(f"{actor.uid} updated pins on {owner.uid}'s {url} to {desired}")
+        pins = desired
+
+    return countries, pins, mod
 
 
 def build_link(
@@ -315,19 +354,27 @@ def build_link(
         raise HTTPException(status_code=422, detail=f"Invalid URL: {data.url}")
     where = validated_placement(data.placement, link_type, prior)
     languages = validated_languages(data.languages, where, prior)
-    country, mod = country_and_moderation(
-        actor, where, data.country, data.state, prior, owner, data.url, hidden
+    countries, pins, mod = countries_and_moderation(
+        actor,
+        where,
+        data.countries,
+        data.pinned_countries,
+        data.state,
+        prior,
+        owner,
+        data.url,
+        hidden,
     )
     return kept_thumbnail(
         CommunityLink(
             type=link_type,
             url=data.url,
             label=validated_label(data.label, prior),
-            note=validated_note(data.note),
             thumbnail=prior.thumbnail if prior else None,
             unreachable_since=prior.unreachable_since if prior else None,
             languages=languages,
-            country=country,
+            countries=countries,
+            pinned_countries=pins,
             moderation=mod,
             placement=where,
         )
@@ -374,18 +421,11 @@ def validated_label(raw: str, prior: CommunityLink | None) -> str:
     return label
 
 
-def validated_note(raw: str) -> str:
-    note = raw.strip()
-    if len(note) > MAX_NOTE:
-        raise HTTPException(
-            status_code=422, detail=f"Keep the note under {MAX_NOTE} characters"
-        )
-    return note
-
-
 def validated_languages(
     languages: list[str], where: LinkPlacement, prior: CommunityLink | None
 ) -> list[str]:
+    if where is not LinkPlacement.CONTENT:
+        return []
     if len(languages) > MAX_LANGUAGES:
         raise HTTPException(
             status_code=422, detail=f"Maximum {MAX_LANGUAGES} languages per link"
@@ -398,20 +438,18 @@ def validated_languages(
     # A language-less content link predating the rule may be resubmitted
     # unchanged, so one legacy entry cannot block every later edit.
     grandfathered = prior is not None and placement_of(prior) is LinkPlacement.CONTENT
-    if where is LinkPlacement.CONTENT and not languages and not grandfathered:
+    if not languages and not grandfathered:
         raise HTTPException(
             status_code=422, detail="A content link must declare a language"
         )
     return languages
 
 
-def validated_country(raw: str | None, fallback: str | None) -> str:
-    country = (raw or fallback or "").upper()
-    if not country:
-        raise HTTPException(
-            status_code=422,
-            detail="A community link needs a country",
-        )
-    if not (len(country) == 2 and country.isascii() and country.isalpha()):
-        raise HTTPException(status_code=422, detail=f"Invalid country: {raw}")
-    return country
+def validated_countries(raw: Sequence[str]) -> list[str]:
+    codes: set[str] = set()
+    for item in raw:
+        country = item.strip().upper()
+        if not (len(country) == 2 and country.isascii() and country.isalpha()):
+            raise HTTPException(status_code=422, detail=f"Invalid country: {item}")
+        codes.add(country)
+    return sorted(codes)

@@ -7,6 +7,7 @@ import msgspec
 import pytest
 from httpx import AsyncClient
 from src import db
+from src.migrations import run_migrations
 from src.models import CommunityLink, Role, User
 
 from tests.conftest import make_auth_header
@@ -51,7 +52,13 @@ async def test_nc_can_set_community_links(test_client: AsyncClient, test_db):
         "/auth/me",
         json={
             "community_links": [
-                {"type": "discord", "url": "https://discord.gg/vtes", "label": "VTES"},
+                {
+                    "type": "discord",
+                    "url": "https://discord.gg/vtes",
+                    "label": "VTES",
+                    "countries": ["FR", "BE"],
+                    "languages": ["fr"],
+                },
                 {
                     "type": "website",
                     "url": "https://vtes.example.com",
@@ -68,8 +75,9 @@ async def test_nc_can_set_community_links(test_client: AsyncClient, test_db):
     assert len(links) == 2
     assert links[0]["type"] == "discord"
     assert links[0]["url"] == "https://discord.gg/vtes"
+    assert links[0]["languages"] == []
     assert links[1]["type"] == "website"
-    assert [link["country"] for link in links] == ["FR", None]
+    assert [link["countries"] for link in links] == [["BE", "FR"], []]
 
 
 @pytest.mark.asyncio
@@ -126,7 +134,8 @@ async def test_owner_pin_takes_the_capability_that_scope_needs(
         "type": "discord",
         "url": "https://discord.gg/fr",
         "label": "VTES France",
-        "state": "national",
+        "countries": ["FR"],
+        "pinned_countries": ["FR"],
     }
     response = await test_client.patch(
         "/auth/me",
@@ -134,11 +143,11 @@ async def test_owner_pin_takes_the_capability_that_scope_needs(
         headers=make_auth_header(user.uid),
     )
     assert response.status_code == 200
-    assert response.json()["user"]["community_links"][0]["moderation"] == "national"
+    assert response.json()["user"]["community_links"][0]["pinned_countries"] == ["FR"]
 
     response = await test_client.patch(
         "/auth/me",
-        json={"community_links": [{**link, "state": "global"}]},
+        json={"community_links": [{**link, "pinned_countries": [], "state": "global"}]},
         headers=make_auth_header(user.uid),
     )
     assert response.status_code == 403
@@ -152,7 +161,13 @@ async def test_member_cannot_pin_their_own_link(test_client: AsyncClient, test_d
         "/auth/me",
         json={
             "community_links": [
-                {"type": "discord", "url": "https://discord.gg/x", "state": "national"}
+                {
+                    "type": "discord",
+                    "url": "https://discord.gg/x",
+                    "label": "Club",
+                    "countries": ["FR"],
+                    "pinned_countries": ["FR"],
+                }
             ]
         },
         headers=make_auth_header(user.uid),
@@ -224,27 +239,35 @@ async def test_community_links_duplicate_url_rejected(
 async def test_one_site_one_owner(test_client: AsyncClient, test_db):
     """A site another member lists is refused however its address is written,
     while a duplicate predating the rule still saves unchanged."""
-    legacy = [CommunityLink(type="website", url="https://vtes.es", label="Cónclave")]
+    legacy = [
+        CommunityLink(type="website", url="https://vtes.es", label="Cónclave"),
+        CommunityLink(
+            type="discord",
+            url="https://discord.gg/vtes-official",
+            label="VTES Official",
+        ),
+    ]
     first = await _insert_user(roles=[], vekn_id="1000010", community_links=legacy)
     await _insert_user(roles=[], vekn_id="1000011", community_links=legacy)
     newcomer = await _insert_user(roles=[], vekn_id="1000012")
 
-    response = await test_client.patch(
-        "/auth/me",
-        json={
-            "community_links": [
-                {
-                    "type": "website",
-                    "url": "http://www.vtes.es/",
-                    "label": "Cónclave Ibérico",
-                    "languages": ["es"],
-                }
-            ]
-        },
-        headers=make_auth_header(newcomer.uid),
-    )
-    assert response.status_code == 409
-    assert "Test User" in response.json()["detail"]
+    for url in ("http://www.vtes.es/", "https://discord.com/invite/vtes-official"):
+        response = await test_client.patch(
+            "/auth/me",
+            json={
+                "community_links": [
+                    {
+                        "type": "discord" if "discord" in url else "website",
+                        "url": url,
+                        "label": "Cónclave Ibérico",
+                        "languages": ["es"],
+                    }
+                ]
+            },
+            headers=make_auth_header(newcomer.uid),
+        )
+        assert response.status_code == 409
+        assert "Test User" in response.json()["detail"]
 
     response = await test_client.patch(
         "/auth/me",
@@ -259,18 +282,31 @@ async def test_one_site_one_owner(test_client: AsyncClient, test_db):
 
 
 @pytest.mark.asyncio
-async def test_link_names_and_profile_placement(test_client: AsyncClient, test_db):
-    """A bare platform name is no name, and a profile-only link is never pinned."""
+async def test_link_names_and_personal_placement(test_client: AsyncClient, test_db):
+    """A bare platform name is no name, social platforms cannot be content, and
+    a personal link is never pinned."""
     user = await _insert_user(roles=[Role.NC], vekn_id="1000013")
     mine = {
         "type": "website",
         "url": "https://vtesdecks.com/user/me",
         "label": "My decks",
-        "placement": "profile",
+        "placement": "personal",
     }
     for links, status in [
         ([{**mine, "label": "Instagram"}], 422),
-        ([{**mine, "state": "national"}], 422),
+        ([{**mine, "pinned_countries": ["FR"]}], 422),
+        (
+            [
+                {
+                    "type": "instagram",
+                    "url": "https://instagram.com/vtes",
+                    "label": "VTES IG",
+                    "placement": "content",
+                    "languages": ["en"],
+                }
+            ],
+            422,
+        ),
         ([mine], 200),
     ]:
         response = await test_client.patch(
@@ -280,7 +316,11 @@ async def test_link_names_and_profile_placement(test_client: AsyncClient, test_d
         )
         assert response.status_code == status
     saved = response.json()["user"]["community_links"][0]
-    assert (saved["placement"], saved["country"]) == ("profile", None)
+    assert (saved["placement"], saved["countries"], saved["pinned_countries"]) == (
+        "personal",
+        [],
+        [],
+    )
 
 
 @pytest.mark.asyncio
@@ -289,7 +329,10 @@ async def test_a_resave_keeps_a_failing_links_date(test_client: AsyncClient, tes
     owner resubmitting the array, while a rewritten address starts clear."""
     since = datetime(2026, 12, 1, 6, 15, tzinfo=UTC)
     dead = CommunityLink(
-        type="discord", url="https://discord.gg/gone", label="Old club", country="FR"
+        type="discord",
+        url="https://discord.gg/gone",
+        label="Old club",
+        countries=["FR"],
     )
     owner = await _insert_user(
         roles=[],
@@ -301,8 +344,18 @@ async def test_a_resave_keeps_a_failing_links_date(test_client: AsyncClient, tes
         "/auth/me",
         json={
             "community_links": [
-                {"type": "discord", "url": dead.url, "label": "Old club"},
-                {"type": "discord", "url": "https://discord.gg/new", "label": "Club"},
+                {
+                    "type": "discord",
+                    "url": dead.url,
+                    "label": "Old club",
+                    "countries": ["FR"],
+                },
+                {
+                    "type": "discord",
+                    "url": "https://discord.gg/new",
+                    "label": "Club",
+                    "countries": ["FR"],
+                },
             ]
         },
         headers=make_auth_header(owner.uid),
@@ -310,3 +363,136 @@ async def test_a_resave_keeps_a_failing_links_date(test_client: AsyncClient, tes
     assert response.status_code == 200
     saved = (await db.get_user_by_uid(owner.uid)).community_links
     assert [link.unreachable_since for link in saved] == [since, None]
+
+
+@pytest.mark.asyncio
+async def test_rework_community_links_migration(test_db):
+    """Stored legacy links rewrite to the new placement, countries, pins and
+    worldwide rules, and the guard converges to zero."""
+    uid = str(uuid7())
+    legacy_user = {
+        "uid": uid,
+        "modified": datetime.now(UTC).isoformat(),
+        "name": "Legacy Holder",
+        "country": "FR",
+        "vekn_id": "1000099",
+        "roles": [],
+        "community_links": [
+            {
+                "type": "discord",
+                "url": "https://discord.com/invite/vampire-the-eternal-struggle-official-887471681277399091",
+                "label": "VTES Discord",
+                "note": "Old note",
+                "country": "FR",
+                "languages": ["fr"],
+                "placement": "channel",
+                "moderation": "global",
+            },
+            {
+                "type": "reddit",
+                "url": "https://www.reddit.com/r/VTES/",
+                "label": "r/VTES",
+                "country": "FR",
+                "languages": ["fr"],
+                "placement": None,
+                "moderation": None,
+            },
+            {
+                "type": "forum",
+                "url": "https://www.vekn.fr/forum/",
+                "label": "VEKN France",
+                "country": "FR",
+                "languages": ["fr"],
+                "placement": "channel",
+                "moderation": "national",
+            },
+            {
+                "type": "youtube",
+                "url": "https://youtube.com/@vtes",
+                "label": "VTES YT",
+                "country": "DE",
+                "languages": ["en"],
+                "placement": "content",
+                "moderation": "national",
+            },
+            {
+                "type": "website",
+                "url": "https://vtesdecks.com/user/me",
+                "label": "My decks",
+                "country": None,
+                "languages": [],
+                "placement": "profile",
+                "moderation": None,
+            },
+        ],
+    }
+    await db.save_object("user", uid, legacy_user)
+
+    first = await run_migrations(apply=True)
+    assert first.get("rework-community-links") == 1
+    assert (await run_migrations(apply=False)).get("rework-community-links", 0) == 0
+
+    migrated = await db.get_user_by_uid(uid)
+    assert migrated is not None
+    by_url = {link.url: link for link in migrated.community_links}
+
+    discord = by_url[
+        "https://discord.com/invite/vampire-the-eternal-struggle-official-887471681277399091"
+    ]
+    assert (
+        discord.placement,
+        discord.countries,
+        discord.pinned_countries,
+        discord.languages,
+        discord.moderation,
+    ) == (
+        "community",
+        [],
+        [],
+        [],
+        "global",
+    )
+
+    reddit = by_url["https://www.reddit.com/r/VTES/"]
+    assert (reddit.placement, reddit.countries, reddit.languages) == (
+        "community",
+        [],
+        [],
+    )
+
+    forum = by_url["https://www.vekn.fr/forum/"]
+    assert (
+        forum.placement,
+        forum.countries,
+        forum.pinned_countries,
+        forum.languages,
+        forum.moderation,
+    ) == (
+        "community",
+        ["FR"],
+        ["FR"],
+        [],
+        None,
+    )
+
+    yt = by_url["https://youtube.com/@vtes"]
+    assert (
+        yt.placement,
+        yt.countries,
+        yt.pinned_countries,
+        yt.languages,
+        yt.moderation,
+    ) == (
+        "content",
+        [],
+        ["DE"],
+        ["en"],
+        None,
+    )
+
+    personal = by_url["https://vtesdecks.com/user/me"]
+    assert (personal.placement, personal.countries, personal.pinned_countries) == (
+        "personal",
+        [],
+        [],
+    )

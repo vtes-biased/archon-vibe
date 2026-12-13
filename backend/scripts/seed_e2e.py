@@ -30,6 +30,7 @@ from src.models import (  # noqa: E402
     CommunityLink,
     CommunityLinkType,
     LinkModeration,
+    LinkPlacement,
     Role,
     User,
 )
@@ -75,6 +76,8 @@ PLAYER_LINKS: list[list[CommunityLink]] = [
             type=CommunityLinkType.REDDIT,
             url="https://www.reddit.com/r/VTES/",
             label="r/VTES",
+            placement=LinkPlacement.COMMUNITY,
+            countries=[],
         )
     ],
     [],  # Bob
@@ -84,6 +87,8 @@ PLAYER_LINKS: list[list[CommunityLink]] = [
             type=CommunityLinkType.FORUM,
             url="https://forum.vekn.de/",
             label="VTES Germany Forum",
+            placement=LinkPlacement.COMMUNITY,
+            countries=["DE"],
         )
     ],
     [],
@@ -131,12 +136,15 @@ async def seed() -> dict:
                 type=CommunityLinkType.DISCORD,
                 url="https://discord.com/invite/vampire-the-eternal-struggle-official-887471681277399091",
                 label="VTES Discord",
+                placement=LinkPlacement.COMMUNITY,
+                countries=[],
                 moderation=LinkModeration.GLOBAL,
             ),
             CommunityLink(
                 type=CommunityLinkType.BLOG,
                 url="https://codex-of-the-damned.org/",
                 label="Codex of the Damned",
+                placement=LinkPlacement.CONTENT,
                 languages=["en"],
             ),
         ],

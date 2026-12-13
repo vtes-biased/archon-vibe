@@ -121,9 +121,8 @@ def _build() -> dict[str, dict]:
     _drop(components["DeckObject"], DECK_API_EXCLUDE)
     components["CommunityLinkEntry"] = {
         "type": "object",
-        "description": "One member's link. Its `country` and `placement` are "
-        "resolved: the link's own where it has one, otherwise the member's country "
-        "and the link type's default placement.",
+        "description": "One member's link. Its `placement` is resolved to the link "
+        "type's default when absent.",
         "properties": {
             "vekn_id": {"type": "string"},
             "link": {"$ref": _REF.format(name="CommunityLink")},

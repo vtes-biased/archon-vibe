@@ -2,35 +2,35 @@
 
 use crate::model::arg;
 
-/// `(type, placement, media, ask)`.
-pub const LINK_TYPES: &[(&str, &str, &str, bool)] = &[
-    ("discord", "channel", "", false),
-    ("telegram", "channel", "", false),
-    ("whatsapp", "channel", "", false),
-    ("forum", "channel", "", false),
-    ("facebook", "channel", "social", true),
-    ("website", "content", "read", true),
-    ("blog", "content", "read", false),
-    ("youtube", "content", "watch", false),
-    ("twitch", "content", "watch", false),
-    ("spotify", "content", "watch", false),
-    ("instagram", "channel", "social", true),
-    ("x", "channel", "social", true),
-    ("bluesky", "channel", "social", true),
-    ("reddit", "channel", "social", false),
-    ("other", "content", "read", true),
+/// `(type, placement, media)`.
+pub const LINK_TYPES: &[(&str, &str, &str)] = &[
+    ("discord", "community", ""),
+    ("telegram", "community", ""),
+    ("whatsapp", "community", ""),
+    ("forum", "community", ""),
+    ("facebook", "community", ""),
+    ("website", "content", "read"),
+    ("blog", "content", "read"),
+    ("youtube", "content", "watch"),
+    ("twitch", "content", "watch"),
+    ("spotify", "content", "watch"),
+    ("instagram", "community", ""),
+    ("x", "community", ""),
+    ("bluesky", "community", ""),
+    ("reddit", "community", ""),
+    ("other", "content", "read"),
 ];
 
-pub const PLACEMENTS: &[&str] = &["channel", "content", "profile"];
+pub const PLACEMENTS: &[&str] = &["community", "content", "personal"];
 
-pub const MEDIA_KINDS: &[&str] = &["watch", "read", "social"];
+pub const MEDIA_KINDS: &[&str] = &["read", "watch"];
 
 /// Refused as a link's name, besides every type name.
 const BARE_NAMES: &[&str] = &["twitter", "link"];
 
 pub fn community_link_reference_json() -> String {
     let mut types = json::JsonValue::new_array();
-    for (link_type, placement, media, ask) in LINK_TYPES {
+    for (link_type, placement, media) in LINK_TYPES {
         let media = if media.is_empty() {
             json::Null
         } else {
@@ -41,7 +41,6 @@ pub fn community_link_reference_json() -> String {
                 arg::TYPE => *link_type,
                 arg::PLACEMENT => *placement,
                 arg::MEDIA => media,
-                arg::ASK => *ask,
             })
             .unwrap();
     }
@@ -92,8 +91,28 @@ fn address(url: &str) -> Address<'_> {
     }
 }
 
+fn discord_invite_code<'a>(a: &Address<'a>) -> Option<&'a str> {
+    let lower = a.path.to_ascii_lowercase();
+    let rest = if a.host == "discord.gg" {
+        if lower.starts_with("/invite/") {
+            Some(&a.path[8..])
+        } else {
+            a.path.strip_prefix('/')
+        }
+    } else if a.host == "discord.com" || a.host == "discordapp.com" {
+        lower.starts_with("/invite/").then(|| &a.path[8..])
+    } else {
+        None
+    }?;
+    let code = rest.split('/').next().unwrap_or("");
+    (!code.is_empty()).then_some(code)
+}
+
 pub fn link_key(url: &str) -> String {
     let a = address(url);
+    if let Some(code) = discord_invite_code(&a) {
+        return format!("discord.gg/{code}");
+    }
     let mut key = format!("{}{}", a.host, a.path);
     if !a.query.is_empty() {
         key.push('?');
@@ -109,20 +128,20 @@ pub fn detect(url: &str) -> (Option<&'static str>, Option<&'static str>) {
     let path = a.path.to_ascii_lowercase();
     let on = |hosts: &[&str]| hosts.iter().any(|h| a.host == *h);
     if path.ends_with("/memberlist.php") && a.query.contains(&"mode=viewprofile") {
-        return (Some("forum"), Some("profile"));
+        return (Some("forum"), Some("personal"));
     }
     if on(&["discord.gg", "discord.com", "discordapp.com"]) {
-        return (Some("discord"), Some("channel"));
+        return (Some("discord"), Some("community"));
     }
     if on(&["t.me", "telegram.me"]) {
-        return (Some("telegram"), Some("channel"));
+        return (Some("telegram"), Some("community"));
     }
     if on(&["chat.whatsapp.com", "wa.me", "whatsapp.com"]) {
-        return (Some("whatsapp"), Some("channel"));
+        return (Some("whatsapp"), Some("community"));
     }
     if on(&["facebook.com", "fb.com", "fb.me"]) {
         let group = path.starts_with("/groups/");
-        return (Some("facebook"), group.then_some("channel"));
+        return (Some("facebook"), group.then_some("community"));
     }
     if on(&["youtube.com", "youtu.be"]) {
         return (Some("youtube"), Some("content"));
@@ -146,14 +165,14 @@ pub fn detect(url: &str) -> (Option<&'static str>, Option<&'static str>) {
         let person = path.starts_with("/u/") || path.starts_with("/user/");
         return (
             Some("reddit"),
-            Some(if person { "profile" } else { "channel" }),
+            Some(if person { "personal" } else { "community" }),
         );
     }
     if a.host == "vtesdecks.com" {
         let person = path.starts_with("/user/");
         return (
             Some("website"),
-            Some(if person { "profile" } else { "content" }),
+            Some(if person { "personal" } else { "content" }),
         );
     }
     (None, None)
@@ -176,7 +195,7 @@ mod tests {
     #[test]
     fn test_table_consistency() {
         let mut seen = std::collections::HashSet::new();
-        for (link_type, placement, media, _) in LINK_TYPES {
+        for (link_type, placement, media) in LINK_TYPES {
             assert!(seen.insert(*link_type), "duplicate link type {link_type}");
             assert!(
                 *placement != "content" || MEDIA_KINDS.contains(media),
@@ -209,10 +228,31 @@ mod tests {
     }
 
     #[test]
+    fn test_link_key_folds_discord_invites() {
+        let expected = "discord.gg/AbCdEf12";
+        assert_eq!(link_key("https://discord.gg/AbCdEf12"), expected);
+        assert_eq!(link_key("https://www.discord.gg/AbCdEf12/"), expected);
+        assert_eq!(link_key("https://discord.com/invite/AbCdEf12"), expected);
+        assert_eq!(
+            link_key("https://discordapp.com/invite/AbCdEf12?utm_source=web"),
+            expected
+        );
+        assert_eq!(link_key("https://discord.com/INVITE/AbCdEf12"), expected);
+        assert_ne!(
+            link_key("https://discord.gg/AbCdEf12"),
+            link_key("https://discord.gg/abcdef12")
+        );
+        assert_eq!(
+            link_key("https://discord.com/channels/123/456"),
+            "discord.com/channels/123/456"
+        );
+    }
+
+    #[test]
     fn test_detect_settles_only_unambiguous_addresses() {
         assert_eq!(
             detect("https://discord.gg/abc"),
-            (Some("discord"), Some("channel"))
+            (Some("discord"), Some("community"))
         );
         assert_eq!(
             detect("https://www.youtube.com/@lyons"),
@@ -220,7 +260,7 @@ mod tests {
         );
         assert_eq!(
             detect("https://facebook.com/groups/vtes"),
-            (Some("facebook"), Some("channel"))
+            (Some("facebook"), Some("community"))
         );
         assert_eq!(
             detect("https://facebook.com/vtesgreece"),
@@ -232,15 +272,15 @@ mod tests {
         );
         assert_eq!(
             detect("https://vtesdecks.com/user/jaovexe"),
-            (Some("website"), Some("profile"))
+            (Some("website"), Some("personal"))
         );
         assert_eq!(
             detect("https://reddit.com/r/VTES/"),
-            (Some("reddit"), Some("channel"))
+            (Some("reddit"), Some("community"))
         );
         assert_eq!(
             detect("https://forum.vekn.de/memberlist.php?mode=viewprofile&u=2"),
-            (Some("forum"), Some("profile"))
+            (Some("forum"), Some("personal"))
         );
         assert_eq!(detect("https://codex-of-the-damned.org"), (None, None));
     }

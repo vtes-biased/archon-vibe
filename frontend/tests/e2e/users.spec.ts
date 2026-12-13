@@ -52,32 +52,31 @@ test.describe('Community tab', () => {
     await loginAsOrganizer(page);
     await page.goto('/users');
     await waitForSync(page);
-    // The seeded Discord is pinned globally, so it sits in Start here whatever
-    // its platform; the language-tagged blog falls to the content pool.
-    await expect(page.getByRole('heading', { name: 'Start here' })).toBeVisible({ timeout: 3_000 });
-    await expect(page.getByRole('link', { name: /VTES Discord/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /VTES Discord/ })).toBeVisible({ timeout: 3_000 });
     await expect(page.getByRole('heading', { name: /United States/ })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Content' })).toBeVisible();
     await expect(page.getByRole('link', { name: /Codex of the Damned/ })).toBeVisible();
   });
 
-  test('country search opens that country section', async ({ page }) => {
+  test('scene country switcher opens another country and Worldwide', async ({ page }) => {
     await page.goto('/login');
     await loginAsOrganizer(page);
     await page.goto('/users');
     await waitForSync(page);
-    await expect(page.getByRole('heading', { name: 'Start here' })).toBeVisible({ timeout: 3_000 });
+    await expect(page.getByRole('heading', { name: /United States/ })).toBeVisible({ timeout: 3_000 });
     await expect(page.getByRole('link', { name: /VTES Germany/ })).not.toBeVisible();
 
-    await page.getByRole('button', { name: 'Search all countries' }).click();
+    await page.getByRole('button', { name: 'Switch country' }).click();
     await page.getByPlaceholder('Search countries...').fill('Germany');
-    // Germany may also be a suggested chip; the search result renders after it.
     await page.getByRole('button', { name: /Germany/ }).last().click();
-    // The German NC's unpinned forum is a channel, so it lands in the section,
-    // and an IC reader sees the NC first.
     await expect(page.getByRole('heading', { name: /Germany/ })).toBeVisible();
     await expect(page.getByRole('link', { name: /VTES Germany/ })).toBeVisible();
     await expect(page.getByText('National Coordinator', { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Switch country' }).click();
+    await page.getByRole('button', { name: 'Worldwide' }).click();
+    await expect(page.getByRole('heading', { name: 'Worldwide' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /r\/VTES/ })).toBeVisible();
   });
 });
 

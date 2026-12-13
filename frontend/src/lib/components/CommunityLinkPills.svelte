@@ -54,7 +54,7 @@
 
   const pinTitle = (link: CommunityLink) =>
     link.moderation === "global" ? m.community_scope_global()
-    : link.moderation === "national" ? m.community_scope_national()
+    : link.pinned_countries?.length ? m.community_scope_national()
     : null;
 </script>
 

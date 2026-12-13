@@ -157,15 +157,17 @@ full read costs one pass and arrives gzipped — the same file the app's own
 `/snapshot` serves at its levels.
 
 Three places the response is not the column verbatim, all deliberate:
-**`community-links` resolves each link's `country` and `placement`** to the
-link's own where it has one, otherwise the member's country and the type's
-default placement, so a consumer never has to know the fallback rules, and **withholds a link a moderator hid or that has stopped answering** — the app's own
-clients filter those client-side and a third party has no way to know it should — the
-member lookup **splices `sanctions` onto the row** for an app token, and
-lookups and filters **match on the indexed `"full"` expressions** (event code,
-VEKN id, a deck's tournament, country, start, rating category) with `type` written
-as a literal, because that is where the partial indexes are. Only `"api"` is ever
-returned, save that splice.
+**`community-links` resolves each link's `placement`** (`community`, `content`,
+`personal`) to the type's default when absent — each link carries `countries`
+(empty = worldwide/online for a community link) and `pinned_countries` rather
+than a single `country` or `note`, an in-place `/v1` change since the API has no
+minor version — and **withholds a link a moderator hid or that has stopped
+answering** — the app's own clients filter those client-side and a third party
+has no way to know it should — the member lookup **splices `sanctions` onto the
+row** for an app token, and lookups and filters **match on the indexed `"full"`
+expressions** (event code, VEKN id, a deck's tournament, country, start, rating
+category) with `type` written as a literal, because that is where the partial
+indexes are. Only `"api"` is ever returned, save that splice.
 
 ## Auth
 

@@ -62,8 +62,17 @@
     saveField(field, value);
   }
 
-  function saveLink(link: CommunityLink, state: string | null, previousUrl: string | null): Promise<boolean> {
-    const payload = state ? { ...link, state } : link;
+  function saveLink(
+    link: CommunityLink,
+    state: string | null,
+    pinnedCountries: string[] | null,
+    previousUrl: string | null,
+  ): Promise<boolean> {
+    const payload = {
+      ...link,
+      ...(state !== null ? { state } : {}),
+      ...(pinnedCountries !== null ? { pinned_countries: pinnedCountries } : {}),
+    };
     return saveField(
       "community_links",
       previousUrl ? editLinks.map(l => (l.url === previousUrl ? payload : l)) : [...editLinks, payload],
@@ -154,7 +163,7 @@
           {/if}
           {#if link.unreachable_since}
             <p class="flex items-start gap-1.5 px-1 pb-1 text-xs text-ink-muted">
-              <Unlink class="w-3.5 h-3.5 shrink-0 mt-px" /> {linkPlacement(link) === "profile"
+              <Unlink class="w-3.5 h-3.5 shrink-0 mt-px" /> {linkPlacement(link) === "personal"
                 ? m.community_link_unreachable({ date: since(link.unreachable_since) })
                 : m.community_link_unreachable_notice({ date: since(link.unreachable_since) })}
             </p>
@@ -180,9 +189,13 @@
     takenUrls={editLinks.map(l => l.url)}
     {defaultLanguage}
     onclose={() => { editing = null; }}
-    onsave={(link, state, newOwner, previousUrl) => newOwner
-      ? fileFor(newOwner.uid, state ? { ...link, state } : link)
-      : saveLink(link, state, previousUrl)}
+    onsave={(link, state, pinnedCountries, newOwner, previousUrl) => newOwner
+      ? fileFor(newOwner.uid, {
+        ...link,
+        ...(state !== null ? { state } : {}),
+        ...(pinnedCountries !== null ? { pinned_countries: pinnedCountries } : {}),
+      })
+      : saveLink(link, state, pinnedCountries, previousUrl)}
     ondelete={(url) => { editing = null; saveField("community_links", editLinks.filter(l => l.url !== url)); }}
   />
 {/if}
