@@ -1318,6 +1318,37 @@ fn test_unregister_releases_the_decks() {
 }
 
 #[test]
+fn test_unregister_in_planned() {
+    let mut tournament = tournament_with_player("Planned");
+    tournament["players"][0]["state"] = "Registered".into();
+    let decks = r#"[{"user_uid": "player-1", "round": null, "uid": "d1", "public": false, "winner": false, "finalist": false, "private": false}]"#;
+    let event = json::object! { type: "Unregister", user_uid: "player-1" };
+    let actor = make_player("player-1");
+
+    let (updated_json, deck_ops) =
+        run_event_with_decks(&tournament, &event, &actor, decks).unwrap();
+    let updated = json::parse(&updated_json).unwrap();
+    assert!(updated["players"].is_empty());
+    assert_eq!(deck_ops.len(), 1);
+    assert_eq!(deck_ops[0]["op"].as_str(), Some("delete"));
+
+    tournament["registration_url"] = "https://tickets.example/e".into();
+    assert_eq!(
+        run_event(&tournament, &event, &actor).unwrap_err(),
+        EngineError::ExternalRegistration {
+            url: "https://tickets.example/e".to_string()
+        }
+    );
+
+    tournament.remove("registration_url");
+    tournament["state"] = "Waiting".into();
+    assert!(matches!(
+        run_event(&tournament, &event, &actor).unwrap_err(),
+        EngineError::WrongState { .. }
+    ));
+}
+
+#[test]
 fn test_player_blocked_upsert_during_playing() {
     let tournament = tournament_with_player("Playing");
     let decks = r#"[{"user_uid": "player-1", "round": null, "uid": "d1", "public": false, "winner": false, "finalist": false, "private": false}]"#;

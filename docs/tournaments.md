@@ -161,8 +161,8 @@ Planned ──open──> Registration ──close──> Waiting ⇄ Playing �
 
 | State | What it means | Key actions |
 |---|---|---|
-| `Planned` | initial | OpenRegistration |
-| `Registration` | players register/unregister | Register, AddPlayer, CloseRegistration, CancelRegistration |
+| `Planned` | initial | OpenRegistration, Unregister |
+| `Registration` | players register/unregister | Register, Unregister, AddPlayer, CloseRegistration, CancelRegistration |
 | `Waiting` | between rounds, check-in active | CheckIn, CheckInAll, StartRound, StartFinals, FinishTournament, CancelRound on the last round, ReopenRegistration until the first round, Register on open rounds |
 | `Playing` | round in progress | SetScore, Override, FinishRound, CancelRound, FinishTournament, seating edits, Register on open rounds before the finals |
 | `Finished` | complete | ReopenTournament, organizer SetScore/Override, owner deck corrections |
@@ -814,7 +814,7 @@ and the VEKN record outranks the archive from that moment on.
 | Action | Who |
 |---|---|
 | Create tournament | IC, NC, Prince |
-| Register / Unregister | any authenticated member, during Registration; Register also in Waiting and Playing on an open-rounds event before the finals |
+| Register / Unregister | any authenticated member — Register during Registration (and Waiting/Playing on an open-rounds event before the finals); Unregister during Planned and Registration |
 | Self-organize a round | registered players, open rounds with `self_organized_rounds`, Waiting/Playing, no finals |
 | Set score | players at the table during Playing; organizers whenever rounds exist |
 | Deck upload / delete | players for their own deck — any of their own, naming its round, once Finished — organizers for any but a private one once Finished, the winner's excepted |

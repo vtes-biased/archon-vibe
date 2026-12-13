@@ -607,7 +607,15 @@ fn apply_event(
         }
 
         TournamentEvent::Unregister { user_uid } => {
-            require_state(state, TournamentState::Registration)?;
+            if !matches!(
+                state,
+                TournamentState::Planned | TournamentState::Registration
+            ) {
+                return Err(EngineError::WrongState {
+                    expected: TournamentState::Registration.as_str().to_string(),
+                    current: state.as_str().to_string(),
+                });
+            }
 
             let external = tournament[tournament::REGISTRATION_URL]
                 .as_str()

@@ -329,7 +329,7 @@
   {/if}
   {#if tournament.state === "Registration" && !currentPlayerEntry}
     {@render selfRegister()}
-  {:else if tournament.state === "Registration" && currentPlayerEntry}
+  {:else if (tournament.state === "Planned" || tournament.state === "Registration") && currentPlayerEntry}
     <div class="text-sm mb-3 flex items-center justify-between gap-2">
       <span class="text-ink-bright">
         <span class="sr-only">{m.tournament_your_status()}</span>
@@ -392,7 +392,7 @@
       {#if !isFinals && tournament.open_rounds}{@render selfRegister()}{/if}
     {:else}
     <!-- State, score and the bar to clear are one fact: one line. -->
-    <div class="text-sm mb-3 flex items-start justify-between gap-2">
+    <div class="text-sm mb-3 flex flex-wrap items-start justify-between gap-2">
       <div class="min-w-0 flex flex-wrap items-center gap-x-1.5 gap-y-1">
         <span class="text-ink-bright">
           <span class="sr-only">{m.tournament_your_status()}</span>
@@ -413,32 +413,37 @@
           </span>
         {/if}
       </div>
-      {#if !tournament.online && !atCap && !iAmWaitlisted && currentPlayerEntry.state === "Registered" && tournament.state === "Waiting"}
-        <Button
-          variant="ghost"
-          onclick={() => showQrScanner = !showQrScanner}
-          disabled={actionLoading}
-        >
-          <QrCode class="w-4 h-4" />
-          {m.checkin_qr_scan_btn()}
-        </Button>
-      {:else if currentPlayerEntry.state === "Finished" && (tournament.state === "Waiting" || tournament.state === "Playing")}
-        <!-- Reversible, not confirmed: a drop-out never left the venue, so a self
-             check-in (at cap: to Completed, mid-round: back to their seat) is enough. -->
-        <Button
-          variant="ghost"
-          onclick={() => playerAction("CheckIn", { player_uid: userUid })}
-          disabled={actionLoading}
-        >
-          <Undo2 class="w-4 h-4" aria-hidden="true" />
-          {m.tournament_check_in_btn()}
-        </Button>
-      {:else if currentPlayerEntry.state !== "Finished" && (tournament.state === "Waiting" || tournament.state === "Playing")}
-        <Button
-          variant="danger"
-          onclick={() => showDropConfirm = true}
-          disabled={actionLoading}
-        ><Trash2 class="w-4 h-4" aria-hidden="true" />{m.tournament_drop_out_btn()}</Button>
+      {#if tournament.state === "Waiting" || tournament.state === "Playing"}
+        <div class="flex flex-wrap items-center gap-2 max-w-full">
+          {#if !tournament.online && !atCap && !iAmWaitlisted && currentPlayerEntry.state === "Registered" && tournament.state === "Waiting"}
+            <Button
+              variant="ghost"
+              onclick={() => showQrScanner = !showQrScanner}
+              disabled={actionLoading}
+            >
+              <QrCode class="w-4 h-4" />
+              {m.checkin_qr_scan_btn()}
+            </Button>
+          {/if}
+          {#if currentPlayerEntry.state === "Finished"}
+            <!-- Reversible, not confirmed: a drop-out never left the venue, so a self
+                 check-in (at cap: to Completed, mid-round: back to their seat) is enough. -->
+            <Button
+              variant="ghost"
+              onclick={() => playerAction("CheckIn", { player_uid: userUid })}
+              disabled={actionLoading}
+            >
+              <Undo2 class="w-4 h-4" aria-hidden="true" />
+              {m.tournament_check_in_btn()}
+            </Button>
+          {:else}
+            <Button
+              variant="danger"
+              onclick={() => showDropConfirm = true}
+              disabled={actionLoading}
+            ><Trash2 class="w-4 h-4" aria-hidden="true" />{m.tournament_drop_out_btn()}</Button>
+          {/if}
+        </div>
       {/if}
     </div>
     {#if actionError}<div class="mb-3">{@render refusal(actionError)}</div>{/if}

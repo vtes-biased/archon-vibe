@@ -227,7 +227,7 @@ _ACTION_STATES: dict[str, tuple[tuple[str, ...], str]] = {
     "CancelRegistration": (("Registration",), "Planned"),
     "ReopenRegistration": (("Waiting",), "Registration"),
     "Register": (("Registration", "Waiting", "Playing"), ""),
-    "Unregister": (("Registration",), ""),
+    "Unregister": (("Planned", "Registration"), ""),
     "AddPlayer": (_ANY_STATE, ""),
     "RemovePlayer": (("Planned", "Registration", "Waiting", "Finished"), ""),
     "ReplacePlayer": (_ANY_STATE, ""),
