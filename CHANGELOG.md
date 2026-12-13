@@ -10,6 +10,14 @@ these are player-facing lines, not developer notes.
 
 <!-- New entries go directly below this line. -->
 
+## Unreleased
+
+- Community links are now split into Community, Content, and Personal, with multi-country and worldwide channels and a header country switcher.
+- Promo distributions and inventory movements now use a searchable, stock-first multi-select picker, with promo lists sorted alphabetically.
+- Registered players can now unregister before registration opens, and Drop Out stays visible alongside Scan QR during check-in.
+- The screen now stays awake while showing a tournament check-in QR code.
+- Member and tournament cities are now always picked from the city list instead of typed freely.
+
 ## v1.6.5 — 2026-12-06
 
 - A V5 tournament now refuses a deck holding cards outside the V5 set, and names them.
