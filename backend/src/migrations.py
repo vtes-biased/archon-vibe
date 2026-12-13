@@ -16,9 +16,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from . import db
-from .community_links import link_key
-from .geonames import load_cities
-from .models import LINK_DEFAULT_PLACEMENT, CommunityLinkType, ObjectType
+from .models import ObjectType
 
 logger = logging.getLogger(__name__)
 
@@ -31,123 +29,7 @@ class Migration:
     rewrite: Callable[..., None]
 
 
-def _pick_member_city(full: dict) -> None:
-    country = (full.get("country") or "").upper()
-    name = full["city"].casefold()
-    picked = next(
-        (
-            c
-            for c in load_cities()
-            if country
-            and c["country_code"].upper() == country
-            and name in (c["name"].casefold(), c["ascii_name"].casefold())
-        ),
-        None,
-    )
-    full["city"] = picked["name"] if picked else None
-    full["city_geoname_id"] = picked["geoname_id"] if picked else None
-
-
-_PLACEMENT_RENAME = {"channel": "community", "profile": "personal"}
-_WORLDWIDE_LINK_KEYS = frozenset(
-    {
-        "discord.gg/vampire-the-eternal-struggle-official-887471681277399091",
-        "reddit.com/r/vtes",
-        "old.reddit.com/r/vtes",
-    }
-)
-
-
-def _rework_community_links(full: dict) -> None:
-    owner_country = (full.get("country") or "").upper() or None
-    for link in full.get("community_links") or []:
-        raw_place = link.get("placement")
-        if raw_place is None:
-            placement = LINK_DEFAULT_PLACEMENT[CommunityLinkType(link["type"])].value
-        else:
-            placement = _PLACEMENT_RENAME.get(raw_place, raw_place)
-        link["placement"] = placement
-        link.pop("note", None)
-        old_country = (link.pop("country", None) or "").upper() or None
-        old_mod = link.get("moderation")
-        worldwide = link_key(link["url"]).casefold() in _WORLDWIDE_LINK_KEYS
-
-        if placement == "community":
-            if worldwide:
-                countries: list[str] = []
-            elif link.get("countries"):
-                countries = sorted({c.upper() for c in link["countries"] if c})
-            else:
-                fallback = old_country or owner_country
-                countries = [fallback] if fallback else []
-        else:
-            countries = []
-
-        existing_pins = {c.upper() for c in (link.get("pinned_countries") or []) if c}
-        if old_mod == "national":
-            link["moderation"] = None
-            pin_country = old_country or owner_country
-            if placement != "personal" and not worldwide and pin_country:
-                existing_pins.add(pin_country)
-            pins = (
-                sorted(existing_pins & set(countries))
-                if placement == "community"
-                else (sorted(existing_pins) if placement == "content" else [])
-            )
-        elif old_mod in ("hidden", "global"):
-            if placement == "personal" and old_mod == "global":
-                link["moderation"] = None
-            pins = []
-        else:
-            link["moderation"] = None
-            pins = (
-                sorted(existing_pins & set(countries))
-                if placement == "community"
-                else (sorted(existing_pins) if placement == "content" else [])
-            )
-
-        link["countries"] = countries
-        link["pinned_countries"] = pins
-        link["languages"] = (
-            list(link.get("languages") or []) if placement == "content" else []
-        )
-
-
-MIGRATIONS: tuple[Migration, ...] = (
-    Migration(
-        name="member-city-picked",
-        obj_type=ObjectType.USER,
-        pending="""
-            SELECT uid FROM objects
-            WHERE type = 'user'
-              AND coalesce("full"->>'city', '') <> ''
-              AND "full"->>'city_geoname_id' IS NULL
-        """,
-        rewrite=_pick_member_city,
-    ),
-    Migration(
-        name="rework-community-links",
-        obj_type=ObjectType.USER,
-        pending="""
-            SELECT uid FROM objects
-            WHERE type = 'user'
-              AND "full"->'community_links' <> '[]'::jsonb
-              AND EXISTS (
-                SELECT 1 FROM jsonb_array_elements("full"->'community_links') el
-                WHERE el ? 'country'
-                   OR el ? 'note'
-                   OR NOT (el ? 'countries')
-                   OR NOT (el ? 'pinned_countries')
-                   OR el->>'placement' IS NULL
-                   OR el->>'placement' IN ('channel', 'profile')
-                   OR el->>'moderation' = 'national'
-                   OR (el->>'placement' <> 'content'
-                       AND coalesce(el->'languages', '[]'::jsonb) <> '[]'::jsonb)
-              )
-        """,
-        rewrite=_rework_community_links,
-    ),
-)
+MIGRATIONS: tuple[Migration, ...] = ()
 
 _LOCK_ROW = 'SELECT "full", deleted_at FROM objects WHERE uid = %s FOR UPDATE'
 _LOCK_AUTH_METHOD = "SELECT data FROM auth_methods WHERE uid = %s FOR UPDATE"
