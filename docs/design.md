@@ -312,13 +312,16 @@ Design for touch first, then enhance for desktop.
   input hints. The banner scrolls into view when it fills, since the submit
   button sits below a long form. A constraint bubble can fail to show (a `datetime-local` `min` on
   iPad swallowed the tap with no message), and the submit then dies silently.
-- **A repeated row beats a row per candidate.** Where a form takes a quantity
-  against several catalogue items, add rows on demand — a picker plus a
-  quantity plus a remove control, options excluding what other rows took — and
-  never render one input per catalogue entry. The per-entry form grows with a
-  catalogue that only grows, and its inner scroller nests inside the modal's
-  own. The promo movement and tournament distribution editors are the two
-  instances.
+- **A multi-select picker feeds a compact quantity list.** Where a form takes
+  quantities against several catalogue items, pick them in a dedicated
+  searchable, alphabetical multi-select view (stock-first with remaining counts
+  when debiting a holder, rest of the eligible catalogue below so unrecorded
+  stock stays selectable, options excluding what is already picked) and render
+  only the picked items in a compact list with quantity inputs and remove
+  controls. Both a row-per-candidate table and a one-by-one `<select>` loop
+  break down as the catalogue grows — the table nests an inner scroller, and
+  the dropdown loop forces a full catalogue scroll per item on mobile. The
+  promo movement and tournament distribution editors are the two instances.
 - **Containers**: full width on mobile, max-width on larger screens.
 - **Tables must reflow to cards** on mobile — the player table is the canonical
   case — or signal a horizontal-scroll affordance.

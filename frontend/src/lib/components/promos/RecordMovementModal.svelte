@@ -8,6 +8,7 @@
   import Button from "#lib/components/Button.svelte";
   import SegmentedToggle from "#lib/components/SegmentedToggle.svelte";
   import UserPicker from "#lib/components/UserPicker.svelte";
+  import PromoPicker from "./PromoPicker.svelte";
   import { Plus, X } from "@lucide/svelte";
   import * as m from '#lib/paraglide/messages.js';
 
@@ -17,7 +18,7 @@
     onclose,
     onrecorded,
   }: {
-    promos: Promo[]; // active promos
+    promos: Promo[];
     canManagePromo?: boolean;
     onclose: () => void;
     onrecorded: () => void;
@@ -26,10 +27,9 @@
   const auth = $derived(getAuthState());
 
   let kind = $state<PromoLedgerKind>("assignment");
-  const sortedPromos = $derived([...promos].sort((a, b) => a.name.localeCompare(b.name)));
-  let rows = $state<{ promo_uid: string; qty: number | null; touched: boolean }[]>([
-    { promo_uid: "", qty: 1, touched: false },
-  ]);
+  let rows = $state<{ promo_uid: string; qty: number | null; touched: boolean }[]>([]);
+  let picking = $state(false);
+  let dialogEl: HTMLDivElement | undefined;
   let note = $state("");
   let toUser = $state<UserListItem | null>(null);
   // IC only: null = self (the server default).
@@ -43,19 +43,24 @@
 
   let saving = $state(false);
 
-  function optionsFor(index: number): Promo[] {
-    const chosen = new Set(rows.filter((_, i) => i !== index).map((r) => r.promo_uid));
-    return sortedPromos.filter((p) => !chosen.has(p.uid));
-  }
+  const promoByUid = $derived(new Map(promos.map((p) => [p.uid, p])));
+  const sourceUid = $derived(canManagePromo && fromUser ? fromUser.uid : auth.user?.uid ?? "");
+  const pickerStock = $derived.by((): Record<string, number> | null => {
+    if (kind === "intake" || !sourceUid) return null;
+    const map: Record<string, number> = {};
+    for (const p of promos) {
+      const rem = p.holdings?.[sourceUid]?.remaining;
+      if (rem !== undefined && rem > 0) map[p.uid] = rem;
+    }
+    return map;
+  });
 
   function validQty(qty: number | null): boolean {
     return qty !== null && Number.isInteger(qty) && qty !== 0;
   }
 
-  const rowInvalid = (r: { promo_uid: string; qty: number | null }) =>
-    !r.promo_uid || !validQty(r.qty);
-  const hasInvalidRow = $derived(rows.some(rowInvalid));
-  const flagRows = $derived(rows.some((r) => r.touched && rowInvalid(r)));
+  const hasInvalidRow = $derived(rows.some((r) => !validQty(r.qty)));
+  const flagRows = $derived(rows.some((r) => r.touched && !validQty(r.qty)));
   const canSubmit = $derived(
     rows.length > 0 &&
       !hasInvalidRow &&
@@ -64,7 +69,6 @@
       !saving
   );
 
-  // Stock lifecycle order: in, move, out.
   const kinds: PromoLedgerKind[] = ["intake", "assignment", "distribution"];
   const kindLabels: Record<PromoLedgerKind, () => string> = {
     intake: m.promo_ledger_kind_intake,
@@ -99,16 +103,31 @@
     }
   }
 
+  function closePicker() {
+    picking = false;
+    dialogEl?.focus();
+  }
+
   function requestClose() {
+    if (picking) {
+      closePicker();
+      return;
+    }
     if (!saving) onclose();
   }
 
-  function addRow() {
-    rows = [...rows, { promo_uid: "", qty: 1, touched: true }];
+  function handlePick(promoUids: string[]) {
+    closePicker();
+    if (promoUids.length === 0) return;
+    const existing = new Set(rows.map((r) => r.promo_uid));
+    const added = promoUids
+      .filter((uid) => !existing.has(uid))
+      .map((uid) => ({ promo_uid: uid, qty: 1, touched: false }));
+    if (added.length > 0) rows = [...rows, ...added];
   }
 
-  function removeRow(index: number) {
-    rows = rows.filter((_, i) => i !== index);
+  function removeRow(uid: string) {
+    rows = rows.filter((r) => r.promo_uid !== uid);
   }
 
   function focusOnMount(node: HTMLElement) {
@@ -117,7 +136,7 @@
   }
 
   const inputClass =
-    'w-full px-3 py-2 text-sm border border-line-strong rounded-lg bg-surface-card text-ink-bright focus:ring-2 focus:ring-accent focus:border-transparent';
+    'w-full px-3 py-2 min-h-[44px] text-sm border border-line-strong rounded-lg bg-surface-card text-ink-bright focus:ring-2 focus:ring-accent focus:border-transparent';
 </script>
 
 {#snippet userChip(user: UserListItem, onclear: () => void)}
@@ -141,136 +160,141 @@
   </span>
 {/snippet}
 
-<!-- Full-screen sheet on mobile, centered card at sm:+ -->
 <div
   role="presentation"
   class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm sm:flex sm:items-center sm:justify-center sm:p-4"
   onclick={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) requestClose(); }}
 >
   <div
+    bind:this={dialogEl}
     role="dialog"
     aria-modal="true"
-    aria-labelledby="promo-movement-title"
+    aria-labelledby={picking ? "promo-picker-title" : "promo-movement-title"}
     tabindex="-1"
     use:dialogPanel={requestClose}
     use:focusOnMount
     onkeydown={(e) => e.stopPropagation()}
-    class="bg-surface-card w-full h-full overflow-y-auto pt-safe-t pb-safe-b sm:pt-0 sm:pb-safe-b sm:h-auto sm:max-h-[85dvh] sm:max-w-md sm:rounded-lg sm:border sm:border-line sm:shadow-xl"
+    class="bg-surface-card flex flex-col overflow-hidden w-full h-full pt-safe-t pb-safe-b sm:pt-0 sm:pb-0 sm:h-auto sm:max-h-[85dvh] sm:max-w-md sm:rounded-lg sm:border sm:border-line sm:shadow-xl"
   >
-    <div class="p-6 border-b border-line">
-      <h2 id="promo-movement-title" class="text-xl font-medium text-ink-strong">{m.promo_movement_title()}</h2>
-    </div>
+    {#if picking}
+      <PromoPicker
+        {promos}
+        excludeUids={rows.map((r) => r.promo_uid)}
+        stock={pickerStock}
+        onconfirm={handlePick}
+        oncancel={closePicker}
+      />
+    {:else}
+      <div class="shrink-0 p-6 border-b border-line">
+        <h2 id="promo-movement-title" class="text-xl font-medium text-ink-strong">{m.promo_movement_title()}</h2>
+      </div>
 
-    <form novalidate onsubmit={(e) => { e.preventDefault(); submit(); }} class="p-6 space-y-4">
-      <SegmentedToggle options={kinds.map(k => ({ id: k, label: kindLabels[k]() }))} bind:active={kind} label={m.promo_movement_title()} block />
+      <form novalidate onsubmit={(e) => { e.preventDefault(); submit(); }} class="flex-auto min-h-0 overflow-y-auto p-6 space-y-4">
+        <SegmentedToggle options={kinds.map(k => ({ id: k, label: kindLabels[k]() }))} bind:active={kind} label={m.promo_movement_title()} block />
 
-      <div>
-        <span class="block text-sm text-ink-muted mb-1">{m.promo_movement_quantities_label()} *</span>
-        <div class="space-y-2">
-          {#each rows as row, i}
-            <div class="flex items-center gap-2">
-              <select
-                bind:value={row.promo_uid}
-                onchange={() => (row.touched = true)}
-                aria-label={m.promos_select()}
-                class="flex-1 min-w-0 px-3 min-h-[44px] text-sm border rounded-lg bg-surface-card text-ink-bright focus:ring-2 focus:ring-accent focus:border-transparent {!row.touched || row.promo_uid ? 'border-line-strong' : 'border-warn'}"
-              >
-                <option value="" disabled>{m.promos_select()}</option>
-                {#each optionsFor(i) as promo (promo.uid)}
-                  <option value={promo.uid}>{promo.name}</option>
-                {/each}
-              </select>
-              <input
-                type="number"
-                step="1"
-                bind:value={row.qty}
-                onchange={() => (row.touched = true)}
-                aria-label={m.promo_movement_qty_label()}
-                class="w-16 shrink-0 px-2 text-center min-h-[44px] text-sm border rounded-lg bg-surface-card text-ink-bright focus:ring-2 focus:ring-accent focus:border-transparent {!row.touched || validQty(row.qty) ? 'border-line-strong' : 'border-warn'}"
+        {#if kind === "assignment"}
+          <!-- The effective source can't be the recipient: a self-assignment nets
+               to zero in the recompute (intake covers self-crediting). -->
+          <div>
+            <span class="block text-sm text-ink-muted mb-1">{m.promo_movement_to_label()} *</span>
+            {#if toUser}
+              {@render userChip(toUser, () => (toUser = null))}
+            {:else}
+              <UserPicker
+                onselect={(u) => (toUser = u)}
+                excludeUids={auth.user ? [fromUser?.uid ?? auth.user.uid] : []}
               />
-              <button
-                type="button"
-                onclick={() => removeRow(i)}
-                disabled={rows.length === 1}
-                class="min-w-[44px] min-h-[44px] shrink-0 inline-flex items-center justify-center text-ink-faint hover:text-link transition-colors disabled:opacity-40"
-                aria-label={m.promos_remove()}
-              >
-                <X class="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
-          {/each}
-        </div>
-        {#if flagRows}
-          <p class="mt-1 text-xs text-warn">{m.promo_movement_row_hint()}</p>
+            {/if}
+          </div>
         {/if}
-        <p class="mt-1 text-xs text-ink-faint">{m.promo_movement_qty_hint()}</p>
-        <button
-          type="button"
-          onclick={addRow}
-          disabled={rows.length >= sortedPromos.length}
-          class="mt-1 inline-flex items-center gap-1 min-h-[44px] text-sm text-ink-muted hover:text-ink-strong transition-colors disabled:opacity-40"
-        >
-          <Plus class="w-4 h-4" aria-hidden="true" />
-          {m.promos_add()}
-        </button>
-      </div>
 
-      {#if kind === "assignment"}
-        <!-- The effective source can't be the recipient: a self-assignment nets
-             to zero in the recompute (intake covers self-crediting). -->
+        {#if canManagePromo}
+          <!-- from_uid doubles as the receiving holder for intakes -->
+          <div>
+            <span class="block text-sm text-ink-muted mb-1">
+              {kind === "intake" ? m.promo_movement_received_by_label() : m.promo_movement_from_label()}
+            </span>
+            {#if fromUser}
+              {@render userChip(fromUser, () => (fromUser = null))}
+            {:else if auth.user}
+              <p class="text-sm text-ink mb-2">
+                {kind === "intake"
+                  ? m.promo_movement_received_by_self({ name: auth.user.name })
+                  : m.promo_movement_from_self({ name: auth.user.name })}
+              </p>
+              <UserPicker
+                onselect={(u) => (fromUser = u)}
+                excludeUids={toUser ? [auth.user.uid, toUser.uid] : [auth.user.uid]}
+              />
+            {/if}
+          </div>
+        {/if}
+
         <div>
-          <span class="block text-sm text-ink-muted mb-1">{m.promo_movement_to_label()} *</span>
-          {#if toUser}
-            {@render userChip(toUser, () => (toUser = null))}
-          {:else}
-            <UserPicker
-              onselect={(u) => (toUser = u)}
-              excludeUids={auth.user ? [fromUser?.uid ?? auth.user.uid] : []}
-            />
+          <span class="block text-sm text-ink-muted mb-1">{m.promo_movement_quantities_label()} *</span>
+          {#if rows.length > 0}
+            <div class="space-y-2 mb-2">
+              {#each rows as row (row.promo_uid)}
+                <div class="flex items-center gap-2">
+                  <span class="flex-1 min-w-0 text-sm text-ink-bright leading-snug">
+                    {promoByUid.get(row.promo_uid)?.name ?? row.promo_uid}
+                  </span>
+                  <input
+                    type="number"
+                    step="1"
+                    bind:value={row.qty}
+                    oninput={() => (row.touched = true)}
+                    aria-label={m.promo_movement_qty_label()}
+                    class="w-16 shrink-0 px-2 text-center min-h-[44px] text-sm border rounded-lg bg-surface-card text-ink-bright focus:ring-2 focus:ring-accent focus:border-transparent {!row.touched || validQty(row.qty) ? 'border-line-strong' : 'border-warn'}"
+                  />
+                  <button
+                    type="button"
+                    onclick={() => removeRow(row.promo_uid)}
+                    class="min-w-[44px] min-h-[44px] shrink-0 inline-flex items-center justify-center text-ink-faint hover:text-link transition-colors"
+                    aria-label={m.promos_remove()}
+                  >
+                    <X class="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+              {/each}
+            </div>
           {/if}
+          {#if flagRows}
+            <p class="mt-1 text-xs text-warn">{m.promo_movement_row_hint()}</p>
+          {/if}
+          {#if rows.length > 0}
+            <p class="mt-1 text-xs text-ink-faint">{m.promo_movement_qty_hint()}</p>
+          {/if}
+          <button
+            type="button"
+            onclick={() => (picking = true)}
+            disabled={rows.length >= promos.length}
+            class="mt-1 inline-flex items-center gap-1 min-h-[44px] text-sm text-ink-muted hover:text-ink-strong transition-colors disabled:opacity-40"
+          >
+            <Plus class="w-4 h-4" aria-hidden="true" />
+            {m.promos_add()}
+          </button>
         </div>
-      {/if}
 
-      {#if canManagePromo}
-        <!-- from_uid doubles as the receiving holder for intakes -->
         <div>
-          <span class="block text-sm text-ink-muted mb-1">
-            {kind === "intake" ? m.promo_movement_received_by_label() : m.promo_movement_from_label()}
-          </span>
-          {#if fromUser}
-            {@render userChip(fromUser, () => (fromUser = null))}
-          {:else if auth.user}
-            <p class="text-sm text-ink mb-2">
-              {kind === "intake"
-                ? m.promo_movement_received_by_self({ name: auth.user.name })
-                : m.promo_movement_from_self({ name: auth.user.name })}
-            </p>
-            <UserPicker
-              onselect={(u) => (fromUser = u)}
-              excludeUids={toUser ? [auth.user.uid, toUser.uid] : [auth.user.uid]}
-            />
-          {/if}
+          <label for="movement-date" class="block text-sm text-ink-muted mb-1">{m.promo_movement_date_label()}</label>
+          <input id="movement-date" type="date" bind:value={happenedAt} class={inputClass} />
         </div>
-      {/if}
 
-      <div>
-        <label for="movement-date" class="block text-sm text-ink-muted mb-1">{m.promo_movement_date_label()}</label>
-        <input id="movement-date" type="date" bind:value={happenedAt} class={inputClass} />
-      </div>
+        <div>
+          <label for="movement-note" class="block text-sm text-ink-muted mb-1">{m.promo_movement_note_label()}</label>
+          <input id="movement-note" type="text" bind:value={note} maxlength="500" class={inputClass} />
+        </div>
 
-      <div>
-        <label for="movement-note" class="block text-sm text-ink-muted mb-1">{m.promo_movement_note_label()}</label>
-        <input id="movement-note" type="text" bind:value={note} maxlength="500" class={inputClass} />
-      </div>
-
-      <div class="flex gap-2 pt-2">
-        <Button type="submit" variant="primary" size="lg" class="flex-1" loading={saving} disabled={!canSubmit}>
-          {submitLabels[kind]()}
-        </Button>
-        <Button variant="secondary" size="lg" disabled={saving} onclick={requestClose}>
-          {m.common_cancel()}
-        </Button>
-      </div>
-    </form>
+        <div class="flex gap-2 pt-2">
+          <Button type="submit" variant="primary" size="lg" class="flex-1 min-h-[44px]" loading={saving} disabled={!canSubmit}>
+            {submitLabels[kind]()}
+          </Button>
+          <Button variant="secondary" size="lg" class="min-h-[44px]" disabled={saving} onclick={requestClose}>
+            {m.common_cancel()}
+          </Button>
+        </div>
+      </form>
+    {/if}
   </div>
 </div>

@@ -1,9 +1,12 @@
 <script lang="ts">
+  import { dialogPanel } from "#lib/actions/dialog.ts";
   import type { Tournament, Promo, PromoDistribution } from "#lib/types.ts";
   import { getAllPromos, getUser } from "#lib/db.ts";
+  import { syncManager } from "#lib/sync.ts";
   import { tournamentAction } from "#lib/tournament-actions.ts";
   import { getAuthState } from "#lib/stores/auth.svelte.ts";
   import { showToast } from "#lib/stores/toast.svelte.ts";
+  import PromoPicker from "#lib/components/promos/PromoPicker.svelte";
   import { Plus, X } from "@lucide/svelte";
   import * as m from '#lib/paraglide/messages.js';
 
@@ -24,10 +27,25 @@
   );
 
   let catalog = $state<Promo[]>([]);
+  let ownStock = $state<Record<string, number>>({});
   let organizerNames = $state<Record<string, string>>({});
+  let picking = $state(false);
+
+  async function loadPromoData() {
+    catalog = (await getAllPromos()).filter(p => !p.deleted_at);
+    const uid = getAuthState().user?.uid;
+    ownStock = uid ? ((await getUser(uid))?.promo_stock ?? {}) : {};
+  }
 
   $effect(() => {
-    getAllPromos().then(promos => { catalog = promos; });
+    loadPromoData();
+    const handler = (event: { type: string }) => {
+      if (event.type === "promo" || event.type === "user" || event.type === "sync_complete") {
+        loadPromoData();
+      }
+    };
+    syncManager.addEventListener(handler);
+    return () => syncManager.removeEventListener(handler);
   });
 
   const organizers = $derived(tournament.organizers_uids ?? []);
@@ -41,6 +59,7 @@
     }
   });
 
+  const promoByUid = $derived(new Map(catalog.map(p => [p.uid, p])));
   const eligible = $derived(
     catalog
       .filter(p =>
@@ -55,47 +74,38 @@
   const hiddenByGating = $derived(
     catalog.filter(p => p.active).length - eligible.length
   );
+  const availableCount = $derived(
+    eligible.filter(p => !rows.some(r => r.promo_uid === p.uid)).length
+  );
 
-  // A row's options exclude promos chosen in other rows but always include its
-  // own current pick (even retired or re-gated), so an existing report keeps
-  // rendering.
-  function optionsFor(index: number): Promo[] {
-    const chosen = new Set(rows.filter((_, i) => i !== index).map(r => r.promo_uid));
-    const opts = eligible.filter(p => !chosen.has(p.uid));
-    const current = rows[index]?.promo_uid;
-    if (current && !opts.some(p => p.uid === current)) {
-      const cur = catalog.find(p => p.uid === current);
-      if (cur) {
-        opts.push(cur);
-        opts.sort((a, b) => a.name.localeCompare(b.name));
-      }
+  // IC/NC receive Promo.holdings for every holder; plain organizers fall back to
+  // their own User.promo_stock when reporting against themselves.
+  const sourceStock = $derived.by((): Record<string, number> => {
+    if (!stockSource) return {};
+    const isSelf = stockSource === getAuthState().user?.uid;
+    const map: Record<string, number> = {};
+    for (const p of eligible) {
+      const rem = p.holdings?.[stockSource]?.remaining ?? (isSelf ? ownStock[p.uid] : undefined);
+      if (rem !== undefined && rem > 0) map[p.uid] = rem;
     }
-    return opts;
+    return map;
+  });
+
+  function validQty(qty: number): boolean {
+    return Number.isInteger(qty) && qty >= 1;
   }
 
-  // Cleared qty binds to null; promo may be unpicked on a fresh row. Saving is
-  // suspended while any row is invalid — say so instead of silently no-oping.
-  const hasInvalidRow = $derived(rows.some(r => !r.promo_uid || !(r.qty >= 1)));
+  // Cleared qty binds to null; suspend saving and warn instead of silently no-oping.
+  const hasInvalidRow = $derived(rows.some(r => !validQty(r.qty)));
 
-  // Own computed stock (server-written, streamed to own profile): warn, never
-  // block, when a reported promo's remaining goes negative. Re-read on
-  // tournament change to pick up the post-save recompute.
-  let ownStock = $state<Record<string, number>>({});
-  $effect(() => {
-    void tournament.modified;
-    const uid = getAuthState().user?.uid;
-    if (uid) getUser(uid).then(u => { ownStock = u?.promo_stock ?? {}; });
-  });
   const negativeStockNames = $derived(
     stockSource === getAuthState().user?.uid
       ? rows
           .filter(r => r.promo_uid && (ownStock[r.promo_uid] ?? 0) < 0)
-          .map(r => catalog.find(p => p.uid === r.promo_uid)?.name ?? r.promo_uid)
+          .map(r => promoByUid.get(r.promo_uid)?.name ?? r.promo_uid)
       : []
   );
 
-  // Raffle pre-fill hint: promos raffled at this event (one copy per winner)
-  // but absent from the report. Suggestion only — raffles never auto-count.
   let dismissedHints = $state<Set<string>>(new Set());
   const raffleHints = $derived.by(() => {
     const totals = new Map<string, number>();
@@ -106,7 +116,7 @@
     }
     return [...totals]
       .filter(([uid]) => !rows.some(r => r.promo_uid === uid) && !dismissedHints.has(uid))
-      .map(([uid, qty]) => ({ uid, qty, name: catalog.find(p => p.uid === uid)?.name ?? uid }));
+      .map(([uid, qty]) => ({ uid, qty, name: promoByUid.get(uid)?.name ?? uid }));
   });
 
   function applyHint(hint: { uid: string; qty: number }) {
@@ -132,12 +142,20 @@
     }
   }
 
-  function addRow() {
-    rows = [...rows, { promo_uid: "", qty: 1 }];
+  function handlePick(promoUids: string[]) {
+    picking = false;
+    if (promoUids.length === 0) return;
+    const existing = new Set(rows.map(r => r.promo_uid));
+    const added = promoUids
+      .filter(uid => !existing.has(uid))
+      .map(uid => ({ promo_uid: uid, qty: 1 }));
+    if (added.length === 0) return;
+    rows = [...rows, ...added];
+    save();
   }
 
-  function removeRow(index: number) {
-    rows = rows.filter((_, i) => i !== index);
+  function removeRow(uid: string) {
+    rows = rows.filter(r => r.promo_uid !== uid);
     save();
   }
 </script>
@@ -162,46 +180,41 @@
 
   {#each raffleHints as hint (hint.uid)}
     <div class="flex items-center gap-2 mb-2 text-xs text-ink-muted">
-      <span>{m.promos_raffled_hint({ count: String(hint.qty), name: hint.name })}</span>
-      <button onclick={() => applyHint(hint)} disabled={saving}
-        class="text-link hover:underline min-h-[28px]">{m.promos_raffled_add()}</button>
-      <button onclick={() => { dismissedHints = new Set([...dismissedHints, hint.uid]); }}
-        class="min-w-[28px] min-h-[28px] flex items-center justify-center text-ink-faint hover:text-ink-strong transition-colors"
+      <span class="flex-1 min-w-0">{m.promos_raffled_hint({ count: String(hint.qty), name: hint.name })}</span>
+      <button type="button" onclick={() => applyHint(hint)} disabled={saving}
+        class="text-link hover:underline min-h-[44px] px-1 shrink-0">{m.promos_raffled_add()}</button>
+      <button type="button" onclick={() => { dismissedHints = new Set([...dismissedHints, hint.uid]); }}
+        class="min-w-[44px] min-h-[44px] shrink-0 flex items-center justify-center text-ink-faint hover:text-ink-strong transition-colors"
         aria-label={m.promos_raffled_dismiss()}
-      ><X class="w-3 h-3" /></button>
+      ><X class="w-4 h-4" aria-hidden="true" /></button>
     </div>
   {/each}
 
   {#if rows.length > 0}
     <div class="space-y-2 mb-3">
-      {#each rows as row, i}
-        <div class="flex items-center gap-1">
-          <select
-            bind:value={row.promo_uid}
-            onchange={() => save()}
-            aria-label={m.promos_select()}
-            class="flex-1 min-w-0 px-2 py-1 min-h-[44px] text-sm bg-surface-muted border rounded text-ink-strong focus:border-accent-strong-hover focus:outline-none {row.promo_uid ? 'border-line-strong' : 'border-warn'}"
-          >
-            <option value="" disabled>{m.promos_select()}</option>
-            {#each optionsFor(i) as promo (promo.uid)}
-              <option value={promo.uid}>{promo.name}</option>
-            {/each}
-          </select>
+      {#each rows as row (row.promo_uid)}
+        <div class="flex items-center gap-2">
+          <span class="flex-1 min-w-0 text-sm text-ink-strong leading-snug">
+            {promoByUid.get(row.promo_uid)?.name ?? row.promo_uid}
+          </span>
           <input
             type="number"
+            step="1"
+            inputmode="numeric"
             bind:value={row.qty}
             onchange={() => save()}
             min={1}
             max={999}
             aria-label={m.promos_qty()}
-            class="w-16 px-2 py-1 min-h-[44px] text-sm bg-surface-muted border rounded text-ink-strong text-center focus:border-accent-strong-hover focus:outline-none {row.qty >= 1 ? 'border-line-strong' : 'border-warn'}"
+            class="w-16 shrink-0 px-2 py-1 min-h-[44px] text-sm bg-surface-muted border rounded text-ink-strong text-center focus:border-accent-strong-hover focus:outline-none {validQty(row.qty) ? 'border-line-strong' : 'border-warn'}"
           />
           <button
-            onclick={() => removeRow(i)}
+            type="button"
+            onclick={() => removeRow(row.promo_uid)}
             disabled={saving}
-            class="min-w-[44px] min-h-[44px] flex items-center justify-center text-ink-faint hover:text-link transition-colors"
+            class="min-w-[44px] min-h-[44px] shrink-0 flex items-center justify-center text-ink-faint hover:text-link transition-colors"
             aria-label={m.promos_remove()}
-          ><X class="w-4 h-4" /></button>
+          ><X class="w-4 h-4" aria-hidden="true" /></button>
         </div>
       {/each}
     </div>
@@ -220,11 +233,38 @@
   {/if}
 
   <button
-    onclick={addRow}
-    disabled={saving}
-    class="flex items-center gap-1 min-h-[44px] text-sm text-ink-muted hover:text-ink-strong transition-colors"
+    type="button"
+    onclick={() => (picking = true)}
+    disabled={saving || availableCount === 0}
+    class="flex items-center gap-1 min-h-[44px] text-sm text-ink-muted hover:text-ink-strong transition-colors disabled:opacity-40"
   >
-    <Plus class="w-4 h-4" />
+    <Plus class="w-4 h-4" aria-hidden="true" />
     {m.promos_add()}
   </button>
 </div>
+
+{#if picking}
+  <div
+    role="presentation"
+    class="fixed inset-0 z-[60] bg-black/50 backdrop-blur-sm sm:flex sm:items-center sm:justify-center sm:p-4"
+    onclick={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) picking = false; }}
+  >
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="promo-picker-title"
+      tabindex="-1"
+      use:dialogPanel={() => (picking = false)}
+      onkeydown={(e) => e.stopPropagation()}
+      class="bg-surface-card flex flex-col overflow-hidden w-full h-full pt-safe-t pb-safe-b sm:pt-0 sm:pb-0 sm:h-auto sm:max-h-[85dvh] sm:max-w-md sm:rounded-lg sm:border sm:border-line sm:shadow-xl"
+    >
+      <PromoPicker
+        promos={eligible}
+        excludeUids={rows.map(r => r.promo_uid)}
+        stock={sourceStock}
+        onconfirm={handlePick}
+        oncancel={() => (picking = false)}
+      />
+    </div>
+  </div>
+{/if}
