@@ -10,7 +10,7 @@ these are player-facing lines, not developer notes.
 
 <!-- New entries go directly below this line. -->
 
-## Unreleased
+## v1.7.0 — 2026-12-13
 
 - Community links are now split into Community, Content, and Personal, with multi-country and worldwide channels and a header country switcher.
 - Promo distributions and inventory movements now use a searchable, stock-first multi-select picker, with promo lists sorted alphabetically.
