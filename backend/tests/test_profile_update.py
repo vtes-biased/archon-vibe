@@ -322,6 +322,33 @@ async def test_link_names_and_personal_placement(test_client: AsyncClient, test_
         [],
     )
 
+    pinned = CommunityLink(
+        type="discord",
+        url="https://discord.gg/mine",
+        label="Mine",
+        placement="community",
+        countries=["FR"],
+        moderation="global",
+    )
+    owner = await _insert_user(roles=[], vekn_id="1000014", community_links=[pinned])
+    response = await test_client.patch(
+        "/auth/me",
+        json={
+            "community_links": [
+                {
+                    "type": "discord",
+                    "url": pinned.url,
+                    "label": pinned.label,
+                    "placement": "personal",
+                }
+            ]
+        },
+        headers=make_auth_header(owner.uid),
+    )
+    assert response.status_code == 200
+    [converted] = response.json()["user"]["community_links"]
+    assert (converted["placement"], converted.get("moderation")) == ("personal", None)
+
 
 @pytest.mark.asyncio
 async def test_a_resave_keeps_a_failing_links_date(test_client: AsyncClient, test_db):

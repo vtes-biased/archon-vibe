@@ -82,7 +82,7 @@
   const ownerUid = $derived(newOwner?.uid ?? currentOwner?.uid ?? auth.user?.uid);
   const currentModeration = original?.moderation ?? "none";
   let moderation = $state<string>(currentModeration);
-  let savedModeration = currentModeration;
+  let savedModeration = $state<string>(currentModeration);
   let savedPins = [...(original?.pinned_countries ?? [])].sort();
 
   const isCommunity = $derived(placement === "community");
@@ -206,7 +206,10 @@
       if (!valid || signature === savedSignature) return true;
       const sent = { signature, link: draft, moderation, pins: sortedPinsDraft };
       saving = true;
-      const stateArg = sent.moderation === savedModeration ? null : sent.moderation;
+      const stateArg =
+        sent.moderation === savedModeration || (savedModeration === "global" && !canPinGlobal)
+          ? null
+          : sent.moderation;
       const pinsArg = JSON.stringify(sent.pins) === JSON.stringify(savedPins) ? null : sent.pins;
       const ok = await onsave(sent.link, stateArg, pinsArg, null, savedUrl);
       saving = false;

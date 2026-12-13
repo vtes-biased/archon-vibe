@@ -180,6 +180,25 @@ async def test_multi_country_community_link_pins_are_per_country(
     assert (
         await test_client.patch(
             endpoint,
+            json={"url": LINK_URL, "placement": "personal"},
+            headers=make_auth_header(fr_nc.uid),
+        )
+    ).status_code == 403
+    assert (
+        await test_client.patch(
+            endpoint,
+            json={
+                "url": LINK_URL,
+                "type": "website",
+                "placement": "content",
+                "languages": ["fr"],
+            },
+            headers=make_auth_header(fr_nc.uid),
+        )
+    ).status_code == 403
+    assert (
+        await test_client.patch(
+            endpoint,
             json={"url": LINK_URL, "state": "hidden"},
             headers=make_auth_header(us_nc.uid),
         )
