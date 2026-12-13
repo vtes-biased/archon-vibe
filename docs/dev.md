@@ -168,7 +168,7 @@ Its `test` profile backs `mise run test-e2e` ([testing](testing.md)).
 ## Deployment
 
 Real deployment is **wheels plus systemd**, both environments deployed with
-**pyinfra** from `deploy/`. There is no Docker production path. Production runs on a 945 MB single-core VPS with a
+**pyinfra** from `deploy/`. There is no Docker production path. Production runs **Ubuntu 26.04 LTS** on a 945 MB single-core VPS with a
 24 GB disk, which is why the connection pool is small and bulk table loads are
 forbidden ([architecture](architecture.md#database-access)).
 
@@ -378,7 +378,9 @@ play's ssh session, where a drop kills it halfway. The upgrader disables the
 codename-keyed repos (PGDG, Fluent Bit), and its own reboot checks no unit, so it
 is followed by `setup-prod` (which re-points them), `deploy-prod` (the vhosts for
 the new nginx), `FORCE=1 mise run reboot-prod`, and a second `setup-prod` that
-must show nothing to change.
+must show nothing to change. The box comes back with **new ssh host keys**: check
+the fingerprint on the provider console before replacing its line in
+`deploy/known_hosts`.
 
 **An OS upgrade is rehearsed on an OrbStack machine**, since beta runs Debian and
 belongs to server-setup. `mise run rehearsal-machine [codename]` builds
