@@ -7,7 +7,7 @@
   import { showToast } from "#lib/stores/toast.svelte.ts";
   import { getAuthState } from "#lib/stores/auth.svelte.ts";
   import { canMergeAccounts } from "#lib/engine.ts";
-  import { UserPlus, Link, Unlink, GitMerge, Flower2, Trash2, TriangleAlert, ArrowLeftRight, EyeOff, Handshake } from "@lucide/svelte";
+  import { UserPlus, Link, Unlink, GitMerge, Flower2, Trash2, TriangleAlert, ArrowLeftRight, EyeOff, Handshake, Pencil, X } from "@lucide/svelte";
   import Button from '#lib/components/Button.svelte';
   import UserPicker from '#lib/components/UserPicker.svelte';
   import { getCountryFlag } from "#lib/geonames.ts";
@@ -40,6 +40,10 @@
   const auth = $derived(getAuthState());
   const isDeceased = $derived(!!user.deceased_at);
   const isAnonymized = $derived(!!user.anonymized_at);
+  // Keep visible if already set on a VEKN-less member so it can be cleared.
+  const showDeceasedAction = $derived(canMarkDeceased && (isDeceased || !!user.vekn_id));
+  const showAnonymizeAction = $derived(canAnonymize && !!user.vekn_id && !isAnonymized);
+  const showLifecycleRow = $derived(isDeceased || isAnonymized || showDeceasedAction || showAnonymizeAction);
 
   let showLinkModal = $state(false);
   let showSponsorConfirm = $state(false);
@@ -187,14 +191,54 @@
 <div>
   <h2 class="text-lg font-semibold text-ink-bright mb-3">{m.vekn_title()}</h2>
   <div class="bg-surface-card border border-line rounded-lg p-4">
-    <p class="text-sm text-ink mb-3">
+    <p class="text-sm text-ink">
       {#if user.vekn_id}
         {m.vekn_id_display({ id: user.vekn_id })}
       {:else}
         {m.vekn_no_id()}
       {/if}
     </p>
-    <div class="flex flex-wrap gap-2">
+
+    {#if !sponsorOnly && user.vekn_id && !isAnonymized}
+      <div class="mt-1 flex items-center justify-between gap-2">
+        <span class="text-sm text-ink inline-flex items-center gap-1.5 min-w-0">
+          <Handshake class="w-4 h-4 shrink-0 text-ink-muted" aria-hidden="true" />
+          <span>
+            {#if user.coopted_by}
+              {m.sponsor_edit_label({ name: sponsorName ?? m.sponsor_edit_unresolved() })}
+            {:else}
+              {m.sponsor_edit_none()}
+            {/if}
+          </span>
+        </span>
+        <div class="flex items-center shrink-0 -mr-2">
+          <button
+            type="button"
+            disabled={processingAction}
+            onclick={() => (showSponsorEdit = true)}
+            aria-label={m.sponsor_edit_change()}
+            title={m.sponsor_edit_change()}
+            class="grid place-items-center w-11 h-11 rounded-lg text-ink-faint hover:text-link hover:bg-surface-hover transition-colors disabled:opacity-40"
+          >
+            <Pencil class="w-4 h-4" aria-hidden="true" />
+          </button>
+          {#if user.coopted_by}
+            <button
+              type="button"
+              disabled={processingAction}
+              onclick={() => handleSponsorEdit(null)}
+              aria-label={m.sponsor_edit_clear()}
+              title={m.sponsor_edit_clear()}
+              class="grid place-items-center w-11 h-11 rounded-lg text-ink-faint hover:text-link hover:bg-surface-hover transition-colors disabled:opacity-40"
+            >
+              <X class="w-4 h-4" aria-hidden="true" />
+            </button>
+          {/if}
+        </div>
+      </div>
+    {/if}
+
+    <div class="mt-3 flex flex-wrap gap-2">
       {#if !user.vekn_id}
         <Button variant="primary" size="md" onclick={() => showSponsorConfirm = true} title={m.vekn_sponsor_title()}>
           <UserPlus class="inline w-3.5 h-3.5 mr-1" />
@@ -226,63 +270,39 @@
       {/if}
     </div>
 
-    <!-- Deceased status: VEKN members only (symmetric with delete for VEKN-less);
-         still shown if already set on a VEKN-less member so it can be cleared. -->
-    {#if isDeceased || (user.vekn_id && canMarkDeceased)}
-      <div class="mt-3 pt-3 border-t border-line flex items-center justify-between gap-2">
-        {#if isDeceased}
-          <span class="text-sm text-ink inline-flex items-center gap-1.5">
-            <Flower2 class="w-4 h-4 text-ink-muted" aria-hidden="true" />
-            {m.deceased_status_set()}
-          </span>
-        {:else}
-          <span></span>
-        {/if}
-        {#if canMarkDeceased}
-          <Button variant="secondary" size="md" class="shrink-0" disabled={processingAction} onclick={handleDeceased}>
-            {#if !isDeceased}<Flower2 class="w-3.5 h-3.5" aria-hidden="true" />{/if}
-            {isDeceased ? m.deceased_clear() : m.deceased_mark()}
-          </Button>
-        {/if}
-      </div>
-    {/if}
-
-    {#if !sponsorOnly && user.vekn_id && !isAnonymized}
+    {#if showLifecycleRow}
       <div class="mt-3 pt-3 border-t border-line flex flex-wrap items-center justify-between gap-2">
-        <span class="text-sm text-ink inline-flex items-center gap-1.5">
-          <Handshake class="w-4 h-4 text-ink-muted" aria-hidden="true" />
-          {#if user.coopted_by}
-            {m.sponsor_edit_label({ name: sponsorName ?? m.sponsor_edit_unresolved() })}
-          {:else}
-            {m.sponsor_edit_none()}
-          {/if}
-        </span>
-        <div class="flex gap-2 shrink-0">
-          <Button variant="secondary" size="md" disabled={processingAction} onclick={() => (showSponsorEdit = true)}>
-            {m.sponsor_edit_change()}
-          </Button>
-          {#if user.coopted_by}
-            <Button variant="secondary" size="md" disabled={processingAction} onclick={() => handleSponsorEdit(null)}>
-              {m.sponsor_edit_clear()}
-            </Button>
-          {/if}
-        </div>
-      </div>
-    {/if}
-
-    {#if isAnonymized || (user.vekn_id && canAnonymize)}
-      <div class="mt-3 pt-3 border-t border-line flex items-center justify-between gap-2">
-        {#if isAnonymized}
-          <span class="text-sm text-ink inline-flex items-center gap-1.5">
-            <EyeOff class="w-4 h-4 text-ink-muted" aria-hidden="true" />
-            {m.member_anonymized_status()}
-          </span>
-        {:else}
-          <span></span>
-          <Button variant="danger" size="md" class="shrink-0" disabled={processingAction} onclick={() => (showAnonymizeConfirm = true)}>
-            <EyeOff class="w-3.5 h-3.5" aria-hidden="true" />
-            {m.member_anonymize()}
-          </Button>
+        {#if isAnonymized || isDeceased}
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink">
+            {#if isAnonymized}
+              <span class="inline-flex items-center gap-1.5">
+                <EyeOff class="w-4 h-4 text-ink-muted" aria-hidden="true" />
+                {m.member_anonymized_status()}
+              </span>
+            {/if}
+            {#if isDeceased}
+              <span class="inline-flex items-center gap-1.5">
+                <Flower2 class="w-4 h-4 text-ink-muted" aria-hidden="true" />
+                {m.deceased_status_set()}
+              </span>
+            {/if}
+          </div>
+        {/if}
+        {#if showAnonymizeAction || showDeceasedAction}
+          <div class="flex flex-wrap gap-2">
+            {#if showAnonymizeAction}
+              <Button variant="danger" size="md" disabled={processingAction} onclick={() => (showAnonymizeConfirm = true)}>
+                <EyeOff class="w-3.5 h-3.5" aria-hidden="true" />
+                {m.member_anonymize()}
+              </Button>
+            {/if}
+            {#if showDeceasedAction}
+              <Button variant="secondary" size="md" disabled={processingAction} onclick={handleDeceased}>
+                {#if !isDeceased}<Flower2 class="w-3.5 h-3.5" aria-hidden="true" />{/if}
+                {isDeceased ? m.deceased_clear() : m.deceased_mark()}
+              </Button>
+            {/if}
+          </div>
         {/if}
       </div>
     {/if}

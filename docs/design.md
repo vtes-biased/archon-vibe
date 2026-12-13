@@ -627,9 +627,11 @@ and roles are the page's subject, not tab content. Below it:
 | `/profile` | Profile · Play record · Account |
 | `/users/[uid]` | Profile · Play record |
 
-- **Profile** — contact details and community links; on the public page also the
-  sponsor note and whatever VEKN, NDA and sanction controls the viewer's access
-  grants.
+- **Profile** — contact details, personal links under their own **Social** heading,
+  and community links; on the public page also whatever VEKN, NDA and sanction
+  controls the viewer's access grants. The VEKN section groups the VEKN ID,
+  sponsor (with labelled Change/Clear icon buttons) and primary actions above a
+  single divider, with Anonymize and Deceased sharing its last row.
 - **Play record** — ratings, then one list of the events played, each event
   carrying its decklist rather than a separate wins or deck list. The place reads
   through `RankCell`, as in the standings — the winner's trophy, a finalist's

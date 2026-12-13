@@ -26,6 +26,8 @@
   const floor = $derived(contactFloor(user));
 
   const editLinks = $derived<CommunityLink[]>(user.community_links ?? []);
+  const personalLinks = $derived(editLinks.filter((l) => linkPlacement(l) === "personal"));
+  const communityLinks = $derived(editLinks.filter((l) => linkPlacement(l) !== "personal"));
   const since = (iso: string) =>
     new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   let editing = $state<{ link: CommunityLink | null } | null>(null);
@@ -135,51 +137,68 @@
   </div>
 </div>
 
-{#if user.vekn_id}
-  <div class="mt-6 pt-6 border-t border-line">
-    <h3 class="text-sm font-medium text-ink-muted uppercase tracking-wide mb-4">{m.profile_community_links()}</h3>
-
-    {#if !isOfficial}
-      <div class="p-3 rounded border text-sm banner-info mb-4">
-        {m.profile_community_links_member()}
-      </div>
-    {/if}
-
-    <div class="space-y-2">
-      {#each editLinks as link (link.url + link.type)}
-        <div class="border border-line-strong rounded-lg p-2">
-          <div class="flex items-center justify-between gap-2">
-            <CommunityLinkPills links={[link]} ownerName={user.name} />
-            <button type="button" onclick={() => { editing = { link }; }}
-              aria-label={m.community_edit_link()}
-              class="grid place-items-center w-11 h-11 shrink-0 text-ink-faint hover:text-link transition-colors">
-              <Pencil class="w-4 h-4" />
-            </button>
-          </div>
-          {#if link.moderation === "hidden"}
-            <p class="flex items-start gap-1.5 px-1 pb-1 text-xs text-ink-muted">
-              <EyeOff class="w-3.5 h-3.5 shrink-0 mt-px" /> {m.community_link_hidden_notice()}
-            </p>
-          {/if}
-          {#if link.unreachable_since}
-            <p class="flex items-start gap-1.5 px-1 pb-1 text-xs text-ink-muted">
-              <Unlink class="w-3.5 h-3.5 shrink-0 mt-px" /> {linkPlacement(link) === "personal"
-                ? m.community_link_unreachable({ date: since(link.unreachable_since) })
-                : m.community_link_unreachable_notice({ date: since(link.unreachable_since) })}
-            </p>
-          {/if}
-        </div>
-      {/each}
-    </div>
-
-    {#if editLinks.length < maxLinks}
-      <button type="button" onclick={() => { editing = { link: null }; }}
-        class="mt-3 flex items-center gap-1 min-h-11 text-sm text-link hover:text-link-soft transition-colors">
-        <Plus class="w-4 h-4" />
-        {m.profile_add_link()}
+{#snippet linkRow(link: CommunityLink)}
+  <div class="border border-line-strong rounded-lg p-2">
+    <div class="flex items-center justify-between gap-2">
+      <CommunityLinkPills links={[link]} ownerName={user.name} />
+      <button type="button" onclick={() => { editing = { link }; }}
+        aria-label={m.community_edit_link()}
+        class="grid place-items-center w-11 h-11 shrink-0 text-ink-faint hover:text-link transition-colors">
+        <Pencil class="w-4 h-4" />
       </button>
+    </div>
+    {#if link.moderation === "hidden"}
+      <p class="flex items-start gap-1.5 px-1 pb-1 text-xs text-ink-muted">
+        <EyeOff class="w-3.5 h-3.5 shrink-0 mt-px" /> {m.community_link_hidden_notice()}
+      </p>
+    {/if}
+    {#if link.unreachable_since}
+      <p class="flex items-start gap-1.5 px-1 pb-1 text-xs text-ink-muted">
+        <Unlink class="w-3.5 h-3.5 shrink-0 mt-px" /> {linkPlacement(link) === "personal"
+          ? m.community_link_unreachable({ date: since(link.unreachable_since) })
+          : m.community_link_unreachable_notice({ date: since(link.unreachable_since) })}
+      </p>
     {/if}
   </div>
+{/snippet}
+
+{#if user.vekn_id}
+  {#if personalLinks.length > 0}
+    <div class="mt-6 pt-6 border-t border-line">
+      <h3 class="text-sm font-medium text-ink-muted uppercase tracking-wide mb-4">{m.profile_social()}</h3>
+      <div class="space-y-2">
+        {#each personalLinks as link (link.url + link.type)}
+          {@render linkRow(link)}
+        {/each}
+      </div>
+    </div>
+  {/if}
+
+  {#if communityLinks.length > 0 || personalLinks.length === 0}
+    <div class="mt-6 pt-6 border-t border-line">
+      <h3 class="text-sm font-medium text-ink-muted uppercase tracking-wide mb-4">{m.profile_community_links()}</h3>
+
+      {#if !isOfficial}
+        <div class="p-3 rounded border text-sm banner-info mb-4">
+          {m.profile_community_links_member()}
+        </div>
+      {/if}
+
+      <div class="space-y-2">
+        {#each communityLinks as link (link.url + link.type)}
+          {@render linkRow(link)}
+        {/each}
+      </div>
+    </div>
+  {/if}
+
+  {#if editLinks.length < maxLinks}
+    <button type="button" onclick={() => { editing = { link: null }; }}
+      class="mt-3 flex items-center gap-1 min-h-11 text-sm text-link hover:text-link-soft transition-colors">
+      <Plus class="w-4 h-4" />
+      {m.profile_add_link()}
+    </button>
+  {/if}
 {/if}
 
 {#if editing}

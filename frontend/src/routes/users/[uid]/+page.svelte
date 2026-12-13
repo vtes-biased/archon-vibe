@@ -265,19 +265,6 @@
         <UserContact {user} />
       </div>
 
-      {#if user.coopted_by}
-        {@const date = user.coopted_at ? new Date(user.coopted_at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "—"}
-        <p class="mt-2 px-4 text-xs text-ink-faint">
-          {#if sponsorName && !user.coopted_at}
-            {m.user_sponsored_by_undated({ name: sponsorName })}
-          {:else if sponsorName}
-            {m.user_sponsored_by({ name: sponsorName, date })}
-          {:else}
-            {m.user_sponsored_unknown({ date })}
-          {/if}
-        </p>
-      {/if}
-
       {#if canManage || sponsorOnly}
         <div class="mt-6">
           <VeknManagement {user} {sponsorOnly} {canMerge} onaction={handleUserUpdated} ondelete={handleMemberDeleted} canMarkDeceased={canManageDeceased} canDelete={canDelete} {canAnonymize} {sponsorName} />
