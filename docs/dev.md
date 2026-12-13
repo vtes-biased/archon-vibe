@@ -370,9 +370,11 @@ of ours. Kernel reboots are never
 automatic: tournaments run in every timezone, so `setup-prod` warns when one is
 pending and a person picks the moment to run `mise run reboot-prod`.
 
-**A release upgrade is `CONFIRM=1 mise run upgrade-prod`**, after a VPS snapshot
-and from a connection that will not drop: `do-release-upgrade` runs inside the
-play's ssh session, and a drop kills it halfway. The upgrader disables the
+**A release upgrade is `CONFIRM=1 mise run upgrade-prod`**, after a VPS snapshot,
+`setup-prod` and `reboot-prod`, and from a connection that will not drop:
+`do-release-upgrade` refuses to start while a reboot is pending, which the play's
+own `dist-upgrade` leaves whenever it installs a kernel, and it runs inside the
+play's ssh session, where a drop kills it halfway. The upgrader disables the
 codename-keyed repos (PGDG, Fluent Bit), and its own reboot checks no unit, so it
 is followed by `setup-prod` (which re-points them), `deploy-prod` (the vhosts for
 the new nginx), `FORCE=1 mise run reboot-prod`, and a second `setup-prod` that

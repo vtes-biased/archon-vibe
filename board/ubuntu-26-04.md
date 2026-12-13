@@ -40,7 +40,9 @@ free. Still open: whether the provider can snapshot the VPS.
 In the window:
 
 1. Snapshot the VPS, if the provider can.
-2. `mise run upgrade-prod` reports the release; `CONFIRM=1 mise run upgrade-prod`
+2. `mise run setup-prod`, then `mise run reboot-prod`: `do-release-upgrade` refuses
+   while a reboot is pending (hit on the first attempt, 2026-12-13; the container
+   never needs one). `mise run upgrade-prod` reports the release; `CONFIRM=1 mise run upgrade-prod`
    upgrades non-interactively (the local version of every modified config file
    kept: setup rewrites what it owns) and reboots. It runs inside the play's ssh
    session, so run it from a connection that will not drop; the snapshot is the
