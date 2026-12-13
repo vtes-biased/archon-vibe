@@ -142,6 +142,12 @@ dir = "deploy"
 interactive = true
 run = "uv run --group deploy pyinfra inventory.py reboot.py --limit prod -y"
 
+[tasks.upgrade-prod]
+description = "Ubuntu release upgrade of production: reports the release available (CONFIRM=1 upgrades and reboots)"
+dir = "deploy"
+interactive = true
+run = "uv run --group deploy pyinfra inventory.py upgrade.py --limit prod -y"
+
 [tasks.add-admin-prod]
 description = "Give a developer a sudo account on production, logged in as an existing admin"
 dir = "deploy"

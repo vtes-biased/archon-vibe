@@ -15,7 +15,7 @@ Left for the window: `docs/dev.md`'s deployment section naming 26.04.
   Python comes from uv on both boxes, never the distro interpreter. 26.04's
   default Python is 3.14, which `.python-version` already holds.
 
-## Rehearsed (2026-12-12, 24.04.5 → 26.04.1, amd64)
+## Rehearsed (24.04.5 → 26.04.1, amd64, by hand then through `upgrade-prod`'s play)
 
 - The upgrader leaves `pgdg.sources` on `noble-pgdg` with `Enabled: no`, and
   renames the one-line `fluent-bit.list` to `fluent-bit.list.disabled`, commented
@@ -33,24 +33,20 @@ Left for the window: `docs/dev.md`'s deployment section naming 26.04.
 
 ## The window (the owner's hand)
 
-Before, read-only, any time:
-
-```sh
-ssh archon.vekn.net 'systemctl is-active systemd-resolved; do-release-upgrade -c; pg_lsclusters; df -h /'
-```
-
-`systemd-resolved` must be active: 26.04's netplan makes the boot's network
-wait depend on it. Find out whether the provider can snapshot the VPS.
+Pre-flight passed on 2026-12-13: `systemd-resolved` active (26.04's netplan makes
+the boot's network wait depend on it), 26.04.1 offered, 17 the only cluster, 15 GB
+free. Still open: whether the provider can snapshot the VPS.
 
 In the window:
 
 1. Snapshot the VPS, if the provider can.
-2. `ssh archon.vekn.net`, `sudo tmux`, `sudo do-release-upgrade`. Over ssh it
-   offers a fallback sshd on 1022 the firewall closes: tmux is what survives a
-   drop (`ssh` back in, `sudo tmux attach`). Keep the local version of every
-   modified config file: setup rewrites what it owns. Reboot when it asks.
-3. `sudo rm /etc/apt/sources.list.d/fluent-bit.list.disabled`
-4. From the laptop: `mise run setup-prod`, then `mise run deploy-prod`, then
+2. `mise run upgrade-prod` reports the release; `CONFIRM=1 mise run upgrade-prod`
+   upgrades non-interactively (the local version of every modified config file
+   kept: setup rewrites what it owns) and reboots. It runs inside the play's ssh
+   session, so run it from a connection that will not drop; the snapshot is the
+   way back if it does.
+3. `ssh archon.vekn.net sudo rm /etc/apt/sources.list.d/fluent-bit.list.disabled`
+4. `mise run setup-prod`, then `mise run deploy-prod`, then
    `FORCE=1 mise run reboot-prod`.
 5. `mise run setup-prod` again shows nothing to change; `pg_lsclusters` shows 17
    alone; the app and the public API serve real data.

@@ -42,7 +42,7 @@ the task name reach the task (`mise run test-backend -k sanctions`).
 | `cards`, `build-geonames` | refresh card data, rebuild the GeoNames tables |
 | `jwt-keys`, `vapid-keys` | generate a per-environment keypair ([configuration](#configuration)) |
 | `release` | stamp the changelog and push a tag ([release order](#the-release-order)) |
-| `deploy-beta`, `deploy-prod`, `setup-prod`, `reboot-prod`, `add-admin-prod` | pyinfra runs ([deployment](#deployment)) |
+| `deploy-beta`, `deploy-prod`, `setup-prod`, `upgrade-prod`, `reboot-prod`, `add-admin-prod` | pyinfra runs ([deployment](#deployment)) |
 | `rehearsal-machine` | the OrbStack machine an OS upgrade is rehearsed on ([deployment](#deployment)) |
 | `clean` | remove build artifacts |
 
@@ -375,12 +375,13 @@ belongs to server-setup. `mise run rehearsal-machine [codename]` builds
 `archon-rehearsal` from production's own `setup.py` and `deploy.py`, through the
 `rehearsal` stage in `deploy/`: throwaway secrets, so its backups, health checks,
 Fluent Bit, mail, push and bot all fail authentication instead of reaching anything
-real, and a beta dump for data. Then `do-release-upgrade` on the machine, setup and
-deploy again, and the smoke test. It covers apt, the PostgreSQL cluster, nginx and
-the units, not the kernel. What the container itself breaks is not a finding: the
-PostgreSQL generator (the script enables the cluster's unit), `systemd-timesyncd`,
-`systemd-resolved` (so the network wait fails), the bot without a token, and
-pyinfra's reconnect after `reboot.py`.
+real, and a beta dump for data. Then the release upgrade through `upgrade.py`,
+which `upgrade-prod` runs, setup and deploy again, and the smoke test. It covers
+apt, the PostgreSQL cluster, nginx and the units, not the kernel. What the
+container itself breaks is not a finding: the PostgreSQL generator (the script
+enables the cluster's unit), `systemd-timesyncd`, `systemd-resolved` (so the
+network wait fails), the bot without a token, and pyinfra's reconnect after a
+reboot.
 
 Three services and three vhosts per environment: the app, the Discord bot, and the
 **public read API**, which installs nothing of its own — it runs a second uvicorn
