@@ -23,7 +23,7 @@ from ..db import (
     tournament_transaction,
 )
 from ..decks import build_decks_json, process_deck_ops
-from ..middleware.auth import get_optional_user
+from ..middleware.auth import get_current_user
 from ..models import (
     SUBCATEGORIES_BY_CATEGORY,
     PlayerState,
@@ -252,9 +252,7 @@ class UpdateSanctionRequest(msgspec.Struct):
 @post("/")
 async def create_sanction(data: CreateSanctionRequest, request: Request) -> Response:
     """Only IC and Ethics can issue SUSPENSION and PROBATION outside tournaments."""
-    current_user = await get_optional_user(request)
-    if not current_user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    current_user = await get_current_user(request)
 
     oauth_tournament = getattr(request.state, "oauth_tournament", None)
     if oauth_tournament and data.tournament_uid != oauth_tournament:
@@ -393,9 +391,7 @@ async def create_sanction(data: CreateSanctionRequest, request: Request) -> Resp
 async def update_sanction_endpoint(
     request: Request, uid: FromPath[str], data: UpdateSanctionRequest
 ) -> Response:
-    current_user = await get_optional_user(request)
-    if not current_user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    current_user = await get_current_user(request)
 
     sanction = await get_sanction_by_uid(uid)
     if not sanction:
@@ -578,9 +574,7 @@ async def update_sanction_endpoint(
 @delete("/{uid:str}", status_code=200)
 async def delete_sanction_endpoint(request: Request, uid: FromPath[str]) -> Response:
     """Soft-delete a sanction."""
-    current_user = await get_optional_user(request)
-    if not current_user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    current_user = await get_current_user(request)
 
     sanction = await get_sanction_by_uid(uid)
     if not sanction:

@@ -104,8 +104,6 @@ async def test_scoped_token_reaches_its_event_and_nothing_else(
             await test_client.get(f"/api/tournaments/{GRANTED}/decks", headers=auth)
         ).status_code == 200
 
-        # OptionalUser routes fold the middleware's 403 into a 401; either way
-        # the request never reaches the handler.
         for method, path, body in (
             ("GET", f"/api/tournaments/{OTHER}/decks", {}),
             ("GET", "/snapshot", {}),
@@ -134,7 +132,7 @@ async def test_scoped_token_reaches_its_event_and_nothing_else(
             ("DELETE", f"/api/tournaments/{GRANTED}", {}),
         ):
             resp = await test_client.request(method, path, headers=auth, json=body)
-            assert resp.status_code in (401, 403), f"{method} {path}"
+            assert resp.status_code == 403, f"{method} {path}"
 
         # Sent with a real body: a missing file 400s before auth resolves, which
         # would pass this assertion without exercising the bar.
@@ -143,7 +141,7 @@ async def test_scoped_token_reaches_its_event_and_nothing_else(
             headers=auth,
             files={"file": ("roster.xlsx", b"not-a-real-workbook")},
         )
-        assert resp.status_code in (401, 403), resp.status_code
+        assert resp.status_code == 403, resp.status_code
     finally:
         await _drop_events()
 
@@ -165,7 +163,12 @@ async def test_a_token_naming_no_event_is_identity_only(
             f"/api/tournaments/{GRANTED}/decks",
             f"/stream?tournament={GRANTED}",
         ):
-            assert (await test_client.get(path, headers=auth)).status_code in (401, 403)
+            assert (await test_client.get(path, headers=auth)).status_code == 403
+        resp = await test_client.post(
+            "/api/tournaments/", headers=auth, json={"name": "Delegated event"}
+        )
+        assert resp.status_code == 403, resp.status_code
+        assert resp.json()["detail"].startswith("This token names no event")
     finally:
         await _drop_events()
 

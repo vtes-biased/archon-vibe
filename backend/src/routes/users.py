@@ -25,7 +25,7 @@ from ..db import save_user as db_save_user
 from ..db import upsert_avatar as db_upsert_avatar
 from ..db import user_has_nda as db_user_has_nda
 from ..geonames import stored_country
-from ..middleware.auth import get_current_user, get_optional_user
+from ..middleware.auth import get_current_user
 from ..models import LinkPlacement, Role, User
 from .auth import send_invite_email
 
@@ -62,14 +62,12 @@ class UpdateUserRequest(msgspec.Struct):
 async def create_user(request: Request, data: CreateUserRequest) -> Response:
     """Auto-allocates a VEKN ID. If email is provided, sends an invite email so
     the new member can log in."""
-    current_user = await get_optional_user(request)
+    current_user = await get_current_user(request)
     name = data.name
     country = stored_country(data.country)
     if data.country and country is None:
         raise HTTPException(status_code=422, detail=f"Invalid country: {data.country}")
     state, nickname, email, roles = data.state, data.nickname, data.email, data.roles
-    if not current_user:
-        raise HTTPException(status_code=401, detail="Authentication required")
 
     if not permissions.can_sponsor_member(current_user):
         raise HTTPException(
@@ -154,15 +152,13 @@ async def create_user(request: Request, data: CreateUserRequest) -> Response:
 async def update_user(
     request: Request, uid: FromPath[str], data: UpdateUserRequest
 ) -> Response:
-    current_user = await get_optional_user(request)
+    current_user = await get_current_user(request)
     name = data.name
     country = stored_country(data.country)
     if data.country and country is None:
         raise HTTPException(status_code=422, detail=f"Invalid country: {data.country}")
     city, city_geoname_id = data.city, data.city_geoname_id
     state, nickname, roles = data.state, data.nickname, data.roles
-    if not current_user:
-        raise HTTPException(status_code=401, detail="Authentication required")
 
     user = await get_user_by_uid(uid)
     if not user:
@@ -278,9 +274,7 @@ async def upload_avatar(
     uid: FromPath[str],
     data: Annotated[UploadFile, Body(media_type=RequestEncodingType.MULTI_PART)],
 ) -> Response:
-    current_user = await get_optional_user(request)
-    if not current_user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    current_user = await get_current_user(request)
 
     if current_user.uid != uid:
         raise HTTPException(status_code=403, detail="Can only upload your own avatar")
@@ -344,9 +338,7 @@ async def get_avatar(request: Request, uid: FromPath[str]) -> Response:
 
 @delete("/{uid:str}/avatar", status_code=200)
 async def delete_avatar(request: Request, uid: FromPath[str]) -> Response:
-    current_user = await get_optional_user(request)
-    if not current_user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    current_user = await get_current_user(request)
 
     if current_user.uid != uid:
         raise HTTPException(status_code=403, detail="Can only delete your own avatar")

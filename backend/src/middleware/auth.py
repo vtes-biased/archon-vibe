@@ -123,13 +123,3 @@ async def get_current_user(request: Request) -> User:
         raise HTTPException(status_code=401, detail="User not found")
 
     return user
-
-
-async def get_optional_user(request: Request) -> User | None:
-    if not request.headers.get("authorization", "").startswith("Bearer "):
-        return None
-
-    try:
-        return await get_current_user(request)
-    except HTTPException:
-        return None

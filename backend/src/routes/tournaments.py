@@ -65,7 +65,7 @@ from ..decks import (
 )
 from ..engine_errors import EngineRejection
 from ..geonames import city_in, stored_country
-from ..middleware.auth import get_optional_user
+from ..middleware.auth import get_current_user
 from ..models import (
     Announcement,
     AttributionKind,
@@ -320,9 +320,7 @@ async def add_organizer(
     uid: FromPath[str],
     data: OrganizerAction,
 ) -> Response:
-    current_user = await get_optional_user(request)
-    if not current_user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    current_user = await get_current_user(request)
 
     bd = None
     async with tournament_transaction(uid) as (tournament, tx_conn):
@@ -362,9 +360,7 @@ async def remove_organizer(
     uid: FromPath[str],
     organizer_uid: FromPath[str],
 ) -> Response:
-    current_user = await get_optional_user(request)
-    if not current_user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    current_user = await get_current_user(request)
 
     bd = None
     async with tournament_transaction(uid) as (tournament, tx_conn):
@@ -407,9 +403,7 @@ async def upload_banner(
     data: Annotated[UploadFile, Body(media_type=RequestEncodingType.MULTI_PART)],
 ) -> Response:
     """Expects a 1.91:1 (1200×630) image, max 1MB; client crops before upload."""
-    current_user = await get_optional_user(request)
-    if not current_user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    current_user = await get_current_user(request)
 
     async with tournament_transaction(uid) as (tournament, tx_conn):
         if not tournament:
@@ -473,9 +467,7 @@ async def delete_banner_image(
     request: Request,
     uid: FromPath[str],
 ) -> Response:
-    current_user = await get_optional_user(request)
-    if not current_user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    current_user = await get_current_user(request)
 
     bd = None
     async with tournament_transaction(uid) as (tournament, tx_conn):
@@ -567,9 +559,7 @@ async def get_round_decks(
     `tournament.rounds`, with `len(rounds)` the finals, exactly as
     `DeckObject.round` and `Sanction.round_number` use it.
     """
-    current_user = await get_optional_user(request)
-    if not current_user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    current_user = await get_current_user(request)
 
     tournament = await get_tournament_by_uid(uid)
     if not tournament:
@@ -670,9 +660,7 @@ async def create_tournament(
     request: Request,
     data: CreateTournamentRequest,
 ) -> Response:
-    current_user = await get_optional_user(request)
-    if not current_user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    current_user = await get_current_user(request)
 
     if not permissions.can_create_tournament(current_user):
         raise HTTPException(
@@ -749,9 +737,7 @@ async def fetch_deck_proxy(
 ) -> Response:
     """Proxies deck fetch from VDB/VTESDecks/Amaranth — works around CORS and
     maps provider-native card ids to VEKN ids via krcg."""
-    current_user = await get_optional_user(request)
-    if not current_user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    await get_current_user(request)
 
     try:
         result = await fetch_deck_from_url(url)
@@ -776,9 +762,7 @@ async def delete_tournament_endpoint(
     request: Request,
     uid: FromPath[str],
 ) -> Response:
-    current_user = await get_optional_user(request)
-    if not current_user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    current_user = await get_current_user(request)
 
     tournament = await get_tournament_by_uid(uid)
     if not tournament:
@@ -840,9 +824,7 @@ async def archon_import(
     uid: FromPath[str],
     data: Annotated[UploadFile, Body(media_type=RequestEncodingType.MULTI_PART)],
 ) -> Response:
-    current_user = await get_optional_user(request)
-    if not current_user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    current_user = await get_current_user(request)
 
     tournament = await get_tournament_by_uid(uid)
     if not tournament:
@@ -932,9 +914,7 @@ async def bulk_register(
 ) -> Response:
     """Bulk-register externally-ticketed players by VEKN ID then email match.
     Unmatched rows are RETURNED for manual resolution — never silently created."""
-    current_user = await get_optional_user(request)
-    if not current_user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    current_user = await get_current_user(request)
     if len(data.rows) > 500:
         raise HTTPException(status_code=400, detail="Too many rows (max 500)")
 
@@ -1297,9 +1277,7 @@ async def tournament_action(
     data: TournamentActionRequest,
     request: Request,
 ) -> Response:
-    current_user = await get_optional_user(request)
-    if not current_user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    current_user = await get_current_user(request)
 
     if (
         data.type == "ReopenTournament"
@@ -1477,9 +1455,7 @@ async def qr_checkin(
     request: Request,
 ) -> Response:
     """Self check-in via QR code scanned at the venue."""
-    current_user = await get_optional_user(request)
-    if not current_user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    current_user = await get_current_user(request)
     tournament = await get_tournament_by_uid(uid)
     if not tournament:
         raise HTTPException(status_code=404, detail="Tournament not found")
@@ -1522,9 +1498,7 @@ async def timer_start(
     request: Request,
     uid: FromPath[str],
 ) -> Response:
-    user = await get_optional_user(request)
-    if not user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    user = await get_current_user(request)
     async with tournament_transaction(uid) as (tournament, tx_conn):
         _validate_timer_tournament(user, tournament)
         assert tournament is not None
@@ -1545,9 +1519,7 @@ async def timer_pause(
     request: Request,
     uid: FromPath[str],
 ) -> Response:
-    user = await get_optional_user(request)
-    if not user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    user = await get_current_user(request)
     async with tournament_transaction(uid) as (tournament, tx_conn):
         _validate_timer_tournament(user, tournament)
         assert tournament is not None
@@ -1571,9 +1543,7 @@ async def timer_reset(
     uid: FromPath[str],
 ) -> Response:
     """Reset the global timer to fresh paused state."""
-    user = await get_optional_user(request)
-    if not user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    user = await get_current_user(request)
     async with tournament_transaction(uid) as (tournament, tx_conn):
         _validate_timer_tournament(user, tournament)
         assert tournament is not None
@@ -1596,9 +1566,7 @@ async def timer_add_time(
     data: AddTimeRequest,
 ) -> Response:
     """Add extra time to a specific table."""
-    user = await get_optional_user(request)
-    if not user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    user = await get_current_user(request)
     async with tournament_transaction(uid) as (tournament, tx_conn):
         _validate_timer_tournament(user, tournament)
         assert tournament is not None
@@ -1641,9 +1609,7 @@ async def post_announcement(
     data: AnnounceRequest,
 ) -> Response:
     """Post a live announcement to all tournament participants."""
-    user = await get_optional_user(request)
-    if not user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    user = await get_current_user(request)
     body = data.body.strip()
     if not body:
         raise HTTPException(status_code=400, detail="Announcement is empty")
@@ -1686,9 +1652,7 @@ async def delete_announcement(
     announcement_id: FromPath[str],
 ) -> Response:
     """Remove an announcement (wrong-room, typo, superseded)."""
-    user = await get_optional_user(request)
-    if not user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    user = await get_current_user(request)
     async with tournament_transaction(uid) as (tournament, tx_conn):
         _validate_announce_tournament(user, tournament)
         assert tournament is not None
@@ -1718,9 +1682,7 @@ async def call_judge(
     data: JudgeCallRequest,
 ) -> None:
     """Player calls for judge assistance at their table."""
-    user = await get_optional_user(request)
-    if not user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    user = await get_current_user(request)
     tournament = await get_tournament_by_uid(uid)
     if not tournament:
         raise HTTPException(status_code=404, detail="Tournament not found")
@@ -1771,9 +1733,7 @@ async def go_offline(
     data: GoOfflineRequest,
 ) -> Response:
     """Lock a tournament for offline use on a specific device."""
-    current_user = await get_optional_user(request)
-    if not current_user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    current_user = await get_current_user(request)
 
     # SELECT FOR UPDATE: serialize the offline-lock get-then-update (TOCTOU)
     async with tournament_transaction(uid) as (tournament, tx_conn):
@@ -1939,9 +1899,7 @@ async def go_online(
     data: GoOnlineRequest,
 ) -> Response:
     """Bring a tournament back online with full reconciliation."""
-    current_user = await get_optional_user(request)
-    if not current_user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    current_user = await get_current_user(request)
 
     # Cheap, request-only check before any side effects.
     if data.tournament.get("uid") and data.tournament["uid"] != uid:
@@ -2210,9 +2168,7 @@ async def force_takeover(
     data: ForceTakeoverRequest,
 ) -> Response:
     """Transfer offline lock to a new device (any organizer of this tournament)."""
-    current_user = await get_optional_user(request)
-    if not current_user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    current_user = await get_current_user(request)
 
     # SELECT FOR UPDATE: serialize the offline-lock get-then-update (TOCTOU)
     async with tournament_transaction(uid) as (tournament, tx_conn):
@@ -2265,9 +2221,7 @@ async def sync_offline(
     data: SyncOfflineRequest,
 ) -> Response:
     """Background data backup for offline tournament. Saves snapshot without unlocking."""
-    current_user = await get_optional_user(request)
-    if not current_user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    current_user = await get_current_user(request)
 
     # SELECT FOR UPDATE: serialize device-lock check with the snapshot write (TOCTOU)
     async with tournament_transaction(uid) as (tournament, tx_conn):
@@ -2360,9 +2314,7 @@ async def force_unlock(
     request: Request,
 ) -> Response:
     """IC-only emergency unlock. Clears offline mode entirely."""
-    current_user = await get_optional_user(request)
-    if not current_user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    current_user = await get_current_user(request)
 
     # First-party IC sessions only — an OAuth token must not discard another
     # organizer's offline work; get_current_user stamps oauth_client_id to detect one.

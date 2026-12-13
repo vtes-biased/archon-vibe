@@ -461,8 +461,10 @@ condition localizes identically on every path.
   `HTTPException` answers `{"status_code", "detail"}`; an engine rejection answers
   `{"detail", "code", "params"}`.
 - **The signed-in member is resolved in the handler**, `await
-  get_current_user(request)` or `get_optional_user`, not injected: Litestar injects
-  a dependency by parameter name only, and runs one only when a handler names it.
+  get_current_user(request)`, not injected: Litestar injects a dependency by
+  parameter name only, and runs one only when a handler names it. Its refusal is
+  the route's answer — an expired token's 401, an OAuth token's allowlist 403 —
+  never folded into a blanket 401 of the route's own.
 - **Date-only fields** accept `YYYY-MM-DD`. A league's dates store exactly that,
   a calendar date compared as text against the viewer's local today and formatted
   in UTC, since `new Date("YYYY-MM-DD")` reads UTC midnight. A sanction's expiry

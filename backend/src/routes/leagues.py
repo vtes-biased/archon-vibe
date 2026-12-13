@@ -19,7 +19,7 @@ from ..db import (
     save_league,
 )
 from ..geonames import stored_country
-from ..middleware.auth import get_optional_user
+from ..middleware.auth import get_current_user
 from ..models import (
     League,
     LeagueFinal,
@@ -62,9 +62,7 @@ class LeagueUpdate(msgspec.Struct):
 @post("/")
 async def create_league(request: Request, data: LeagueCreate) -> Response:
     """Create a new league."""
-    user = await get_optional_user(request)
-    if not user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    user = await get_current_user(request)
     if not permissions.can_manage_leagues(user):
         raise HTTPException(
             status_code=403, detail="Only IC, NC or Prince can create leagues"
@@ -124,9 +122,7 @@ async def update_league_endpoint(
     request: Request, uid: FromPath[str], data: LeagueUpdate
 ) -> Response:
     """Update a league."""
-    user = await get_optional_user(request)
-    if not user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    user = await get_current_user(request)
     league = await get_league_by_uid(uid)
     if not league:
         raise HTTPException(status_code=404, detail="League not found")
@@ -193,9 +189,7 @@ async def update_league_endpoint(
 @delete("/{uid:str}")
 async def delete_league_endpoint(request: Request, uid: FromPath[str]) -> None:
     """Soft-delete a league."""
-    user = await get_optional_user(request)
-    if not user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    user = await get_current_user(request)
     league = await get_league_by_uid(uid)
     if not league:
         raise HTTPException(status_code=404, detail="League not found")
@@ -227,9 +221,7 @@ class OrganizerAction(msgspec.Struct):
 async def add_organizer(
     request: Request, uid: FromPath[str], data: OrganizerAction
 ) -> Response:
-    user = await get_optional_user(request)
-    if not user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    user = await get_current_user(request)
     league = await get_league_by_uid(uid)
     if not league:
         raise HTTPException(status_code=404, detail="League not found")
@@ -257,9 +249,7 @@ async def add_organizer(
 async def remove_organizer(
     request: Request, uid: FromPath[str], organizer_uid: FromPath[str]
 ) -> Response:
-    user = await get_optional_user(request)
-    if not user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    user = await get_current_user(request)
     league = await get_league_by_uid(uid)
     if not league:
         raise HTTPException(status_code=404, detail="League not found")
@@ -292,9 +282,7 @@ async def set_league_final(
     request: Request, uid: FromPath[str], data: LeagueFinalInput
 ) -> Response:
     """Seat the league final, with its result when `vps` (seating order) is given."""
-    user = await get_optional_user(request)
-    if not user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    user = await get_current_user(request)
     league = await get_league_by_uid(uid)
     if not league:
         raise HTTPException(status_code=404, detail="League not found")
@@ -342,9 +330,7 @@ async def set_league_final(
 
 @delete("/{uid:str}/final", status_code=200)
 async def clear_league_final(request: Request, uid: FromPath[str]) -> Response:
-    user = await get_optional_user(request)
-    if not user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    user = await get_current_user(request)
     league = await get_league_by_uid(uid)
     if not league:
         raise HTTPException(status_code=404, detail="League not found")

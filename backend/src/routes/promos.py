@@ -27,7 +27,7 @@ from ..db import (
     save_promo,
     upsert_promo_image,
 )
-from ..middleware.auth import get_optional_user
+from ..middleware.auth import get_current_user
 from ..models import (
     Promo,
     PromoKind,
@@ -64,9 +64,7 @@ class PromoUpdate(msgspec.Struct):
     league_uids: list[str] | msgspec.UnsetType = msgspec.UNSET
 
 
-def _require_ic(user: User | None) -> None:
-    if not user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+def _require_ic(user: User) -> None:
     if not permissions.can_manage_promos(user):
         raise HTTPException(status_code=403, detail="Only IC can manage promos")
 
@@ -82,7 +80,7 @@ async def _validate_league_uids(league_uids: list[str]) -> None:
 @post("/")
 async def create_promo(request: Request, data: PromoCreate) -> Response:
     """Create a new promo item. IC only."""
-    user = await get_optional_user(request)
+    user = await get_current_user(request)
     _require_ic(user)
     await _validate_league_uids(data.league_uids)
 
@@ -112,7 +110,7 @@ async def update_promo(
     request: Request, uid: FromPath[str], data: PromoUpdate
 ) -> Response:
     """Update a promo's catalog fields. IC only."""
-    user = await get_optional_user(request)
+    user = await get_current_user(request)
     _require_ic(user)
     promo = await get_promo_by_uid(uid)
     if not promo:
@@ -150,7 +148,7 @@ async def delete_promo(request: Request, uid: FromPath[str]) -> None:
     soft-delete tombstone hard-deletes it client-side, which would dangle the
     historical distribution rows and raffle prizes pointing at it.
     """
-    user = await get_optional_user(request)
+    user = await get_current_user(request)
     _require_ic(user)
     promo = await get_promo_by_uid(uid)
     if not promo:
@@ -192,9 +190,7 @@ async def create_ledger_entries(request: Request, data: LedgerEntryCreate) -> Re
     for another holder (unrecorded supply needs no prior stock). Intake (batch
     received from BCP, from_uid = the receiving holder) is officials-only: NC
     for their own pool, IC for anyone."""
-    user = await get_optional_user(request)
-    if not user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    user = await get_current_user(request)
     # Membership floor: every real holder has a VEKN ID — keeps drive-by accounts
     # from writing rows (movements stay auditable, correctable via compensating rows).
     if not user.vekn_id:
@@ -266,9 +262,7 @@ async def create_ledger_entries(request: Request, data: LedgerEntryCreate) -> Re
 async def list_ledger_entries(request: Request) -> Response:
     """The whole role-scoped ledger, oldest first — no pagination by design
     (small dataset; filtering/aggregation happen client-side)."""
-    user = await get_optional_user(request)
-    if not user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    user = await get_current_user(request)
     whole_ledger = permissions.can_view_full_promo_ledger(user)
     entries = await get_promo_ledger_entries(None if whole_ledger else user.uid)
     return Response(
@@ -289,7 +283,7 @@ async def upload_promo_image(
     data: Annotated[UploadFile, Body(media_type=RequestEncodingType.MULTI_PART)],
 ) -> Response:
     """Upload or replace a promo image. IC only. Max 1MB webp/png/jpeg."""
-    user = await get_optional_user(request)
+    user = await get_current_user(request)
     _require_ic(user)
     promo = await get_promo_by_uid(uid)
     if not promo:
@@ -341,7 +335,7 @@ async def get_promo_image_endpoint(uid: FromPath[str], request: Request) -> Resp
 @delete("/{uid:str}/image")
 async def delete_promo_image_endpoint(request: Request, uid: FromPath[str]) -> None:
     """Delete a promo image. IC only."""
-    user = await get_optional_user(request)
+    user = await get_current_user(request)
     _require_ic(user)
     promo = await get_promo_by_uid(uid)
     if not promo:
