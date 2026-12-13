@@ -102,6 +102,16 @@ immediately by a tool call is invisible.
 Then, in the **next** turn, ask for accept / decline / edit, and only then write
 `BOARD.md`.
 
+**An accepted line is committed at once, on its own** — `BOARD.md` plus its
+`board/<slug>.md` if it has one, nothing else. It does not wait for the work: the
+board is shared by every session, and an uncommitted line is invisible to them.
+Only the line's *deletion* rides the commit that completes it. `BOARD.md` is
+shared, so commit it the way `/ship` commits a shared file: diff it by name in the
+same shell invocation as the commit, confirm every hunk is yours, and stage
+HEAD-plus-your-line if a sibling's hunk is in the worktree. The message names the
+ask in product language, carries its `Friction:` trailers like any other commit,
+and never a board reference. Pushing stays the owner's call.
+
 ## Sources that feed this loop
 
 - **Conversation** — the owner, or a discovery mid-task that is genuinely separable

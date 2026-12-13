@@ -22,7 +22,8 @@ promote it to a [docs](docs/index.md) page and delete the line. Context lives in
 the docs; asks live here. Bulky context for an in-flight line goes in
 `board/<slug>.md`, deleted with the line.
 
-Board changes ride the commit that earns them.
+An accepted line is committed on its own at intake; its deletion rides the commit
+that completes it.
 
 - Stop the routes that require a member from masking the token's real refusal: an OAuth token outside its reach answers the middleware's 403, and an expired or revoked token its own 401, instead of a blanket 401 "Authentication required" (reported by Meia Lua's developer, whose identity-only `event:run` token got a 401 on event creation). Done when an identity-only `event:run` token creating a tournament gets 403 "This token names no event", an expired token gets 401 "Token expired", an anonymous request to a public read still answers as anonymous, and a boundary test in the OAuth tournament-scope tests pins the first case; no docs change, `docs/access.md` already states the 403.
 - Upgrade production from Ubuntu 24.04 to 26.04 LTS, rehearsed first on a local OrbStack Ubuntu 24.04 machine since beta runs Debian, in a window the owner picks, PostgreSQL staying on 17: the codename-keyed apt repos (PGDG, Fluent Bit) re-pointed to `resolute`, PostgreSQL 17 the only cluster, every unit back after the reboot. Done when production reports 26.04, `mise run setup-prod` re-runs with nothing to change, `mise run reboot-prod` passes, the app and public API serve real data, and `docs/dev.md` names the release in its deployment section, says how an OS upgrade is rehearsed when beta cannot, and ties `.python-version` to production's Ubuntu LTS rather than "the servers' distro"; the plan and traps are in `board/ubuntu-26-04.md`.

@@ -248,8 +248,8 @@ landing, never that it may be dropped.
 
 - Blocking findings get fixed, and the reviewer runs again on the new diff.
 - Advisory findings are fixed in this same change, unless the fix is genuinely
-  separable — then it goes through `/intake` and rides this commit as a board
-  line. Nothing leaves this loop unresolved.
+  separable — then it goes through `/intake`, which commits it as a board line
+  of its own. Nothing leaves this loop unresolved.
 - A finding you believe is wrong is argued to the reviewer in the next round, not
   dropped; it reaches the owner only through the two-round deadlock below.
 - Expect **"looks good"** to be a common verdict. It is not the reviewer's job to
