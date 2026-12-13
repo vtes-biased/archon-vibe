@@ -370,13 +370,22 @@ of ours. Kernel reboots are never
 automatic: tournaments run in every timezone, so `setup-prod` warns when one is
 pending and a person picks the moment to run `mise run reboot-prod`.
 
+**A release upgrade is `CONFIRM=1 mise run upgrade-prod`**, after a VPS snapshot
+and from a connection that will not drop: `do-release-upgrade` runs inside the
+play's ssh session, and a drop kills it halfway. The upgrader disables the
+codename-keyed repos (PGDG, Fluent Bit), and its own reboot checks no unit, so it
+is followed by `setup-prod` (which re-points them), `deploy-prod` (the vhosts for
+the new nginx), `FORCE=1 mise run reboot-prod`, and a second `setup-prod` that
+must show nothing to change.
+
 **An OS upgrade is rehearsed on an OrbStack machine**, since beta runs Debian and
 belongs to server-setup. `mise run rehearsal-machine [codename]` builds
 `archon-rehearsal` from production's own `setup.py` and `deploy.py`, through the
 `rehearsal` stage in `deploy/`: throwaway secrets, so its backups, health checks,
 Fluent Bit, mail, push and bot all fail authentication instead of reaching anything
-real, and a beta dump for data. Then the release upgrade through `upgrade.py`,
-which `upgrade-prod` runs, setup and deploy again, and the smoke test. It covers
+real, and a beta dump for data. Then the release upgrade, from `deploy/`:
+`CONFIRM=1 uv run --group deploy pyinfra inventory.py upgrade.py --limit rehearsal -y`,
+then the same steps as on production, and the smoke test. It covers
 apt, the PostgreSQL cluster, nginx and the units, not the kernel. What the
 container itself breaks is not a finding: the PostgreSQL generator (the script
 enables the cluster's unit), `systemd-timesyncd`, `systemd-resolved` (so the
