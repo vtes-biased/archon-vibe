@@ -48,14 +48,16 @@
     getAllPromos().then(promos => { promoCatalog = promos; });
   });
 
-  // Same hard filter as the distribution report picker: active promos whose
-  // gating matches this tournament (empty gating = unrestricted).
-  const eligiblePromos = $derived(promoCatalog.filter(p =>
-    p.active
-    && (p.allowed_ranks.length === 0 || p.allowed_ranks.includes(tournament.rank))
-    && (p.league_uids.length === 0
-      || (!!tournament.league_uid && p.league_uids.includes(tournament.league_uid)))
-  ));
+  const eligiblePromos = $derived(
+    promoCatalog
+      .filter(p =>
+        p.active
+        && (p.allowed_ranks.length === 0 || p.allowed_ranks.includes(tournament.rank))
+        && (p.league_uids.length === 0
+          || (!!tournament.league_uid && p.league_uids.includes(tournament.league_uid)))
+      )
+      .sort((a, b) => a.name.localeCompare(b.name))
+  );
   // Never filter silently: say how many active promos the gating hides.
   const hiddenPromoCount = $derived(
     promoCatalog.filter(p => p.active).length - eligiblePromos.length

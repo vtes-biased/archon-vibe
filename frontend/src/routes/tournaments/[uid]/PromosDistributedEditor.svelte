@@ -41,14 +41,16 @@
     }
   });
 
-  // Hard filter: active promos whose gating matches this tournament (empty
-  // gating = unrestricted; rank and league gating compose with AND).
-  const eligible = $derived(catalog.filter(p =>
-    p.active
-    && (p.allowed_ranks.length === 0 || p.allowed_ranks.includes(tournament.rank))
-    && (p.league_uids.length === 0
-      || (!!tournament.league_uid && p.league_uids.includes(tournament.league_uid)))
-  ));
+  const eligible = $derived(
+    catalog
+      .filter(p =>
+        p.active
+        && (p.allowed_ranks.length === 0 || p.allowed_ranks.includes(tournament.rank))
+        && (p.league_uids.length === 0
+          || (!!tournament.league_uid && p.league_uids.includes(tournament.league_uid)))
+      )
+      .sort((a, b) => a.name.localeCompare(b.name))
+  );
   // Never filter silently: say how many active promos the gating hides.
   const hiddenByGating = $derived(
     catalog.filter(p => p.active).length - eligible.length
@@ -63,7 +65,10 @@
     const current = rows[index]?.promo_uid;
     if (current && !opts.some(p => p.uid === current)) {
       const cur = catalog.find(p => p.uid === current);
-      if (cur) opts.unshift(cur);
+      if (cur) {
+        opts.push(cur);
+        opts.sort((a, b) => a.name.localeCompare(b.name));
+      }
     }
     return opts;
   }

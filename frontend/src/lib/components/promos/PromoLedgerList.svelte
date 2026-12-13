@@ -51,6 +51,7 @@
   });
 
   const promoNames = $derived(new Map(promos.map((p) => [p.uid, p.name])));
+  const sortedPromos = $derived([...promos].sort((a, b) => a.name.localeCompare(b.name)));
 
   let filterPromo = $state("");
   let filterKind = $state("");
@@ -90,7 +91,7 @@
   <div class="flex flex-wrap gap-2 mb-3">
     <select bind:value={filterPromo} aria-label={m.promo_ledger_filter_promo()} class={selectClass}>
       <option value="">{m.promo_ledger_all_promos()}</option>
-      {#each promos as promo (promo.uid)}
+      {#each sortedPromos as promo (promo.uid)}
         <option value={promo.uid}>{promo.name}</option>
       {/each}
     </select>
