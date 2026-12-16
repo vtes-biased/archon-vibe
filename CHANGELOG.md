@@ -10,6 +10,10 @@ these are player-facing lines, not developer notes.
 
 <!-- New entries go directly below this line. -->
 
+## Unreleased
+
+- Top-5 ties before finals now show a warning with Random toss and Edit toss directly in the tournament action bar.
+
 ## v1.7.0 — 2026-12-13
 
 - Community links are now split into Community, Content, and Personal, with multi-country and worldwide channels and a header country switcher.
