@@ -18,5 +18,5 @@
 
 <div class="flex items-start gap-2 text-sm {tone === 'warn' ? 'banner-warn border rounded-lg p-3' : 'text-ink-muted'}">
   <Icon class="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
-  <span class="min-w-0">{@render children()}</span>
+  <div class="min-w-0 flex-1">{@render children()}</div>
 </div>

@@ -88,6 +88,7 @@ pub mod arg {
     pub const PROMOS: &str = "promos";
     pub const PUBLIC: &str = "public";
     pub const QTY: &str = "qty";
+    pub const QUALIFYING_UIDS: &str = "qualifying_uids";
     pub const RANK: &str = "rank";
     pub const REASON: &str = "reason";
     pub const REPORTED_PLAYER_COUNT: &str = "reported_player_count";
@@ -131,6 +132,7 @@ pub mod arg {
     pub const UIDS: &str = "uids";
     pub const UNIQUE_NAME: &str = "unique_name";
     pub const UNRECOGNIZED_LINES: &str = "unrecognized_lines";
+    pub const UNRESOLVED_TIED_UIDS: &str = "unresolved_tied_uids";
     pub const USER_UID: &str = "user_uid";
     pub const V5: &str = "v5";
     pub const VEKN_ID: &str = "vekn_id";

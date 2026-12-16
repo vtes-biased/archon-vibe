@@ -761,6 +761,13 @@ Standing decisions:
   legitimate ([rules §3.1.6](domain/tournament-rules.md)), so a CTA there would
   frame finals as the expected path; the action lives in the action bar, where
   state governs it.
+- **Top-5 tie resolution lives in the action bar's warning notice**, not as idle
+  buttons on the Players tab. When unresolved ties block finals between rounds,
+  the action bar replaces its muted guidance line with a boxed warning carrying
+  Random toss (one-tap resolution from any tab) and Edit toss (jumps to Players
+  in standings sort with toss inputs open and only Save/Cancel inline). The
+  pre-finals preview lists every qualifying candidate from the engine, including
+  ties extending past 5th, with tied rows marked.
 - **Finished spends its primary on promo reporting**, the one state whose button
   budget was empty. The CTA deep-links into the Tools promos panel rather than
   moving the form out of it: `ReportPromos` carries no state gate and raffled

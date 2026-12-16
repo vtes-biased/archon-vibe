@@ -187,6 +187,11 @@ import TournamentModals from "./TournamentModals.svelte";
     await tick();
     playersTab?.openDeck(tournament.winner);
   }
+  async function openTossEdit() {
+    activeTab = 'players';
+    await tick();
+    playersTab?.openTossEdit();
+  }
   let showTools = $state(false);
   let toolsPanel = $state<'qr' | 'promos' | null>(null);
   function openTools(panel: typeof toolsPanel = null) {
@@ -908,6 +913,7 @@ import TournamentModals from "./TournamentModals.svelte";
             onRecordPromos={() => openTools('promos')}
             onFinishTournament={() => (showFinishConfirm = true)}
             onUploadWinnerDeck={openWinnerDeckUpload}
+            onEditToss={openTossEdit}
           >
             {@render errorNotice()}
             {@render liveNotices()}

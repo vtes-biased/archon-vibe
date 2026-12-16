@@ -12,7 +12,7 @@
   import SanctionListModal from "#lib/components/SanctionListModal.svelte";
   import ConfirmActionModal from "#lib/components/ConfirmActionModal.svelte";
   import UserPicker from "#lib/components/UserPicker.svelte";
-  import { UserPlus, Dice3, CircleCheck, CircleHelp, TriangleAlert, CircleX, FileX, X, EyeOff, Trash2, Ellipsis, Replace, Dices, Printer, SlidersHorizontal, ChevronDown, ChevronRight, Banknote } from "@lucide/svelte";
+  import { UserPlus, CircleCheck, CircleHelp, TriangleAlert, CircleX, FileX, X, EyeOff, Trash2, Ellipsis, Replace, Dices, Printer, SlidersHorizontal, ChevronDown, ChevronRight, Banknote } from "@lucide/svelte";
   import ActionMenu from "#lib/components/ActionMenu.svelte";
   import FoldableSection from "#lib/components/FoldableSection.svelte";
   import SegmentedToggle from "#lib/components/SegmentedToggle.svelte";
@@ -403,11 +403,31 @@
     const edits: Record<string, string> = {};
     for (const entry of standings) {
       if (tiedUids.has(entry.user_uid) && !archivalUids.has(entry.user_uid)) {
-        edits[entry.user_uid] = String(entry.toss ?? "");
+        edits[entry.user_uid] = entry.toss ? String(entry.toss) : "";
       }
     }
     tossEdits = edits;
   }
+
+  export async function openTossEdit() {
+    playerSort = 'standings';
+    standingsInitialized = true;
+    paymentFilter = 'all';
+    deckFilter = 'all';
+    if (!editingToss) enterTossEdit();
+    await tick();
+    const inputs = document.querySelectorAll<HTMLInputElement>('[data-toss-input]');
+    const visible = [...inputs].find(el => el.getClientRects().length > 0);
+    visible?.scrollIntoView({ behavior: "smooth", block: "center" });
+    visible?.focus();
+  }
+
+  $effect(() => {
+    if (editingToss && (tournament.state !== "Waiting" || !finalsQual.has_ties)) {
+      editingToss = false;
+      tossEdits = {};
+    }
+  });
 
   async function saveTossEdits() {
     for (const [uid, val] of Object.entries(tossEdits)) {
@@ -426,10 +446,6 @@
   function cancelTossEdit() {
     editingToss = false;
     tossEdits = {};
-  }
-
-  async function randomToss() {
-    await doAction("RandomToss");
   }
 
   const isFinished = $derived(tournament.state === "Finished");
@@ -591,7 +607,7 @@
                work of the moment, across several players at once. -->
           {#if editingToss && isOrganizer}
             <span class="shrink-0">{m.tournament_toss_label()}</span>
-            <input type="number" min="1" class="w-12 min-h-[44px] bg-surface-hover text-ink-strong text-xs rounded px-1 py-1.5 border border-line-strong"
+            <input type="number" min="1" data-toss-input class="w-12 min-h-[44px] bg-surface-hover text-ink-strong text-xs rounded px-1 py-1.5 border border-line-strong"
               value={tossEdits[puid] ?? ""} oninput={(e) => tossEdits[puid] = (e.target as HTMLInputElement).value} />
           {:else}
             <span class="shrink-0">{m.tournament_toss_label()} {entry?.toss || "—"}</span>
@@ -734,38 +750,19 @@
     {/if}
   </div>
 
-  {#if isOrganizer && tournament.state === "Waiting" && finalsQual.possible && tiedUids.size > 0}
-    <!-- Buttons only: the action bar already says to resolve ties with a toss, and
-         a hint sharing this row squeezed both labels into mid-word wraps. -->
+  {#if isOrganizer && editingToss && tournament.state === "Waiting" && finalsQual.possible && tiedUids.size > 0 && playerSort === 'standings'}
     <div class="flex flex-wrap items-center gap-2">
-      {#if editingToss}
-        <Button
-          variant="secondary"
-          class="whitespace-nowrap"
-          onclick={saveTossEdits}
-          disabled={actionLoading}
-        >{m.common_save()}</Button>
-        <Button
-          variant="secondary"
-          class="whitespace-nowrap"
-          onclick={cancelTossEdit}
-        >{m.common_cancel()}</Button>
-      {:else}
-        <Button
-          variant="secondary"
-          class="whitespace-nowrap"
-          onclick={randomToss}
-          disabled={actionLoading}
-        >
-          <Dice3 class="w-4 h-4 inline mr-1" />
-          {m.players_random_toss()}
-        </Button>
-        <Button
-          variant="secondary"
-          class="whitespace-nowrap"
-          onclick={enterTossEdit}
-        >{m.players_edit_toss()}</Button>
-      {/if}
+      <Button
+        variant="secondary"
+        class="whitespace-nowrap"
+        onclick={saveTossEdits}
+        disabled={actionLoading}
+      >{m.common_save()}</Button>
+      <Button
+        variant="secondary"
+        class="whitespace-nowrap"
+        onclick={cancelTossEdit}
+      >{m.common_cancel()}</Button>
     </div>
   {/if}
 
@@ -836,15 +833,13 @@
       {#each filteredPlayers as player}
         {@const puid = player.user_uid ?? ""}
         {@const entry = standingsMap.get(puid)}
-        {@const standingsIdx = entry ? standings.indexOf(entry) : -1}
-        {@const isTop5 = standingsIdx >= 0 && standingsIdx < 5}
         {@const isTied = entry ? tiedUids.has(entry.user_uid) : false}
         <!-- Expandable except when the controls ARE the moment (door mode), or
              toss editing puts an input on the summary line — a tap target
              can't contain one. -->
         {@const expandable = isOrganizer && !doorMode && !editingToss}
         {@const open = doorMode || expandedCard === puid}
-        <div data-player-row={puid} class="bg-surface-muted/50 rounded-lg transition-shadow {foundPlayer === puid ? 'ring-2 ring-select' : isTied && playerSort === 'standings' && (isTop5 || standingsIdx <= 5) ? 'ring-1 ring-accent-soft-border' : ''}">
+        <div data-player-row={puid} class="bg-surface-muted/50 rounded-lg transition-shadow {foundPlayer === puid ? 'ring-2 ring-select' : tournament.state === 'Waiting' && isTied && playerSort === 'standings' ? 'ring-1 ring-accent-soft-border' : ''}">
           {#if expandable}
             <button type="button" class="w-full text-left p-3" onclick={() => toggleCard(puid)} aria-expanded={open}>
               {@render cardSummary(player, puid, true, open)}
@@ -953,7 +948,7 @@
             {@const standingsIdx = entry ? standings.indexOf(entry) : -1}
             {@const isTop5 = standingsIdx >= 0 && standingsIdx < 5}
             {@const isTied = entry ? tiedUids.has(entry.user_uid) : false}
-            <tr data-player-row={puid} class="{entry?.unplaced ? 'text-ink-faint' : (isTop5 && playerSort === 'standings' ? 'text-ink-strong font-medium' : 'text-ink')} {foundPlayer === puid ? 'bg-select-soft/40' : isTied && playerSort === 'standings' && (isTop5 || standingsIdx <= 5) ? 'bg-accent-soft/10' : ''} border-t border-line-strong transition-colors">
+            <tr data-player-row={puid} class="{entry?.unplaced ? 'text-ink-faint' : (isTop5 && playerSort === 'standings' ? 'text-ink-strong font-medium' : 'text-ink')} {foundPlayer === puid ? 'bg-select-soft/40' : tournament.state === 'Waiting' && isTied && playerSort === 'standings' ? 'bg-accent-soft/10' : ''} border-t border-line-strong transition-colors">
               {#if playerSort === 'standings' && standings.length > 0}
                 <td class="py-1.5 pr-2 text-ink-faint">{entry?.unplaced ? "—" : (entry?.rank ?? "—")}</td>
               {/if}
@@ -991,7 +986,7 @@
                 <td class="text-right py-1.5 px-2">
                   {#if isTied}
                     {#if editingToss && isOrganizer}
-                      <input type="number" min="1"
+                      <input type="number" min="1" data-toss-input
                         class="w-14 bg-surface-hover text-ink-strong text-xs rounded px-1 py-0.5 border border-line-strong"
                         value={tossEdits[puid] ?? ""}
                         oninput={(e) => tossEdits[puid] = (e.target as HTMLInputElement).value} />

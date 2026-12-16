@@ -181,9 +181,22 @@ test.describe('Tournament lifecycle', () => {
       await expect(page.getByText(`Round ${round} complete`)).toBeVisible({ timeout: 5_000 });
     }
 
-    await expect(page.getByText(/Resolve top 5 ties/)).toBeVisible({ timeout: 2_000 });
-    await page.getByRole('button', { name: 'Players' }).click();
-    await page.getByRole('button', { name: 'Random Toss' }).click();
+    const tieWarning = page.locator('.banner-warn').filter({ hasText: /Resolve top 5 ties/ });
+    await expect(tieWarning).toBeVisible({ timeout: 2_000 });
+
+    await page.getByRole('button', { name: 'Finals', exact: true }).click();
+    await expect(page.getByText('Tied', { exact: true }).first()).toBeVisible({ timeout: 2_000 });
+    expect(await page.getByText('Tied', { exact: true }).count()).toBeGreaterThanOrEqual(2);
+    await expect(page.getByText('6.', { exact: true })).toBeVisible({ timeout: 2_000 });
+
+    await tieWarning.getByRole('button', { name: 'Edit toss' }).click();
+    await expect(playersDesktop.locator('input[data-toss-input]').first()).toBeVisible({ timeout: 2_000 });
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Random toss' })).toHaveCount(1);
+
+    await page.getByRole('button', { name: 'Rounds', exact: true }).click();
+    await tieWarning.getByRole('button', { name: 'Random toss' }).click();
+    await expect(tieWarning).toBeHidden({ timeout: 2_000 });
     await expect(page.getByText(/start finals/)).toBeVisible({ timeout: 2_000 });
 
     // StartFinals auto-switches to the Finals tab.

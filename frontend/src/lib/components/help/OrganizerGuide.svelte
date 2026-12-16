@@ -326,10 +326,15 @@
 {@html renderGuideSection(m.og_step_toss())}
 
 <ExampleBox>
-  <div class="flex flex-wrap gap-2 items-center">
-    <Button variant="secondary" size="md"><Dice3 class="w-4 h-4" /> {m.players_random_toss()}</Button>
-    <Button variant="secondary" size="md">{m.players_edit_toss()}</Button>
-  </div>
+  <InlineNotice tone="warn" icon={TriangleAlert}>
+    <div class="space-y-2">
+      <p>{m.action_bar_waiting_toss_needed({ n: "2" })}</p>
+      <div class="flex flex-wrap gap-2 items-center">
+        <Button variant="secondary" size="md"><Dice3 class="w-4 h-4" /> {m.players_random_toss()}</Button>
+        <Button variant="secondary" size="md">{m.players_edit_toss()}</Button>
+      </div>
+    </div>
+  </InlineNotice>
 </ExampleBox>
 
 {@html renderGuideSection(m.og_step_finals())}

@@ -752,8 +752,8 @@ export function rafflePool(
 export function finalsQualification(
   tournament: Tournament | null,
   standings: Array<{ user_uid: string; gw: number; vp: number; tp: number; toss?: number; disqualified?: boolean; non_competing?: boolean }>
-): { enough_rounds: boolean; possible: boolean; has_ties: boolean; tied_uids: string[] } {
-  if (!tournament) return { enough_rounds: false, possible: false, has_ties: false, tied_uids: [] };
+): { enough_rounds: boolean; possible: boolean; has_ties: boolean; tied_uids: string[]; unresolved_tied_uids: string[]; qualifying_uids: string[] } {
+  if (!tournament) return { enough_rounds: false, possible: false, has_ties: false, tied_uids: [], unresolved_tied_uids: [], qualifying_uids: [] };
   const resultJson = callEngine(() => getEngine().finalsQualification(JSON.stringify({ tournament, standings })));
   return JSON.parse(resultJson);
 }

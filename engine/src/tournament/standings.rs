@@ -745,8 +745,8 @@ pub(super) fn tosses_are_total(group: &[&Standing]) -> bool {
     true
 }
 
-/// `has_ties` and `tied_uids` stay empty unless `possible` holds, so a caller cannot
-/// read a toss verdict for a finals that could not be held anyway.
+/// `has_ties`, `tied_uids`, `unresolved_tied_uids` and `qualifying_uids` stay empty unless
+/// `possible` holds, so a caller cannot read a toss verdict for a finals that could not be held.
 pub fn finals_qualification(tournament: &JsonValue, standings: &JsonValue) -> JsonValue {
     let mut rows: Vec<Standing> = standings
         .members()
@@ -766,6 +766,7 @@ pub fn finals_qualification(tournament: &JsonValue, standings: &JsonValue) -> Js
 
     let enough_rounds = count_played_rounds(tournament) >= 2;
     let possible = enough_rounds && candidates.len() >= 5;
+    let has_ties = possible && top5_has_ties(&candidates);
     let tied: Vec<JsonValue> = if possible {
         toss_groups(&candidates)
             .into_iter()
@@ -774,11 +775,42 @@ pub fn finals_qualification(tournament: &JsonValue, standings: &JsonValue) -> Js
     } else {
         Vec::new()
     };
+    let (qualifying, unresolved_tied): (Vec<JsonValue>, Vec<JsonValue>) = if possible {
+        let mut end = 5;
+        if has_ties {
+            let fifth = candidates[4];
+            if candidates[5..]
+                .iter()
+                .any(|s| scores_tied(s, fifth) && s.toss == fifth.toss)
+            {
+                while end < candidates.len() && scores_tied(candidates[end], fifth) {
+                    end += 1;
+                }
+            }
+        }
+        let span = &candidates[..end];
+        let q = span.iter().map(|s| s.user_uid.as_str().into()).collect();
+        let u = span
+            .iter()
+            .enumerate()
+            .filter(|(i, s)| {
+                span.iter()
+                    .enumerate()
+                    .any(|(j, o)| *i != j && scores_tied(s, o) && s.toss == o.toss)
+            })
+            .map(|(_, s)| s.user_uid.as_str().into())
+            .collect();
+        (q, u)
+    } else {
+        (Vec::new(), Vec::new())
+    };
     json::object! {
         arg::ENOUGH_ROUNDS => enough_rounds,
         arg::POSSIBLE => possible,
-        arg::HAS_TIES => possible && top5_has_ties(&candidates),
+        arg::HAS_TIES => has_ties,
         arg::TIED_UIDS => JsonValue::Array(tied),
+        arg::UNRESOLVED_TIED_UIDS => JsonValue::Array(unresolved_tied),
+        arg::QUALIFYING_UIDS => JsonValue::Array(qualifying),
     }
 }
 
@@ -1051,5 +1083,103 @@ mod tests {
             "carries extra fields through"
         );
         assert_eq!(r[0]["rank"].as_usize(), Some(1));
+    }
+
+    #[test]
+    fn finals_qualification_extends_past_fifth_when_tied_and_shrinks_after_toss() {
+        let tournament = json::parse(
+            r#"{
+                "players": [
+                    {"user_uid":"drop","state":"Finished"},
+                    {"user_uid":"p1","state":"Checked-in"},
+                    {"user_uid":"p2","state":"Checked-in"},
+                    {"user_uid":"p3","state":"Checked-in"},
+                    {"user_uid":"p4","state":"Checked-in"},
+                    {"user_uid":"p5","state":"Checked-in"},
+                    {"user_uid":"p6","state":"Checked-in"},
+                    {"user_uid":"p7","state":"Checked-in"}
+                ],
+                "rounds": [
+                    [{"state":"Finished"}],
+                    [{"state":"Finished"}]
+                ]
+            }"#,
+        )
+        .unwrap();
+        let standings = json::parse(
+            r#"[
+                {"user_uid":"drop","gw":2.0,"vp":8.0,"tp":120,"toss":0},
+                {"user_uid":"p1","gw":2.0,"vp":6.0,"tp":120,"toss":0},
+                {"user_uid":"p2","gw":1.0,"vp":4.0,"tp":96,"toss":0},
+                {"user_uid":"p3","gw":1.0,"vp":3.0,"tp":84,"toss":0},
+                {"user_uid":"p4","gw":1.0,"vp":2.0,"tp":72,"toss":0},
+                {"user_uid":"p5","gw":0.0,"vp":1.0,"tp":48,"toss":0},
+                {"user_uid":"p6","gw":0.0,"vp":1.0,"tp":48,"toss":0},
+                {"user_uid":"p7","gw":0.0,"vp":1.0,"tp":48,"toss":0}
+            ]"#,
+        )
+        .unwrap();
+        let q = finals_qualification(&tournament, &standings);
+        let uids =
+            |key: &str| -> Vec<&str> { q[key].members().filter_map(|v| v.as_str()).collect() };
+        assert_eq!(q["possible"].as_bool(), Some(true));
+        assert_eq!(q["has_ties"].as_bool(), Some(true));
+        assert_eq!(
+            uids("qualifying_uids"),
+            vec!["p1", "p2", "p3", "p4", "p5", "p6", "p7"],
+            "withdrawn leader excluded; 3-way tie for 5th extends preview past 5th"
+        );
+        assert_eq!(uids("tied_uids"), vec!["p5", "p6", "p7"]);
+        assert_eq!(uids("unresolved_tied_uids"), vec!["p5", "p6", "p7"]);
+
+        let partial = json::parse(
+            r#"[
+                {"user_uid":"drop","gw":2.0,"vp":8.0,"tp":120,"toss":0},
+                {"user_uid":"p1","gw":2.0,"vp":6.0,"tp":120,"toss":0},
+                {"user_uid":"p2","gw":2.0,"vp":6.0,"tp":120,"toss":0},
+                {"user_uid":"p3","gw":1.0,"vp":3.0,"tp":84,"toss":0},
+                {"user_uid":"p4","gw":1.0,"vp":2.0,"tp":72,"toss":0},
+                {"user_uid":"p5","gw":0.0,"vp":1.0,"tp":48,"toss":3},
+                {"user_uid":"p6","gw":0.0,"vp":1.0,"tp":48,"toss":2},
+                {"user_uid":"p7","gw":0.0,"vp":1.0,"tp":48,"toss":1}
+            ]"#,
+        )
+        .unwrap();
+        let qp = finals_qualification(&tournament, &partial);
+        let uidsp =
+            |key: &str| -> Vec<&str> { qp[key].members().filter_map(|v| v.as_str()).collect() };
+        assert_eq!(qp["has_ties"].as_bool(), Some(true));
+        assert_eq!(uidsp("qualifying_uids"), vec!["p1", "p2", "p3", "p4", "p5"]);
+        assert_eq!(
+            uidsp("unresolved_tied_uids"),
+            vec!["p1", "p2"],
+            "already-tossed 5th stays out of unresolved_tied_uids while 1st/2nd remain tied"
+        );
+
+        let resolved = json::parse(
+            r#"[
+                {"user_uid":"drop","gw":2.0,"vp":8.0,"tp":120,"toss":0},
+                {"user_uid":"p1","gw":2.0,"vp":6.0,"tp":120,"toss":0},
+                {"user_uid":"p2","gw":1.0,"vp":4.0,"tp":96,"toss":0},
+                {"user_uid":"p3","gw":1.0,"vp":3.0,"tp":84,"toss":0},
+                {"user_uid":"p4","gw":1.0,"vp":2.0,"tp":72,"toss":0},
+                {"user_uid":"p5","gw":0.0,"vp":1.0,"tp":48,"toss":3},
+                {"user_uid":"p6","gw":0.0,"vp":1.0,"tp":48,"toss":2},
+                {"user_uid":"p7","gw":0.0,"vp":1.0,"tp":48,"toss":1}
+            ]"#,
+        )
+        .unwrap();
+        let q2 = finals_qualification(&tournament, &resolved);
+        let uids2: Vec<&str> = q2["qualifying_uids"]
+            .members()
+            .filter_map(|v| v.as_str())
+            .collect();
+        assert_eq!(q2["has_ties"].as_bool(), Some(false));
+        assert_eq!(
+            uids2,
+            vec!["p1", "p2", "p3", "p4", "p5"],
+            "once tossed, qualifying preview narrows to the 5 finalists"
+        );
+        assert!(q2["unresolved_tied_uids"].is_empty());
     }
 }

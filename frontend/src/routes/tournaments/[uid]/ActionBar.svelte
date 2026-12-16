@@ -8,7 +8,7 @@
   import FinishedResults from "./FinishedResults.svelte";
   import InlineNotice from "#lib/components/InlineNotice.svelte";
   import Badge from "#lib/components/Badge.svelte";
-  import { Undo2, CheckCheck, Banknote, RotateCcw, Upload, TriangleAlert } from "@lucide/svelte";
+  import { Undo2, CheckCheck, Banknote, RotateCcw, Upload, TriangleAlert, Dice3 } from "@lucide/svelte";
   import { translateTournamentState, seatDisplay, type StandingEntry, type PlayerInfoMap } from "#lib/tournament-utils.ts";
   import * as m from '#lib/paraglide/messages.js';
 
@@ -26,6 +26,7 @@
     onRecordPromos,
     onFinishTournament,
     onUploadWinnerDeck,
+    onEditToss,
     children,
   }: {
     tournament: Tournament;
@@ -40,6 +41,7 @@
     onRecordPromos: () => void;
     onFinishTournament: () => void;
     onUploadWinnerDeck?: () => void;
+    onEditToss: () => void;
     children?: Snippet;
   } = $props();
 
@@ -210,33 +212,48 @@
   </div>
   {/if}
 
-  <p class="text-sm text-ink-muted">
-    {#if tournament.state === "Planned"}
-      {m.action_bar_planned()}
-    {:else if tournament.state === "Registration"}
-      {m.action_bar_registration({ count: String(registeredCount) })}
-    {:else if tournament.state === "Waiting"}
-      {#if finalsQual.possible && finalsQual.has_ties}
-        {m.action_bar_waiting_toss_needed({ n: String(tournament.rounds!.length) })}
-      {:else if finalsQual.possible}
-        {m.action_bar_waiting_finals_ready({ n: String(tournament.rounds!.length) })}
-      {:else if hasRounds}
-        {m.action_bar_waiting_after_round({ n: String(tournament.rounds!.length) })}
-      {:else}
-        {m.action_bar_waiting_initial({ checked: String(checkedInCount), total: String(registeredCount - finishedPlayerCount) })}
+  {#if tournament.state === "Waiting" && finalsQual.possible && finalsQual.has_ties}
+    <InlineNotice tone="warn" icon={TriangleAlert}>
+      <div class="space-y-2">
+        <p>{m.action_bar_waiting_toss_needed({ n: String(tournament.rounds!.length) })}</p>
+        <div class="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" size="md" disabled={actionLoading} onclick={() => doAction("RandomToss")}>
+            <Dice3 class="w-4 h-4" aria-hidden="true" />
+            {m.players_random_toss()}
+          </Button>
+          <Button variant="secondary" size="md" disabled={actionLoading} onclick={onEditToss}>
+            {m.players_edit_toss()}
+          </Button>
+        </div>
+      </div>
+    </InlineNotice>
+  {:else}
+    <p class="text-sm text-ink-muted">
+      {#if tournament.state === "Planned"}
+        {m.action_bar_planned()}
+      {:else if tournament.state === "Registration"}
+        {m.action_bar_registration({ count: String(registeredCount) })}
+      {:else if tournament.state === "Waiting"}
+        {#if finalsQual.possible}
+          {m.action_bar_waiting_finals_ready({ n: String(tournament.rounds!.length) })}
+        {:else if hasRounds}
+          {m.action_bar_waiting_after_round({ n: String(tournament.rounds!.length) })}
+        {:else}
+          {m.action_bar_waiting_initial({ checked: String(checkedInCount), total: String(registeredCount - finishedPlayerCount) })}
+        {/if}
+      {:else if tournament.state === "Playing"}
+        {#if isFinals}
+          {m.action_bar_playing_finals()}
+        {:else if hasParallelRounds}
+          {m.action_bar_playing_parallel({ count: String(inProgressRoundCount) })}
+        {:else}
+          {m.action_bar_playing_round({ n: String(activeRoundIdx + 1), done: String(tablesFinishedCount.done), total: String(tablesFinishedCount.total) })}
+        {/if}
+      {:else if tournament.state === "Finished"}
+        {m.action_bar_finished()}
       {/if}
-    {:else if tournament.state === "Playing"}
-      {#if isFinals}
-        {m.action_bar_playing_finals()}
-      {:else if hasParallelRounds}
-        {m.action_bar_playing_parallel({ count: String(inProgressRoundCount) })}
-      {:else}
-        {m.action_bar_playing_round({ n: String(activeRoundIdx + 1), done: String(tablesFinishedCount.done), total: String(tablesFinishedCount.total) })}
-      {/if}
-    {:else if tournament.state === "Finished"}
-      {m.action_bar_finished()}
-    {/if}
-  </p>
+    </p>
+  {/if}
 
   <div class="flex flex-wrap items-center gap-2">
     {#if primary}

@@ -10,6 +10,7 @@
   import VpInput from "#lib/components/VpInput.svelte";
   import TimerDisplay from "./TimerDisplay.svelte";
   import Button from '#lib/components/Button.svelte';
+  import Badge from '#lib/components/Badge.svelte';
   import { ArrowRightLeft, ShieldCheck, Lock, TriangleAlert } from "@lucide/svelte";
   import { seatDisplay as seatDisplayUtil, vpOptions, translateTableState, type StandingEntry, type PlayerInfoMap } from "#lib/tournament-utils.ts";
   import * as m from '#lib/paraglide/messages.js';
@@ -76,6 +77,14 @@
 
 
   const finalsQual = $derived(finalsQualification(tournament, standings));
+  const tiedUids = $derived(new Set(finalsQual.tied_uids));
+  const unresolvedTiedUids = $derived(new Set(finalsQual.unresolved_tied_uids));
+  const qualifyingPreview = $derived.by(() => {
+    const byUid = new Map(standings.map(s => [s.user_uid, s]));
+    return finalsQual.qualifying_uids
+      .map(uid => byUid.get(uid))
+      .filter((e): e is StandingEntry => !!e);
+  });
 </script>
 
 <div class="space-y-4">
@@ -93,11 +102,18 @@
          transitions and the toss-needed warning. -->
     <p class="text-ink-muted text-sm">{m.finals_seeding_projected()}</p>
     <div class="bg-surface-muted/50 rounded-lg p-4 space-y-1.5">
-      {#each standings.slice(0, 5) as e, i}
-        <div class="flex items-center gap-2 text-sm">
+      {#each qualifyingPreview as e, i}
+        {@const isTied = unresolvedTiedUids.has(e.user_uid)}
+        <div class="flex items-center gap-2 text-sm {isTied ? 'rounded px-2 py-1 -mx-2 bg-accent-soft/10' : ''}">
           <span class="w-5 shrink-0 text-xs text-ink-faint">{i + 1}.</span>
-          <span class="min-w-0 truncate text-ink">{seatDisplayUtil(e.user_uid, playerInfo, tournament.online)}</span>
+          <span class="min-w-0 truncate {isTied ? 'text-ink-strong font-medium' : 'text-ink'}">{seatDisplayUtil(e.user_uid, playerInfo, tournament.online)}</span>
+          {#if isTied}
+            <Badge kind="status" tone="pending">{m.finals_tied_badge()}</Badge>
+          {/if}
           <span class="flex-1"></span>
+          {#if !isTied && tiedUids.has(e.user_uid) && e.toss > 0}
+            <span class="shrink-0 text-xs text-ink-faint">{m.tournament_toss_label()} {e.toss}</span>
+          {/if}
           <span class="shrink-0 text-xs text-ink-muted">{formatScore(e.gw, e.vp, e.tp)}</span>
         </div>
       {/each}
