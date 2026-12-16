@@ -24,3 +24,5 @@ the docs; asks live here. Bulky context for an in-flight line goes in
 
 An accepted line is committed on its own at intake; its deletion rides the commit
 that completes it.
+
+- **Make the top-5 tie blocker unmistakable and actionable before finals**: replace the muted tie sentence in the tournament action bar with a warning notice carrying Random toss (one-tap resolution from any tab) and Edit toss (jumps to the Players tab in standings sort with toss inputs open), drop the duplicate idle toss buttons from the Players tab, and mark all tied qualifying candidates (including ties extending past 5th) in the pre-finals preview. Done when an organizer ending a preliminary round with top-5 ties sees the boxed warning and can resolve ties without hunting across tabs, the Organizer Guide and all five locales match, `mise run lint` and the tournament E2E pass, and the console standing decisions in `docs/design.md` are updated.
