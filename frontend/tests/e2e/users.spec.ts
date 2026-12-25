@@ -27,14 +27,14 @@ test.describe('App loads correctly', () => {
   });
 
   test('displays users page elements on Members tab', async ({ page }) => {
-    await page.goto('/login');
-    await loginAsOrganizer(page);
+    await setupAuthBeforeNavigation(page);
     await page.goto('/users');
     await waitForUsers(page);
     await expect(page.locator('#name-search')).toBeVisible();
     await expect(page.locator('#country-filter')).toBeVisible();
   });
 
+  // Keep post-navigation loginAsOrganizer: sole /users spec covering cursor-clear resync.
   test('loads users via SSE', async ({ page }) => {
     await page.goto('/login');
     await loginAsOrganizer(page);
@@ -48,8 +48,7 @@ test.describe('App loads correctly', () => {
 
 test.describe('Community tab', () => {
   test('places a global pin, the reader country section and the content pool', async ({ page }) => {
-    await page.goto('/login');
-    await loginAsOrganizer(page);
+    await setupAuthBeforeNavigation(page);
     await page.goto('/users');
     await waitForSync(page);
     await expect(page.getByRole('link', { name: /VTES Discord/ })).toBeVisible({ timeout: 3_000 });
@@ -59,8 +58,7 @@ test.describe('Community tab', () => {
   });
 
   test('scene country switcher opens another country and Worldwide', async ({ page }) => {
-    await page.goto('/login');
-    await loginAsOrganizer(page);
+    await setupAuthBeforeNavigation(page);
     await page.goto('/users');
     await waitForSync(page);
     await expect(page.getByRole('heading', { name: /United States/ })).toBeVisible({ timeout: 3_000 });
@@ -147,54 +145,40 @@ test.describe('Login page', () => {
 
 test.describe('Users list filtering', () => {
   test('filters users by name search', async ({ page }) => {
-    await page.goto('/login');
-    await loginAsOrganizer(page);
+    await setupAuthBeforeNavigation(page);
     await page.goto('/users');
     await waitForUsers(page);
 
     const totalBefore = await page.locator('.user-row').count();
 
     await page.locator('#name-search').fill('a');
-    await page.waitForTimeout(300);
+    await expect.poll(() => page.locator('.user-row').count()).toBeLessThan(totalBefore);
 
-    const totalAfter = await page.locator('.user-row').count();
-    expect(totalAfter).toBeLessThanOrEqual(totalBefore);
-
-    if (totalAfter > 0) {
-      const firstUserName = await page.locator('.user-row').first().locator('.user-name').first().textContent();
-      expect(firstUserName).toBeTruthy();
-    }
+    const firstUserName = page.locator('.user-row').first().locator('.user-name').first();
+    await expect(firstUserName).not.toBeEmpty();
   });
 
   test('filters users by country', async ({ page }) => {
-    await page.goto('/login');
-    await loginAsOrganizer(page);
+    await setupAuthBeforeNavigation(page);
     await page.goto('/users');
     await waitForUsers(page);
 
     await page.locator('#country-filter').selectOption('FR');
-    await page.waitForTimeout(200);
-
-    const count = await page.locator('.user-row').count();
-    expect(count).toBeGreaterThanOrEqual(0);
+    await expect(page.locator('.user-row')).toHaveCount(1);
+    await expect(page.locator('.user-row').first()).toContainText('Charlie Toreador');
   });
 
   test('filters users by role', async ({ page }) => {
-    await page.goto('/login');
-    await loginAsOrganizer(page);
+    await setupAuthBeforeNavigation(page);
     await page.goto('/users');
     await waitForUsers(page);
 
     await page.getByRole('button', { name: 'Judge', exact: true }).click();
-    await page.waitForTimeout(200);
-
-    const count = await page.locator('.user-row').count();
-    expect(count).toBeGreaterThanOrEqual(0);
+    await expect(page.locator('.user-row')).toHaveCount(0);
   });
 
   test('navigates to user detail page on row click', async ({ page }) => {
-    await page.goto('/login');
-    await loginAsOrganizer(page);
+    await setupAuthBeforeNavigation(page);
     await page.goto('/users');
     await waitForUsers(page);
 
@@ -206,21 +190,19 @@ test.describe('Users list filtering', () => {
   });
 
   test('combines name and country filters', async ({ page }) => {
-    await page.goto('/login');
-    await loginAsOrganizer(page);
+    await setupAuthBeforeNavigation(page);
     await page.goto('/users');
     await waitForUsers(page);
 
+    const totalBefore = await page.locator('.user-row').count();
+
     await page.locator('#country-filter').selectOption('US');
-    await page.waitForTimeout(200);
+    await expect.poll(() => page.locator('.user-row').count()).toBeLessThan(totalBefore);
 
     const afterCountry = await page.locator('.user-row').count();
 
     await page.locator('#name-search').fill('a');
-    await page.waitForTimeout(300);
-
-    const afterBoth = await page.locator('.user-row').count();
-    expect(afterBoth).toBeLessThanOrEqual(afterCountry);
+    await expect.poll(() => page.locator('.user-row').count()).toBeLessThan(afterCountry);
   });
 });
 
@@ -282,8 +264,7 @@ test.describe('Profile (authenticated)', () => {
 
 test.describe('Sanctions (authenticated as IC)', () => {
   test('shows sanction controls for IC user', async ({ page }) => {
-    await page.goto('/login');
-    await loginAsOrganizer(page);
+    await setupAuthBeforeNavigation(page);
     await page.goto('/users');
     await waitForUsers(page);
 
@@ -296,8 +277,7 @@ test.describe('Sanctions (authenticated as IC)', () => {
   });
 
   test('opens sanction modal with form fields', async ({ page }) => {
-    await page.goto('/login');
-    await loginAsOrganizer(page);
+    await setupAuthBeforeNavigation(page);
     await page.goto('/users');
     await waitForUsers(page);
 
@@ -315,8 +295,7 @@ test.describe('Sanctions (authenticated as IC)', () => {
   });
 
   test('closes sanction modal on cancel', async ({ page }) => {
-    await page.goto('/login');
-    await loginAsOrganizer(page);
+    await setupAuthBeforeNavigation(page);
     await page.goto('/users');
     await waitForUsers(page);
 
@@ -332,8 +311,7 @@ test.describe('Sanctions (authenticated as IC)', () => {
   });
 
   test('closes sanction modal on Escape key', async ({ page }) => {
-    await page.goto('/login');
-    await loginAsOrganizer(page);
+    await setupAuthBeforeNavigation(page);
     await page.goto('/users');
     await waitForUsers(page);
 

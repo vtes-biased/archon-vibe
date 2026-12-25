@@ -47,9 +47,15 @@ and `npm run setup` skips copying unchanged GeoNames JSON files.
 
 **E2E** — `mise run test-e2e` spins up a **fully isolated** stack on the compose `test`
 profile and tears it down, never touching the dev `db`, `backend` or the
-`postgres_data` volume: a throwaway Postgres whose data lives in tmpfs, a backend
-bound to it, a seed job, and a frontend container that builds
-the WASM engine, serves Vite, runs Playwright and writes the report.
+`postgres_data` volume: a throwaway Postgres in tmpfs (`fsync=off`,
+`synchronous_commit=off`, `full_page_writes=off`), a backend bound to it, a seed
+job, and a frontend container that builds the WASM engine, serves Vite, runs
+Playwright and writes the report. Both test images (`backend/Dockerfile`,
+`frontend/Dockerfile.test`) compile the Rust engine with Cargo's non-LTO
+`release-fast` profile and BuildKit cache mounts, leaving `[profile.release]`
+untouched for `release-artifacts.yml`; `release.yml` prebuilds them via
+`docker/bake-action` with per-target GitHub Actions (`type=gha`) layer caches and
+runs the stack with `--no-build`.
 
 > The seed script opens with `DELETE FROM objects` and `DELETE FROM auth_methods`.
 > **Never point it at a database you care about.** It refuses a non-empty DB unless
@@ -103,10 +109,13 @@ That cleanup deletes by the `9999%`/`9990%` prefixes with no non-empty guard, wh
 is why the dev IC account sits at `9998001` ([dev](dev.md)): the two accounts share
 a database only by accident, and the e2e seed must never be the way into the dev one.
 
-Two auth helpers: one used **after** `page.goto()`, which clears the sync cursor to
-force a full-level resync, and one used **before** the first navigation via
-`addInitScript`, so the first sync already uses full-level data. Sync helpers wait
-on the `[data-sync-state="synced"]` indicator and on the first rendered row.
+Two auth helpers: `setupAuthBeforeNavigation`, used **before** the first
+navigation via `addInitScript` so the first sync already runs at full level (the
+default across specs), and `loginAsOrganizer`, used **after** `page.goto()` to
+clear the sync cursor and force a full-level resync after an unauthenticated
+public sync — kept on `users.spec.ts` ("loads users via SSE") and
+`tournament.spec.ts` so that resync path stays covered. Sync helpers wait on the
+`[data-sync-state="synced"]` indicator and on the first rendered row.
 
 Coverage: `users.spec.ts` (app load, SSE streaming, user list, profile page,
 sanction modal); `tournament.spec.ts` (the full nominal arc — create, register 8

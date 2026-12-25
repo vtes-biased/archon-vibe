@@ -44,6 +44,7 @@ services:
   # container. Never reuses the dev `postgres_data` volume.
   db-test:
     image: postgres:17-alpine
+    command: ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
     environment:
       POSTGRES_DB: archon
       POSTGRES_USER: archon
@@ -52,14 +53,15 @@ services:
       - /var/lib/postgresql/data
     healthcheck:
       test: [ "CMD-SHELL", "pg_isready -U archon" ]
-      interval: 5s
-      timeout: 5s
-      retries: 5
+      interval: 1s
+      timeout: 2s
+      retries: 20
     profiles:
       - test
 
   # Backend bound to the throwaway DB.
   backend-test:
+    image: archon-vibe-e2e-backend:latest
     build:
       context: .
       dockerfile: backend/Dockerfile
@@ -71,13 +73,14 @@ services:
         condition: service_healthy
     healthcheck:
       test: [ "CMD", "curl", "-f", "http://localhost:8000/" ]
-      interval: 10s
-      timeout: 5s
-      retries: 3
+      interval: 1s
+      timeout: 2s
+      retries: 30
     profiles:
       - test
 
   populate-db:
+    image: archon-vibe-e2e-backend:latest
     build:
       context: .
       dockerfile: backend/Dockerfile
@@ -96,6 +99,7 @@ services:
       - test
 
   frontend-test:
+    image: archon-vibe-e2e-frontend:latest
     build:
       context: .
       dockerfile: frontend/Dockerfile.test
