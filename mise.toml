@@ -8,14 +8,43 @@ node = "24"
 uv = "latest"
 "aqua:wasm-bindgen/wasm-pack" = "latest"
 
+[tasks._engine-pyo3]
+description = "Build the PyO3 engine into the venv when engine sources changed"
+hide = true
+run = '''
+ext=""
+for f in "${VIRTUAL_ENV:-.venv}"/lib/python*/site-packages/archon_engine/archon_engine*.so; do
+  [ -f "$f" ] && ext="$f" && break
+done
+if [ -z "$ext" ] || [ -n "$(find engine/src engine/Cargo.toml engine/Cargo.lock -newer "$ext" -print -quit 2>/dev/null)" ]; then
+  uv run maturin develop --manifest-path engine/Cargo.toml
+fi
+'''
+
+[tasks._test-engine]
+description = "Run Rust fmt, clippy, and engine unit tests"
+hide = true
+depends = ["_engine-pyo3"]
+run = "cd engine && cargo fmt --check && cargo clippy --all-targets --all-features -- -D warnings && cargo test"
+
+[tasks._lint-python]
+description = "Run Python lint checks and non-autofix gates"
+hide = true
+depends = ["_engine-pyo3"]
+run = [
+  "uv run ruff check .",
+  "uv run ruff format --check .",
+  { task = "gates" },
+]
+
+[tasks._test-frontend]
+description = "Run frontend type-check"
+hide = true
+run = "cd frontend && npm run check -- --threshold error"
+
 [tasks.test]
 description = "Run all tests (engine + lint-check + backend + frontend)"
-run = [
-  "cd engine && cargo test",
-  { task = "lint-check" },
-  { task = "test-backend" },
-  "cd frontend && npm run check -- --threshold error",
-]
+depends = ["_test-engine", "_lint-python", "test-backend", "_test-frontend"]
 
 [tasks.lint-check]
 description = "Check linting (no changes)"
@@ -36,19 +65,7 @@ run = [
 
 [tasks.gates]
 description = "Run every lint gate nothing can auto-fix"
-run = [
-  { task = "permission-drift" },
-  { task = "comment-blocks" },
-  { task = "dark-variant" },
-  { task = "fold-grammar" },
-  { task = "locale-parity" },
-  { task = "public-api-isolation" },
-  { task = "event-run-coverage" },
-  { task = "model-drift" },
-  { task = "migration-pairing" },
-  { task = "help-mockups" },
-  { task = "function-imports" },
-]
+run = "uv run python3 scripts/run_gates.py"
 
 [tasks.permission-drift]
 description = "Fail when a role literal gates outside the engine's capability table"

@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
 #MISE description="Run backend tests (starts DB if needed, stops it after); args go to pytest, default -v"
+#MISE depends=["_engine-pyo3"]
 set -e
 [ $# -eq 0 ] && set -- -v
-# Build the PyO3 engine into the venv — it's our own crate, not a tracked
-# dep, so nothing else installs it for a bare test run (incremental, cached).
-uv run maturin develop --manifest-path engine/Cargo.toml
 needs_stop=false
 if ! docker compose exec -T db pg_isready -U archon > /dev/null 2>&1; then
     echo "Starting database..."

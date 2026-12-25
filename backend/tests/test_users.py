@@ -1,7 +1,7 @@
 """Tests for user API endpoints."""
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import uuid7
 
 import pytest
@@ -38,10 +38,8 @@ async def _mk_user(country: str, roles: list[Role], vekn: str | None = None) -> 
 
 
 @pytest.mark.asyncio
-async def test_create_user(test_client: AsyncClient, populated_db):
-    admin = next(
-        u for u in populated_db if Role.NC in u.roles or Role.PRINCE in u.roles
-    )
+async def test_create_user(test_client: AsyncClient):
+    admin = await _mk_user("US", [Role.NC], vekn="1000001")
 
     response = await test_client.post(
         "/api/users/",
@@ -133,10 +131,16 @@ async def test_get_user_by_email_skips_unverified_email_login(test_db):
 
 
 @pytest.mark.asyncio
-async def test_update_user(test_client: AsyncClient, populated_db):
-    # IC can edit any user in any country (mock targets have random countries).
-    admin = next(u for u in populated_db if Role.IC in u.roles)
-    target = next(u for u in populated_db if u.uid != admin.uid)
+async def test_update_user(test_client: AsyncClient):
+    admin = await _mk_user("US", [Role.IC], vekn="1000001")
+    target = User(
+        uid=str(uuid7()),
+        modified=datetime.now(UTC) - timedelta(minutes=1),
+        name="Target",
+        country="FR",
+        vekn_id="1000002",
+    )
+    await db.save_user(target)
     headers = make_auth_header(admin.uid)
 
     response = await test_client.put(
@@ -157,20 +161,11 @@ async def test_update_user(test_client: AsyncClient, populated_db):
 
 
 @pytest.mark.asyncio
-async def test_role_change_resyncs_only_for_access_roles(
-    test_client: AsyncClient, populated_db
-):
+async def test_role_change_resyncs_only_for_access_roles(test_client: AsyncClient):
     """Only NC/IC role changes trigger a resync (they widen what a client can
     see); Prince changes the user's own projection but grants no wider view."""
-    # IC can change any role; target needs a vekn_id to be assigned roles.
-    admin = next(u for u in populated_db if Role.IC in u.roles)
-    target = next(
-        u
-        for u in populated_db
-        if u.uid != admin.uid
-        and u.vekn_id
-        and not (set(u.roles) & {Role.NC, Role.PRINCE, Role.IC})
-    )
+    admin = await _mk_user("US", [Role.IC], vekn="1000001")
+    target = await _mk_user("FR", [], vekn="1000002")
     headers = make_auth_header(admin.uid)
 
     conn = SSEConnection(user=target)
@@ -215,7 +210,7 @@ async def test_role_change_resyncs_only_for_access_roles(
 
 
 @pytest.mark.asyncio
-async def test_create_user_requires_auth(test_client: AsyncClient, populated_db):
+async def test_create_user_requires_auth(test_client: AsyncClient):
     response = await test_client.post(
         "/api/users/",
         json={"name": "Test", "country": "US"},
@@ -224,9 +219,9 @@ async def test_create_user_requires_auth(test_client: AsyncClient, populated_db)
 
 
 @pytest.mark.asyncio
-async def test_update_user_requires_auth(test_client: AsyncClient, populated_db):
+async def test_update_user_requires_auth(test_client: AsyncClient):
     response = await test_client.put(
-        f"/api/users/{populated_db[0].uid}",
+        f"/api/users/{uuid7()}",
         json={"name": "Nope"},
     )
     assert response.status_code == 401

@@ -33,8 +33,8 @@ the task name reach the task (`mise run test-backend -k sanctions`).
 | `dev`, `dev-stop`, `dev-reset` | start, stop, wipe the local stack |
 | `dev-api` | the public API on `:8001`, which `dev` does not start |
 | `dev-ic-account` | the fixed dev IC account (below) |
-| `test` | engine tests, `lint-check`, `test-backend`, frontend type check |
-| `test-backend` | pytest against the dev `db`, then `index-drift` ([testing](testing.md)) |
+| `test` | parallel engine (`fmt`/`clippy`/`test`), Python lint + `gates`, `test-backend`, and frontend type check |
+| `test-backend` | skip-if-fresh PyO3 build, pytest against the dev `db`, then `index-drift` ([testing](testing.md)) |
 | `test-e2e`, `test-smoke` | the isolated Playwright stack, the production-build smoke test |
 | `lint`, `lint-check`, `gates` | auto-fix then gates, check then gates, the gates alone ([below](#lint-gates)) |
 | `update`, `deps-check` | upgrade tools and dependencies, report what would move |
@@ -72,8 +72,15 @@ sits at `9998001` deliberately — outside the e2e cleanup's reach
 ## Lint gates
 
 `mise run lint` auto-fixes formatting, then runs the checks nothing can fix for you;
-`mise run lint-check` is the read-only half and is what `mise run test` calls. Both end on
-`mise run gates`, the eleven checks:
+`mise run lint-check` is the read-only half. `mise run test` ensures the PyO3
+extension is fresh once (skipping `maturin develop` when `engine/src`,
+`engine/Cargo.toml` and `engine/Cargo.lock` are older than the installed `.so`)
+and then runs its four legs in parallel — Rust (`fmt`/`clippy`/`test`), Python
+lint + `gates`, `test-backend`, and frontend type check — so `engine/target`
+never contends and `model-drift` / `event-run-coverage` see the built engine.
+`mise run gates` executes all eleven checks in one Python process
+(`scripts/run_gates.py`, which also accepts a subset of gate names for CI);
+each gate also keeps its own `mise run <gate>` task:
 
 - `mise run permission-drift` — a role literal used to gate outside the engine's
   capability table.

@@ -17,19 +17,33 @@ There is **no frontend unit-test framework** — Playwright E2E only.
 
 ## Running them
 
-**Backend** — `mise run test-backend` is canonical: it builds the PyO3 engine into the
-venv, brings the `db` container up if needed, runs pytest, then the index-drift
-check ([hazards](hazards.md)), then stops the DB.
-`conftest.py` points at a separate `archon_test` database on `:5433` and
-**auto-creates it**, so no manual setup is needed beyond a running `db` container
-and a built engine. Override the target with `TEST_DATABASE_URL`. Pure-unit suites
-— SSE filters, organizer access, access levels — need no DB at all.
+**Backend** — `mise run test-backend` is canonical: it rebuilds the PyO3 engine
+into the venv only when `engine/src`, `engine/Cargo.toml` or `engine/Cargo.lock`
+are newer than the installed extension, brings the `db` container up if needed,
+runs pytest (forwarding extra arguments like `-k sanctions`), then runs the
+index-drift check ([hazards](hazards.md)), then stops the DB.
+`conftest.py` points at a separate `archon_test` database on `:5433`,
+**auto-creates it** (refusing the dev `archon` database by name), and sets
+`synchronous_commit = off` on the test database only — never touching the dev
+`archon` DB. The DB connection pool and `schema.sql` initialization run once per
+pytest session on the session-scoped asyncio loop configured in `pyproject.toml`,
+and `test_db` wipes every table in `public` after each test (plus once at
+session start). `scripts/check_index_drift.py` likewise sets
+`synchronous_commit = off` on its two throwaway databases. Override the target
+with `TEST_DATABASE_URL`. Pure-unit suites — SSE filters, organizer access,
+access levels — need no DB at all (and never connect to Postgres, since DB
+setup is deferred to the session fixture).
 
-**Rust** — `cd engine && cargo test --lib`.
+**Rust** — `cd engine && cargo test --lib`. `[profile.test]` sets
+`opt-level = 2` while keeping `debug-assertions`, `overflow-checks`, and
+debuginfo so the simulated-annealing seating tests finish in under a second.
 
 **Frontend type check** — `npm run check`: codegen, `svelte-kit sync`, `tsc` on the
 service worker's own project, then `svelte-check` on the rest. The worker is excluded
-from the root `tsconfig.json`, so `svelte-check` alone never sees it.
+from the root `tsconfig.json`, so `svelte-check` alone never sees it. `npm run
+codegen` skips `paraglide-js compile` when `src/lib/paraglide/runtime.js` and
+`messages.js` are already newer than `messages/*.json` and `project.inlang/*`,
+and `npm run setup` skips copying unchanged GeoNames JSON files.
 
 **E2E** — `mise run test-e2e` spins up a **fully isolated** stack on the compose `test`
 profile and tears it down, never touching the dev `db`, `backend` or the
@@ -118,11 +132,6 @@ click-based unseat/seat flow; drag-and-drop is not reliably scriptable.
 
 **Never `git checkout` during mutation testing** — it has wiped uncommitted feature
 code mid-run. Back the file up first.
-
-**The backend `test_db` fixture wipes only `type = 'user'` rows and
-`auth_methods`** (`backend/tests/conftest.py`) — a test that creates tournaments
-or decks cleans up after itself, as the existing suites do with `_cleanup()`
-context managers.
 
 **`test_access_levels.py` is the only place in the backend suite that asserts
 projection field membership.** Everything else mentioning `"public"` asserts row

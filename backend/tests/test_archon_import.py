@@ -38,7 +38,6 @@ from tests.conftest import seed_tournament
 
 @asynccontextmanager
 async def _cleanup_tournaments():
-    """test_db only wipes type='user'; drop tournaments we create here."""
     try:
         yield
     finally:

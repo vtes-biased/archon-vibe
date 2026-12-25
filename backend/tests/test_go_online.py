@@ -12,7 +12,6 @@ from uuid import uuid4, uuid7
 
 import msgspec
 import pytest
-import pytest_asyncio
 import src.db as db
 from src.access_levels import compute_deck_member
 from src.models import (
@@ -31,16 +30,6 @@ from src.ratings import rating_category_for_tournament
 from src.routes.tournaments import SERVER_OWNED_TOURNAMENT_FIELDS
 
 from tests.conftest import make_auth_header, seed_tournament
-
-
-@pytest_asyncio.fixture(autouse=True)
-async def _cleanup_objects(test_db):
-    """conftest's test_db only clears users; drop tournaments we create too."""
-    yield
-    async with db.get_connection() as conn:
-        await conn.execute(
-            "DELETE FROM objects WHERE type IN ('tournament', 'deck', 'sanction')"
-        )
 
 
 async def _count_users() -> int:

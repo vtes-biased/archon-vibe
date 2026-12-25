@@ -9,6 +9,7 @@ from urllib.parse import urlparse, urlunparse
 import psycopg
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
+from psycopg import sql
 
 backend_src = Path(__file__).parent.parent / "src"
 sys.path.insert(0, str(backend_src.parent))
@@ -25,25 +26,24 @@ os.environ["LINK_CHECKS_ENABLED"] = "false"
 
 
 def _ensure_test_db_exists() -> None:
-    """Create the test database if it doesn't exist (connects to default DB)."""
+    """Create the test database if it doesn't exist and disable WAL fsync on it."""
     parsed = urlparse(_TEST_DB_URL)
     db_name = parsed.path.lstrip("/")
-    # Connect to the default 'postgres' database to run CREATE DATABASE
+    if db_name == "archon":
+        raise RuntimeError("Refusing to run tests against the dev 'archon' database")
     admin_url = urlunparse(parsed._replace(path="/postgres"))
     with psycopg.connect(admin_url, autocommit=True) as conn:
         exists = conn.execute(
             "SELECT 1 FROM pg_database WHERE datname = %s", (db_name,)
         ).fetchone()
         if not exists:
-            conn.execute(
-                psycopg.sql.SQL("CREATE DATABASE {}").format(  # ty: ignore[possibly-missing-attribute]
-                    psycopg.sql.Identifier(db_name)  # ty: ignore[possibly-missing-attribute]
-                )
+            conn.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(db_name)))
+        conn.execute(
+            sql.SQL("ALTER DATABASE {} SET synchronous_commit = off").format(
+                sql.Identifier(db_name)
             )
+        )
 
-
-# Auto-create test database before any test collection
-_ensure_test_db_exists()
 
 # migrate_from_archon.py imports as `backend.src.*`; this harness sets up `src.*`.
 # Alias both names to one module object, or the script's db calls miss test_db()'s init_db().
@@ -54,7 +54,7 @@ from uuid import uuid7
 
 from src import db, http_client
 from src.main import app
-from src.models import Role, User
+from src.models import ObjectType, Role, User
 from src.routes.auth import create_access_token
 
 sys.modules.setdefault("backend", types.ModuleType("backend"))
@@ -97,24 +97,33 @@ async def seed_tournament(tournament):
         return await db.save_tournament(tournament, conn=conn)
 
 
-@pytest_asyncio.fixture
-async def test_db() -> AsyncIterator[None]:
+@pytest_asyncio.fixture(scope="session")
+async def _db_session() -> AsyncIterator[str]:
+    _ensure_test_db_exists()
     await db.init_db()
-
     async with db.get_connection() as conn:
-        await conn.execute("DELETE FROM objects WHERE type = 'user'")
-        await conn.execute("DELETE FROM auth_methods")
-        await conn.execute("DELETE FROM hidden_links")
-
-    yield
-
+        rows = await (
+            await conn.execute(
+                "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename"
+            )
+        ).fetchall()
+    wipe_sql = "; ".join(f'DELETE FROM "{r[0]}"' for r in rows)
     async with db.get_connection() as conn:
-        await conn.execute("DELETE FROM objects WHERE type = 'user'")
-        await conn.execute("DELETE FROM auth_methods")
-        await conn.execute("DELETE FROM hidden_links")
+        await conn.execute(wipe_sql)
+    try:
+        yield wipe_sql
+    finally:
+        await http_client.close()
+        await db.close_db()
 
-    await http_client.close()
-    await db.close_db()
+
+@pytest_asyncio.fixture
+async def test_db(_db_session: str) -> AsyncIterator[None]:
+    try:
+        yield
+    finally:
+        async with db.get_connection() as conn:
+            await conn.execute(_db_session)
 
 
 @pytest_asyncio.fixture
@@ -127,10 +136,9 @@ async def test_client(test_db) -> AsyncIterator[AsyncClient]:
 
 
 @pytest_asyncio.fixture
-async def populated_db(test_db) -> list:
+async def populated_db(test_db) -> list[User]:
     users = _generate_test_users(400)
-
-    for user in users:
-        await db.save_user(user)
-
+    async with db.get_connection() as conn, conn.transaction():
+        for user in users:
+            await db.save_object_from_model(ObjectType.USER, user, conn=conn)
     return users

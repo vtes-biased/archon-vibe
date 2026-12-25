@@ -12,8 +12,7 @@ plus the self-abandon suspension guard:
 - ``/vekn/abandon`` guard — 403 while suspended; ``/vekn/force-abandon`` exempt.
 
 Style matches test_calendar.py / test_action_conn_reuse.py: direct db calls on
-the real ``test_db`` Postgres, models built with uuid7, extra object types torn
-down explicitly (the test_db fixture only wipes ``type='user'``).
+the real ``test_db`` Postgres, models built with uuid7.
 """
 
 from contextlib import asynccontextmanager
@@ -43,7 +42,6 @@ from tests.conftest import make_auth_header
 
 @asynccontextmanager
 async def _cleanup_surgery():
-    """Tear down the object types the test_db fixture does not clean itself."""
     try:
         yield
     finally:

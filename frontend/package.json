@@ -7,11 +7,11 @@
     "node": ">=24"
   },
   "scripts": {
-    "setup": "node -e \"const fs=require('fs');const s='../backend/src/data/geonames',d='src/lib/data/geonames';fs.mkdirSync(d,{recursive:true});for(const f of['countries.json','cities.json'])fs.copyFileSync(s+'/'+f,d+'/'+f)\"",
+    "setup": "node -e \"const fs=require('fs');const s='../backend/src/data/geonames',d='src/lib/data/geonames';fs.mkdirSync(d,{recursive:true});for(const f of['countries.json','cities.json']){const a=s+'/'+f,b=d+'/'+f;if(!fs.existsSync(b)||fs.statSync(a).mtimeMs>fs.statSync(b).mtimeMs||fs.statSync(a).size!==fs.statSync(b).size)fs.copyFileSync(a,b)}\"",
     "dev": "npm run setup && vite dev",
     "build": "npm run setup && vite build",
     "preview": "vite preview",
-    "codegen": "npm run setup && paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide --strategy cookie preferredLanguage baseLocale",
+    "codegen": "npm run setup && node -e \"const fs=require('fs'),{execFileSync}=require('child_process');const o='src/lib/paraglide/runtime.js',m='src/lib/paraglide/messages.js',ins=['messages',...fs.readdirSync('messages').filter(f=>f.endsWith('.json')).map(f=>'messages/'+f),...fs.readdirSync('project.inlang',{withFileTypes:true}).filter(e=>e.isFile()).map(e=>'project.inlang/'+e.name)];const fresh=fs.existsSync(o)&&fs.existsSync(m)&&ins.every(f=>fs.statSync(f).mtimeMs<=fs.statSync(o).mtimeMs);if(!fresh)execFileSync('./node_modules/.bin/paraglide-js',['compile','--project','./project.inlang','--outdir','./src/lib/paraglide','--strategy','cookie','preferredLanguage','baseLocale'],{stdio:'inherit'})\"",
     "check": "npm run codegen && svelte-kit sync && tsc -p src/service-worker && svelte-check --tsconfig ./tsconfig.json",
     "check:watch": "npm run codegen && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "test:e2e": "playwright test",

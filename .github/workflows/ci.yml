@@ -34,17 +34,12 @@ jobs:
         run: |
           uv run ruff check .
           uv run ruff format --check .
-      # Cheap greps, no engine needed — they ride the lint job rather than their own.
-      - name: permission drift (role literals outside the engine)
-        run: uv run python3 scripts/check_permission_drift.py
-      - name: comment blocks (over three contiguous lines)
-        run: uv run python3 scripts/check_comment_blocks.py
-      - name: public API isolation (the app and the API naming each other)
-        run: uv run python3 scripts/check_public_api_isolation.py
-      - name: migration pairing (a migration without its post-deploy proof)
-        run: uv run python3 scripts/check_migration_pairing.py
-      - name: function imports (an import inside a function body)
-        run: uv run python3 scripts/check_function_imports.py
+      # Cheap greps, no engine needed — they ride the lint job rather than backend.
+      - name: lint gates
+        run: >-
+          uv run python3 scripts/run_gates.py
+          permission-drift comment-blocks public-api-isolation
+          migration-pairing function-imports
 
   # `mise run lint-check` (rust half) + engine unit tests. fmt/clippy/test share one
   # toolchain + cache, so they live together rather than fanning out further.

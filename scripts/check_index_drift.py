@@ -63,6 +63,7 @@ def statements(concurrent: str) -> list[str]:
 def indexes(name: str, *schemas: tuple[str, str]) -> dict[str, str]:
     url = make_conninfo(ADMIN_URL, dbname=name)
     with psycopg.connect(url, autocommit=True) as conn:
+        conn.execute("SET synchronous_commit = off")
         for schema, concurrent in schemas:
             conn.execute(schema)  # ty: ignore[no-matching-overload]
             for statement in statements(concurrent):
