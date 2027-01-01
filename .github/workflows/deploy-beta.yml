@@ -1,0 +1,49 @@
+name: Deploy beta
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to deploy (default: latest release)"
+        required: false
+
+concurrency:
+  group: deploy-beta
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy beta (frankfurt)
+    runs-on: ubuntu-latest
+    environment: beta
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: python uv sops
+
+      - name: Configure SSH deploy key
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy
+          chmod 600 ~/.ssh/deploy
+
+      - name: Converge beta
+        working-directory: deploy
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          SOPS_AGE_SSH_PRIVATE_KEY_FILE="$HOME/.ssh/deploy" \
+            uv run --frozen --group deploy pyinfra inventory.py deploy.py --limit beta -y
+
+      - name: Drop deploy key
+        if: always()
+        run: rm -f ~/.ssh/deploy
