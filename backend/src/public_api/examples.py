@@ -182,6 +182,7 @@ TOURNAMENT = {
             "user_uid": "019f6a5e-b052-7550-8422-1cc8e42309b2",
             "disqualified": False,
             "non_competing": False,
+            "withdrawn": False,
         },
         {
             "gw": 2.0,
@@ -192,6 +193,7 @@ TOURNAMENT = {
             "user_uid": "019f6a5e-e0e8-7702-a583-c1a6f6a005fe",
             "disqualified": False,
             "non_competing": False,
+            "withdrawn": False,
         },
         {
             "gw": 1.0,
@@ -202,6 +204,7 @@ TOURNAMENT = {
             "user_uid": "019f6a5e-d5dd-74b9-9aab-00919d4de7dc",
             "disqualified": False,
             "non_competing": False,
+            "withdrawn": False,
         },
         {
             "gw": 1.0,
@@ -212,6 +215,7 @@ TOURNAMENT = {
             "user_uid": "019f6a5e-dc94-77b5-814d-20920477f87d",
             "disqualified": False,
             "non_competing": False,
+            "withdrawn": False,
         },
         {
             "gw": 1.0,
@@ -222,6 +226,7 @@ TOURNAMENT = {
             "user_uid": "019f6a5e-f546-7049-8f16-2d81aa97eac3",
             "disqualified": False,
             "non_competing": False,
+            "withdrawn": False,
         },
         {
             "gw": 1.0,
@@ -232,6 +237,7 @@ TOURNAMENT = {
             "user_uid": "019f6a5e-ac10-77da-9d8a-f76167d04c02",
             "disqualified": False,
             "non_competing": False,
+            "withdrawn": False,
         },
         {
             "gw": 0.0,
@@ -242,6 +248,7 @@ TOURNAMENT = {
             "user_uid": "019f6a5e-f545-7053-8d3c-7fb36549641b",
             "disqualified": False,
             "non_competing": False,
+            "withdrawn": False,
         },
         {
             "gw": 0.0,
@@ -252,6 +259,7 @@ TOURNAMENT = {
             "user_uid": "019f6a5e-ae0e-71a3-bcf5-43e58752e226",
             "disqualified": False,
             "non_competing": False,
+            "withdrawn": False,
         },
         {
             "gw": 0.0,
@@ -262,6 +270,7 @@ TOURNAMENT = {
             "user_uid": "019f6a5e-e0ef-76e6-b438-03b5a51c7d12",
             "disqualified": False,
             "non_competing": False,
+            "withdrawn": False,
         },
         {
             "gw": 0.0,
@@ -272,6 +281,7 @@ TOURNAMENT = {
             "user_uid": "019f6a5e-ece2-73b0-9dac-6c99d5a70141",
             "disqualified": False,
             "non_competing": False,
+            "withdrawn": False,
         },
         {
             "gw": 0.0,
@@ -282,6 +292,7 @@ TOURNAMENT = {
             "user_uid": "019f6a5e-a893-77c8-9ada-3c8ace2e00ff",
             "disqualified": False,
             "non_competing": False,
+            "withdrawn": False,
         },
         {
             "gw": 0.0,
@@ -292,6 +303,7 @@ TOURNAMENT = {
             "user_uid": "019f6a5e-ecde-7456-8f15-720512422db3",
             "disqualified": False,
             "non_competing": False,
+            "withdrawn": False,
         },
         {
             "gw": 0.0,
@@ -302,9 +314,11 @@ TOURNAMENT = {
             "user_uid": "019f6a5e-fcdc-74ae-9217-3c68cf3831dc",
             "disqualified": False,
             "non_competing": False,
+            "withdrawn": False,
         },
     ],
     "venue_url": "",
+    "registration_url": "",
     "league_uid": None,
     "max_rounds": 3,
     "round_time": 0,
@@ -317,6 +331,8 @@ TOURNAMENT = {
     "first_table_number": 1,
     "continue_room_numbering": False,
     "external_ids": {"vekn": "13370"},
+    "event_code": "13370",
+    "reported_player_count": 0,
     "offline_mode": False,
     "offline_since": None,
     "decklists_mode": "Winner",
@@ -345,8 +361,10 @@ USER = {
             "countries": [],
             "pinned_countries": [],
             "languages": ["fr", "en", "es", "pt"],
+            "thumbnail": None,
             "moderation": None,
             "placement": "content",
+            "unreachable_since": None,
         },
         {
             "url": "https://discord.gg/vampire-the-eternal-struggle-official-887471681277399091",
@@ -355,8 +373,10 @@ USER = {
             "countries": [],
             "pinned_countries": [],
             "languages": [],
+            "thumbnail": None,
             "moderation": "global",
             "placement": "community",
+            "unreachable_since": None,
         },
         {
             "url": "https://www.vekn.fr/forum/",
@@ -365,8 +385,10 @@ USER = {
             "countries": ["FR"],
             "pinned_countries": ["FR"],
             "languages": [],
+            "thumbnail": None,
             "moderation": None,
             "placement": "community",
+            "unreachable_since": None,
         },
     ],
     "limited_offline": None,
@@ -451,8 +473,10 @@ COMMUNITY_LINK_ENTRY = {
         "countries": [],
         "pinned_countries": [],
         "languages": ["fr", "en", "es", "pt"],
+        "thumbnail": None,
         "moderation": None,
         "placement": "content",
+        "unreachable_since": None,
     },
 }
 
@@ -499,6 +523,7 @@ MEMBER_TOURNAMENT = {
     "venue_url": "",
     "address": "Via della Lungaretta 12, Roma",
     "map_url": "",
+    "registration_url": "",
     "proxies": False,
     "multideck": False,
     "decklist_required": False,
@@ -722,6 +747,7 @@ STREAM_PARTICIPANT = {
     "discord_id": None,
     "deceased_at": None,
     "anonymized_at": None,
+    "coopted_by": None,
     "vekn_prefix": None,
     "constructed_online": None,
     "constructed_offline": None,
@@ -734,7 +760,12 @@ USERINFO = {
     "sub": "019f6a5e-a1b7-7c40-b0e2-63dd51ba7a10",
     "roles": ["Prince", "Judge"],
     "vekn_id": "1002345",
-    "capabilities": ["sponsor_member", "create_tournament"],
+    "capabilities": [
+        "sponsor_member",
+        "export_members",
+        "create_tournament",
+        "manage_leagues",
+    ],
 }
 
 SANCTION_REFERENCE = {

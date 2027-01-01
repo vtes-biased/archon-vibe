@@ -193,6 +193,14 @@ class TestDocumentedSchemaMatchesProjection:
         projected = compute_api(ObjectType.TOURNAMENT, sample)
         assert set(projected["players"][0]) == set(COMPONENTS["Player"]["properties"])
 
+    def test_documented_deck_attribution_and_optional_owner_match_projection(self):
+        _, sample = _SAMPLES[ObjectType.DECK]
+        projected = compute_api(ObjectType.DECK, sample)
+        assert set(projected["attribution"]) == set(
+            COMPONENTS["DeckAttribution"]["properties"]
+        )
+        assert "user_uid" not in COMPONENTS["DeckObject"].get("required", [])
+
 
 class TestPublishedExamples:
     """The Member API examples are the app's own documents, published from the

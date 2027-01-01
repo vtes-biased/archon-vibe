@@ -5,6 +5,7 @@ import msgspec
 from ..access_levels import (
     API_SYNC_FIELDS,
     DECK_API_EXCLUDE,
+    DECK_ATTRIBUTION_API_EXCLUDE,
     PLAYER_API_EXCLUDE,
     TOURNAMENT_API_EXCLUDE,
     USER_API_CITY_ROLES,
@@ -106,6 +107,10 @@ _API_NOTES = {
         "city": _CITY_NOTE,
         "city_geoname_id": _CITY_NOTE,
     },
+    "DeckObject": {
+        "user_uid": "Kept on the winner's deck, kept on a finalist's unless "
+        "Anonymous, and withheld on non-finalists.",
+    },
     "CommunityLink": {"thumbnail": "Append it to this API's base URL."},
 }
 
@@ -119,6 +124,10 @@ def _build() -> dict[str, dict]:
     _keep(components["User"], USER_API_FIELDS)
     _drop(components["League"], API_SYNC_FIELDS)
     _drop(components["DeckObject"], DECK_API_EXCLUDE)
+    _drop(components["DeckAttribution"], DECK_ATTRIBUTION_API_EXCLUDE)
+    components["DeckObject"]["required"] = [
+        r for r in components["DeckObject"].get("required", []) if r != "user_uid"
+    ]
     components["CommunityLinkEntry"] = {
         "type": "object",
         "description": "One member's link. Its `placement` is resolved to the link "

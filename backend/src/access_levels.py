@@ -230,6 +230,7 @@ def compute_tournament_full(d: dict) -> dict:
 
 
 DECK_API_EXCLUDE = API_SYNC_FIELDS | {"public", "private", "views"}
+DECK_ATTRIBUTION_API_EXCLUDE = {"name"}
 
 
 def _published_deck(d: dict) -> dict:
@@ -251,7 +252,11 @@ def compute_deck_api(d: dict) -> dict | None:
     if not d.get("public"):
         return None
     proj = {k: v for k, v in _published_deck(d).items() if k not in DECK_API_EXCLUDE}
-    proj["attribution"] = {k: v for k, v in proj["attribution"].items() if k != "name"}
+    proj["attribution"] = {
+        k: v
+        for k, v in proj["attribution"].items()
+        if k not in DECK_ATTRIBUTION_API_EXCLUDE
+    }
     return proj
 
 
