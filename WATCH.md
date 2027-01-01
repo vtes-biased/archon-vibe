@@ -32,10 +32,3 @@ are not here: they wait on a release, not a trigger, in
 - **Fired**: through `/intake` — run 1v1 events, scoped by
   [what it takes](docs/tournaments.md#the-two-player-format-not-yet-official).
   An announcement without event rules has not fired it.
-
-## SvelteKit and svelte-check ship TypeScript 7 support
-
-- **When**: SvelteKit and svelte-check both release TS 7 support.
-- **Check**: their changelogs.
-- **Fired**: through `/intake` — bump TypeScript 6 → 7. Done when `npm ls` is
-  clean and `svelte-check` passes on TS 7.

@@ -24,3 +24,5 @@ the docs; asks live here. Bulky context for an in-flight line goes in
 
 An accepted line is committed on its own at intake; its deletion rides the commit
 that completes it.
+
+- Upgrade frontend TypeScript from 6 to 7 (now supported by `@sveltejs/kit` 3.7.1 and `svelte-check` 4.8.2), fixing any type or config breakages. Done when `npm ls` is clean, `mise run test` passes on TypeScript 7, and doc-impact is verified none (tooling version bump only).
