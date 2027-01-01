@@ -10,6 +10,10 @@ these are player-facing lines, not developer notes.
 
 <!-- New entries go directly below this line. -->
 
+## Unreleased
+
+- Online tournaments now carry a platform (JOL, Lackey, or Unsanctioned); unsanctioned tournaments no longer count toward online ratings or the TWDA.
+
 ## v1.7.1 — 2026-12-16
 
 - Top-5 ties before finals now show a warning with Random toss and Edit toss directly in the tournament action bar.
