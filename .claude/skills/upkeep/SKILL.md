@@ -122,7 +122,7 @@ correction the owner has had to give twice becomes a hook**, since written
 instructions already failed to hold it. The rule lands with its reason beside it:
 a rule without a reason cannot safely be removed.
 
-**Remove.** Walk the standing rules — `CLAUDE.md`, the skills, the agents, the
+**Remove.** Walk the standing rules — `AGENTS.md`, the skills, the agents, the
 hooks, `principles.md` — and give each a verdict: **keep**, or **lapsed** when its
 reason no longer holds: the subsystem it guards is gone, a hook or lint now
 enforces it mechanically, or the owner reversed the preference it encodes. A rule

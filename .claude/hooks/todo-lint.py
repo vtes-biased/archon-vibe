@@ -32,7 +32,7 @@ def main() -> int:
     print(
         f"{path} introduces a parked-work marker:\n  "
         + "\n  ".join(hits[:5])
-        + "\n\nThis repo has no TODOs (CLAUDE.md, docs/principles.md). Either do the work "
+        + "\n\nThis repo has no TODOs (AGENTS.md, docs/principles.md). Either do the work "
         "now, or run /intake so it becomes a board line. Remove the marker.",
         file=sys.stderr,
     )
