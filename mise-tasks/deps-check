@@ -1,8 +1,20 @@
 #!/usr/bin/env bash
 #MISE description="Report whether mise run update would pull newer deps; non-zero when it would"
-set -uo pipefail   # not -e: run all three probes, then aggregate
+set -uo pipefail   # not -e: run every probe, then aggregate
 stale=0
-echo "Dependency freshness (read-only; per-ecosystem deps, not the tools themselves):"
+echo "Dependency freshness (read-only):"
+if out=$(mise outdated --no-global --json 2>/dev/null); then
+    miserep=$(printf '%s' "$out" | node -e '
+        let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{
+          const o=s.trim()?JSON.parse(s):{};
+          for(const [k,v] of Object.entries(o))
+            console.log(`${k} ${v.current} -> ${v.latest}`);
+        });') || true
+    if [ -n "$miserep" ]; then
+        stale=1; echo "  toolchains (mise)    updates available:"
+        printf '%s\n' "$miserep" | sed 's/^/      /'
+    else echo "  toolchains (mise)    current"; fi
+else echo "  toolchains (mise)    (could not check)"; fi
 # The dry run reports only reachable upgrades, unlike `uv tree --outdated`,
 # which flags transitive deps their parents pin.
 if out=$(uv lock --upgrade --dry-run 2>&1); then
@@ -13,6 +25,14 @@ if out=$(uv lock --upgrade --dry-run 2>&1); then
         printf '%s\n' "$out" | grep -vE '^[[:space:]]*$|Resolved ' | sed 's/^/      /'
     fi
 else echo "  python deps (uv)     (could not check)"; fi
+if out=$(cd bot && uv lock --upgrade --dry-run 2>&1); then
+    if printf '%s\n' "$out" | grep -q 'No lockfile changes detected'; then
+        echo "  bot deps (uv)        current"
+    else
+        stale=1; echo "  bot deps (uv)        updates available:"
+        printf '%s\n' "$out" | grep -vE '^[[:space:]]*$|Resolved ' | sed 's/^/      /'
+    fi
+else echo "  bot deps (uv)        (could not check)"; fi
 # Only current != wanted gates; a semver-major beyond wanted is reported
 # for information, since it is a manual bump or blocked upstream.
 npmrep=$(cd frontend && npm outdated --json 2>/dev/null | node -e '

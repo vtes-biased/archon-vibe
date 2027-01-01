@@ -4,6 +4,7 @@ set -euo pipefail
 # Toolchains first: deps can only be as fresh as the tools resolving them.
 mise upgrade
 uv lock --upgrade && uv sync
+(cd bot && uv lock --upgrade && uv sync)
 (cd frontend && npm update)
 (cd engine && cargo update)
 # archon_engine (our PyO3 module) isn't a tracked dep, so `uv sync` above
