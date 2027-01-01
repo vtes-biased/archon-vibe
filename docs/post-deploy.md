@@ -51,5 +51,7 @@ Verify on beta (`-d new_archon`) and production (`-d archon`):
 
 It worked when both answer `0`. **Owes afterwards**: delete the
 `online-tournament-platform` entry from `backend/src/migrations.py`, its startup
-rating-recompute hook in `backend/src/main.py`, the migration test in
-`backend/tests/test_ratings.py`, and this section in the same commit.
+rating-recompute hook in `backend/src/main.py`, `test_online_platform_migration`
+in `backend/tests/test_ratings.py`, the pre-backfill `null` caveat on `platform`
+in `docs/tournaments.md` and `backend/src/models.py` (`TournamentMinimal.platform`),
+and this section in the same commit.

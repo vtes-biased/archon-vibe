@@ -11,7 +11,6 @@ import asyncio
 import json
 import logging
 import os
-import re
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -56,28 +55,12 @@ _ONLINE_PLATFORM_OVERRIDES: dict[str, str] = {
     "01a2c489-b065-71e4-8ed1-52bedc043563": OnlinePlatform.UNSANCTIONED.value,
     "01a2c10c-a279-75c6-b6a1-3a6883a7b94b": OnlinePlatform.UNSANCTIONED.value,
 }
-_JOL_RE = re.compile(r"\b(jol|jyhad\s*online|deckserver\.net)\b", re.I)
-_UNSANCTIONED_RE = re.compile(
-    r"\b(tts|tabletop\s*simulator|meia\s*lua|meialua|succubus\s*club|multi[- ]?platform)\b",
-    re.I,
-)
 
 
 def _backfill_online_platform(full: dict) -> None:
-    uid = full.get("uid") or ""
-    if uid in _ONLINE_PLATFORM_OVERRIDES:
-        platform = _ONLINE_PLATFORM_OVERRIDES[uid]
-    else:
-        text = " ".join(
-            str(full.get(k) or "")
-            for k in ("name", "venue", "venue_url", "description")
-        )
-        if _UNSANCTIONED_RE.search(text):
-            platform = OnlinePlatform.UNSANCTIONED.value
-        elif _JOL_RE.search(text):
-            platform = OnlinePlatform.JOL.value
-        else:
-            platform = OnlinePlatform.LACKEY.value
+    platform = _ONLINE_PLATFORM_OVERRIDES.get(
+        full.get("uid") or "", OnlinePlatform.LACKEY.value
+    )
     full["platform"] = platform
     if platform == OnlinePlatform.UNSANCTIONED.value and full.get("rank"):
         full["rank"] = ""
