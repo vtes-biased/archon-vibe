@@ -24,8 +24,11 @@ heading is the last point that was written up:
 
 ```sh
 last=$(grep -m1 -oE '^## v[0-9]+\.[0-9]+\.[0-9]+' CHANGELOG.md | cut -d' ' -f2)
-git log "$last"..HEAD --format='%h %s%n%b'
+git log "$last"..HEAD --stat --format='%h %s%n%b'
 ```
+
+Skip `BOARD.md`-only intake commits — their subjects look like shipped features
+until `--stat` shows no code changed.
 
 An `## Unreleased` section already at the top means notes were written and the
 release was never cut. Rewrite that block from the same anchor — do not append a
@@ -33,22 +36,24 @@ second one.
 
 ## The changeset
 
-**One meaningful change = one line.** The reader is a VTES player, not a
-contributor.
+**Only the most important user-experience changes make the list.** The reader is a
+VTES player or organizer opening a "what's new" popup — not a contributor reading
+release diffs. Ask of every candidate: *would a typical player or organizer want
+to be interrupted with this?*
 
 | Include | Drop |
 |---|---|
-| New capability | Refactors, dead-code removal, renames |
-| Behaviour a user would notice changing | Docs, CI, deps, tests, formatting |
-| A bug someone actually hit | Board and docs bookkeeping |
-| Notable speed or UX change | Chrome: spacing, copy tweaks, icon swaps |
-| — | Silent fixes (see below) |
+| Major new capability or workflow | Refactors, dead-code removal, renames |
+| Broad, noticeable UX or behaviour shift | Docs, CI, deps, tests, formatting, bookkeeping |
+| A fix for a bug that broke a core flow widely | Narrow or single-reporter bugfixes (`/post-deploy` tells the reporter) |
+| Notable speed improvement | Minor polish, chrome, copy tweaks, niche role/edge-case guards |
 
 ### How long it is
 
-**As short as possible — shorter is always better.** There is no target count and
-no floor: five lines is better than eight when five say it, and a span of a
-hundred commits can still be five lines. Length is never a reason to keep a line.
+**Hard cap: 5 lines.** Five is a ceiling, never a target — 1 to 3 lines is typical,
+and 0 is right for a maintenance or bugfix release. When more than five candidates
+exist, rank by user-experience impact and cut everything below the line. Never
+cram unrelated changes into one sentence to dodge the cap.
 
 **One scope, one line.** Every change to the same surface or flow collapses into a
 single line, however many commits and however many separate improvements went
@@ -88,11 +93,9 @@ One sentence, around twenty words, one clause of substance. Then stop.
 ### What is never a line
 
 - A fix for a bug introduced in the same range — it never shipped broken.
-- **A silent fix**: rare, the surface already worked at least partially, and
-  nobody reported it. All three, not any one — a surface that was broken for
-  everyone is a line whether or not anyone filed an issue. The evidence of a
-  report is in the range itself: `git log "$last"..HEAD --grep='Reported in #'`
-  names the fixes a user actually hit.
+- **Narrow bugfixes and edge-case tweaks**, even user-reported ones (`Reported in #`
+  tracks who to thank in `/post-deploy`, not what earns a slot in everyone's popup).
+  Only a defect that broke a core flow for a broad audience earns a line.
 - The changelog modal itself, or anything else about how these notes reach a
   reader.
 - A correctness fix whose wrong answer never reached a screen.
@@ -102,10 +105,9 @@ One sentence, around twenty words, one clause of substance. Then stop.
 **A flat list. No headings, no sections.** A short list needs no signposting, and a
 heading invites padding the thin section out to earn itself.
 
-Order so related lines sit together, and put the corpus last: what changed about
-what Archon *knows* — an archive imported, a rank restored, a field corrected in
-bulk — comes after what changed about what it does. Commit order means nothing to
-the reader.
+Order by user-experience impact, most noticeable change first, with bulk corpus
+updates last (or folded into the feature line they belong to). Commit order means
+nothing to the reader.
 
 Say **tournament**, not "event". Both words are in the app; this file uses the one
 the reader came for.
