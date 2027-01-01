@@ -150,7 +150,9 @@ pool: do not "fix" this with a held transaction.
 tournament is bounded in its own local time and a bare date bounds at midnight.
 
 A league's `start` and `finish` are calendar dates, `YYYY-MM-DD`, the finish day
-inclusive — never a datetime, unlike a tournament's.
+inclusive — never a datetime, unlike a tournament's. Its optional `best_n`
+(positive integer, or `null` when all events count) is published verbatim on the
+`League` payload so external standings calculators can apply the same top-N cap.
 
 `/v1/export` is the pre-generated snapshot file rather than a live stream, so a
 full read costs one pass and arrives gzipped — the same file the app's own

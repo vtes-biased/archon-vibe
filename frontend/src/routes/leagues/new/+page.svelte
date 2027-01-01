@@ -19,6 +19,7 @@
   let name = $state("");
   let kind = $state<LeagueKind>("League");
   let standingsMode = $state<LeagueStandingsMode>("RTP");
+  let bestN = $state<number | null>(null);
   let format = $state<string>("");
   let country = $state("");
   let officialCountries = $state<Set<string>>(new Set());
@@ -69,6 +70,10 @@
       error = m.tournament_new_error_start_required();
       return;
     }
+    if (bestN != null && (!Number.isInteger(bestN) || bestN < 0)) {
+      error = m.league_best_n_invalid();
+      return;
+    }
     isSubmitting = true;
     error = null;
     try {
@@ -76,6 +81,7 @@
         name: name.trim(),
         kind,
         standings_mode: standingsMode,
+        best_n: bestN && bestN > 0 ? bestN : null,
         format: format || null,
         country: country || null,
         start: startDate || null,
@@ -153,17 +159,27 @@
             </div>
           {/if}
 
-          <div>
-            <label for="standings" class="block text-sm text-ink-muted mb-1">{m.league_standings_mode_label()}</label>
-            <select id="standings" bind:value={standingsMode}
-              class="w-full px-3 py-2 text-sm border border-line-strong rounded-lg bg-surface-card text-ink-bright">
-              <option value="RTP">{m.league_standings_rtp_opt()}</option>
-              <option value="Score">{m.league_standings_score_opt()}</option>
-              <option value="GP">{m.league_standings_gp_opt()}</option>
-            </select>
-            <p class="mt-1 text-xs text-ink-faint">
-              {standingsMode === "RTP" ? m.league_mode_hint_rtp() : standingsMode === "GP" ? m.league_mode_hint_gp() : m.league_mode_hint_score()}
-            </p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="standings" class="block text-sm text-ink-muted mb-1">{m.league_standings_mode_label()}</label>
+              <select id="standings" bind:value={standingsMode}
+                class="w-full px-3 py-2 text-sm border border-line-strong rounded-lg bg-surface-card text-ink-bright">
+                <option value="RTP">{m.league_standings_rtp_opt()}</option>
+                <option value="Score">{m.league_standings_score_opt()}</option>
+                <option value="GP">{m.league_standings_gp_opt()}</option>
+              </select>
+              <p class="mt-1 text-xs text-ink-faint">
+                {standingsMode === "RTP" ? m.league_mode_hint_rtp() : standingsMode === "GP" ? m.league_mode_hint_gp() : m.league_mode_hint_score()}
+              </p>
+            </div>
+
+            <div>
+              <label for="best-n" class="block text-sm text-ink-muted mb-1">{m.league_best_n_label()}</label>
+              <input id="best-n" type="number" min="1" step="1" inputmode="numeric" bind:value={bestN}
+                placeholder={m.league_best_n_placeholder()}
+                class="w-full px-3 py-2 text-sm border border-line-strong rounded-lg bg-surface-card text-ink-bright placeholder:text-ink-faint" />
+              <p class="mt-1 text-xs text-ink-faint">{m.league_best_n_hint()}</p>
+            </div>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">

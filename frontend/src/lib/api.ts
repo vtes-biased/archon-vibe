@@ -530,6 +530,7 @@ export interface CreateLeagueData {
   name: string;
   kind?: string;
   standings_mode?: string;
+  best_n?: number | null;
   format?: string | null;
   country?: string | null;
   start?: string | null;

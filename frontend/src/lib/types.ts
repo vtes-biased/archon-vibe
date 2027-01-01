@@ -159,6 +159,7 @@ export interface League extends BaseObject {
   name: string;
   kind: LeagueKind;
   standings_mode: LeagueStandingsMode;
+  best_n?: number | null; // absent on rows synced before the field existed
   format: string | null; // TournamentFormat value or null = any
   country: string | null; // null = worldwide
   start: string | null; // calendar date YYYY-MM-DD

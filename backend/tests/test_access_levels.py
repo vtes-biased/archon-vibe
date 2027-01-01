@@ -478,6 +478,7 @@ def _make_league(**overrides) -> dict:
         "name": "French National League",
         "kind": "League",
         "standings_mode": "RTP",
+        "best_n": 3,
         "format": "Standard",
         "country": "FR",
         "start": "2026-01-01T00:00:00",
@@ -498,6 +499,7 @@ class TestLeague:
         assert result is not None
         assert result["name"] == "French National League"
         assert result["description"] == "Year-long league"
+        assert result["best_n"] == 3
         assert "organizers_uids" not in result
 
     def test_member_and_full_identical(self):
@@ -656,6 +658,7 @@ class TestDeckLeagueSanctionPromoApi:
     def test_league_keeps_its_organizers(self):
         result = compute_api(ObjectType.LEAGUE, _make_league())
         assert result["name"] == "French National League"
+        assert result["best_n"] == 3
         assert result["organizers_uids"] == ["u-nc-fr"]
 
     def test_sanctions_and_promos_never_surface(self):

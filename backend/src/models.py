@@ -492,6 +492,13 @@ class League(BaseObject, kw_only=True):
     name: str
     kind: LeagueKind = LeagueKind.LEAGUE
     standings_mode: LeagueStandingsMode = LeagueStandingsMode.RTP
+    best_n: Annotated[
+        int | None,
+        msgspec.Meta(
+            description="Count only each player's best N tournament results "
+            "in standings. Null counts all events."
+        ),
+    ] = None
     format: Annotated[
         str | None,
         msgspec.Meta(description="TournamentFormat value. Null accepts any format."),

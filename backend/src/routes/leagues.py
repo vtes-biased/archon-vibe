@@ -38,6 +38,7 @@ class LeagueCreate(msgspec.Struct):
     name: str
     kind: LeagueKind = LeagueKind.LEAGUE
     standings_mode: LeagueStandingsMode = LeagueStandingsMode.RTP
+    best_n: int | None = None
     format: str | None = None
     country: str | None = None
     start: date | None = None
@@ -50,6 +51,7 @@ class LeagueCreate(msgspec.Struct):
 class LeagueUpdate(msgspec.Struct):
     name: str | msgspec.UnsetType = msgspec.UNSET
     standings_mode: LeagueStandingsMode | msgspec.UnsetType = msgspec.UNSET
+    best_n: int | None | msgspec.UnsetType = msgspec.UNSET
     format: str | None | msgspec.UnsetType = msgspec.UNSET
     country: str | None | msgspec.UnsetType = msgspec.UNSET
     start: date | None | msgspec.UnsetType = msgspec.UNSET
@@ -90,6 +92,11 @@ async def create_league(request: Request, data: LeagueCreate) -> Response:
     if data.country and country is None:
         raise HTTPException(status_code=422, detail=f"Invalid country: {data.country}")
 
+    if data.best_n is not None and data.best_n < 0:
+        raise HTTPException(
+            status_code=400, detail="best_n must be a positive integer or null"
+        )
+
     now = datetime.now(UTC)
     league = League(
         uid=str(uuid7()),
@@ -97,6 +104,7 @@ async def create_league(request: Request, data: LeagueCreate) -> Response:
         name=data.name,
         kind=data.kind,
         standings_mode=data.standings_mode,
+        best_n=data.best_n or None,
         format=data.format,
         country=country,
         start=data.start,
@@ -136,6 +144,12 @@ async def update_league_endpoint(
         for f in data.__struct_fields__
         if (v := getattr(data, f)) is not msgspec.UNSET
     }
+    if "best_n" in updates:
+        if updates["best_n"] is not None and updates["best_n"] < 0:
+            raise HTTPException(
+                status_code=400, detail="best_n must be a positive integer or null"
+            )
+        updates["best_n"] = updates["best_n"] or None
     if "country" in updates:
         updates["country"] = stored_country(updates["country"])
         if data.country and updates["country"] is None:

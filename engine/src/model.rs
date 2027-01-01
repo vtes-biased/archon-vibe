@@ -173,6 +173,10 @@ pub mod game_record {
     pub const VP: &str = "vp";
 }
 
+pub mod league {
+    pub const BEST_N: &str = "best_n";
+}
+
 pub mod player {
     pub const DISPLAY_NAME: &str = "display_name";
     pub const FINALIST: &str = "finalist";

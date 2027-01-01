@@ -1,10 +1,18 @@
 /// League standings computation shared between frontend (WASM) and backend (PyO3).
 /// Modes: RTP (full rating total), Score (preliminary GW/VP/TP only), GP (position-based points).
-use crate::model::{arg, standing_row, tournament_config};
+use crate::model::{arg, league, standing_row, tournament_config};
 use json::JsonValue;
 
 use crate::error::EngineError;
 use crate::ratings::compute_rating_points;
+
+#[derive(Debug, Clone, Copy)]
+struct TournamentResult {
+    gw: f64,
+    vp: f64,
+    tp: i32,
+    points: i32,
+}
 
 /// A player's aggregated league standing entry.
 #[derive(Debug, Clone)]
@@ -17,15 +25,32 @@ struct PlayerEntry {
     tournaments_count: i32,
 }
 
-/// Computes league standings from `{standings_mode, tournaments: [{uid, rank, standings,
+fn cmp_mode(mode: &str, a: (i32, f64, f64, i32), b: (i32, f64, f64, i32)) -> std::cmp::Ordering {
+    match mode {
+        "Score" => {
+            b.1.total_cmp(&a.1)
+                .then(b.2.total_cmp(&a.2))
+                .then(b.3.cmp(&a.3))
+        }
+        _ => {
+            b.0.cmp(&a.0)
+                .then(b.1.total_cmp(&a.1))
+                .then(b.2.total_cmp(&a.2))
+                .then(b.3.cmp(&a.3))
+        }
+    }
+}
+
+/// Computes league standings from `{standings_mode, best_n?, tournaments: [{uid, rank, standings,
 /// player_count, finals}]}`. Output: entries sorted by rank, `{user_uid, gw, vp, tp, points, rank, tournaments_count}`.
 pub fn compute_league_standings(config_json: &str) -> Result<String, EngineError> {
     let config = json::parse(config_json)?;
     let mode = config[tournament_config::STANDINGS_MODE]
         .as_str()
         .unwrap_or("RTP");
+    let best_n: Option<usize> = config[league::BEST_N].as_usize().filter(|&n| n > 0);
 
-    let mut players: std::collections::HashMap<String, PlayerEntry> =
+    let mut player_results: std::collections::HashMap<String, Vec<TournamentResult>> =
         std::collections::HashMap::new();
 
     for tournament in config[arg::TOURNAMENTS].members() {
@@ -93,22 +118,17 @@ pub fn compute_league_standings(config_json: &str) -> Result<String, EngineError
             let vp = standing[arg::VP].as_f64().unwrap_or(0.0);
             let tp = standing[arg::TP].as_i32().unwrap_or(0);
 
-            let entry = players.entry(uid.clone()).or_insert_with(|| PlayerEntry {
-                user_uid: uid.clone(),
-                gw: 0.0,
-                vp: 0.0,
-                tp: 0,
-                points: 0,
-                tournaments_count: 0,
-            });
-            entry.tournaments_count += 1;
+            let results = player_results.entry(uid.clone()).or_default();
 
             if mode == "Score" {
                 // Prelim-only (compute_preliminary_standings sums rounds only); finals
                 // and the win GW are deliberately excluded, with or without a final.
-                entry.gw += gw;
-                entry.vp += vp;
-                entry.tp += tp;
+                results.push(TournamentResult {
+                    gw,
+                    vp,
+                    tp,
+                    points: 0,
+                });
                 continue;
             }
 
@@ -122,21 +142,21 @@ pub fn compute_league_standings(config_json: &str) -> Result<String, EngineError
             let total_vp = vp + fvp;
             let total_tp = tp + ftp;
 
-            match mode {
+            let points = match mode {
                 "RTP" => {
                     // The full total, to match the global rating.
                     let finalist_position = final_place.get(&uid).map_or(0, |&(_, fp)| fp);
-                    entry.points += compute_rating_points(
+                    compute_rating_points(
                         total_vp,
                         total_gw as i32,
                         finalist_position,
                         player_count,
                         rank,
-                    );
+                    )
                 }
                 "GP" => {
                     let place = final_place.get(&uid).map_or(0, |&(rank, _)| rank);
-                    entry.points += compute_gp_points(place, 0);
+                    compute_gp_points(place, 0)
                 }
                 _ => {
                     return Err(EngineError::internal(format!(
@@ -144,34 +164,57 @@ pub fn compute_league_standings(config_json: &str) -> Result<String, EngineError
                         mode
                     )));
                 }
-            }
-            entry.gw += total_gw;
-            entry.vp += total_vp;
-            entry.tp += total_tp;
+            };
+            results.push(TournamentResult {
+                gw: total_gw,
+                vp: total_vp,
+                tp: total_tp,
+                points,
+            });
         }
     }
 
-    let mut sorted: Vec<PlayerEntry> = players.into_values().collect();
-    match mode {
-        "Score" => {
-            sorted.sort_by(|a, b| {
-                b.gw.partial_cmp(&a.gw)
-                    .unwrap()
-                    .then(b.vp.partial_cmp(&a.vp).unwrap())
-                    .then(b.tp.cmp(&a.tp))
-            });
-        }
-        _ => {
-            // RTP and GP: sort by points desc, then GW, VP, TP
-            sorted.sort_by(|a, b| {
-                b.points
-                    .cmp(&a.points)
-                    .then(b.gw.partial_cmp(&a.gw).unwrap())
-                    .then(b.vp.partial_cmp(&a.vp).unwrap())
-                    .then(b.tp.cmp(&a.tp))
-            });
-        }
-    }
+    let mut sorted: Vec<PlayerEntry> = player_results
+        .into_iter()
+        .map(|(user_uid, mut results)| {
+            let tournaments_count = results.len() as i32;
+            if let Some(n) = best_n {
+                if results.len() > n {
+                    results.sort_by(|a, b| {
+                        cmp_mode(
+                            mode,
+                            (a.points, a.gw, a.vp, a.tp),
+                            (b.points, b.gw, b.vp, b.tp),
+                        )
+                    });
+                    results.truncate(n);
+                }
+            }
+            let (mut gw, mut vp, mut tp, mut points) = (0.0, 0.0, 0, 0);
+            for r in &results {
+                gw += r.gw;
+                vp += r.vp;
+                tp += r.tp;
+                points += r.points;
+            }
+            PlayerEntry {
+                user_uid,
+                gw,
+                vp,
+                tp,
+                points,
+                tournaments_count,
+            }
+        })
+        .collect();
+
+    sorted.sort_by(|a, b| {
+        cmp_mode(
+            mode,
+            (a.points, a.gw, a.vp, a.tp),
+            (b.points, b.gw, b.vp, b.tp),
+        )
+    });
 
     // Assign ranks with ties
     let mut result = JsonValue::Array(Vec::new());
@@ -670,5 +713,127 @@ mod tests {
             parsed.members().all(|e| e["user_uid"] != "p2"),
             "DQ'd player must not earn a league entry"
         );
+    }
+
+    #[test]
+    fn test_best_n_score_mode() {
+        let config = r#"{
+            "standings_mode": "Score",
+            "best_n": 2,
+            "tournaments": [
+                {"uid": "t1", "rank": "", "player_count": 10, "winner": "p1", "standings": [
+                    {"user_uid": "p1", "gw": 1.0, "vp": 2.0, "tp": 90, "finalist": false},
+                    {"user_uid": "p2", "gw": 2.0, "vp": 4.0, "tp": 120, "finalist": true}
+                ], "finals": []},
+                {"uid": "t2", "rank": "", "player_count": 10, "winner": "p1", "standings": [
+                    {"user_uid": "p1", "gw": 2.0, "vp": 5.0, "tp": 150, "finalist": true}
+                ], "finals": []},
+                {"uid": "t3", "rank": "", "player_count": 10, "winner": "p1", "standings": [
+                    {"user_uid": "p1", "gw": 2.0, "vp": 4.0, "tp": 140, "finalist": true}
+                ], "finals": []},
+                {"uid": "t4", "rank": "", "player_count": 10, "winner": "p1", "standings": [
+                    {"user_uid": "p1", "gw": 2.0, "vp": 4.0, "tp": 160, "finalist": true}
+                ], "finals": []}
+            ]
+        }"#;
+        let parsed = json::parse(&compute_league_standings(config).unwrap()).unwrap();
+        let p1 = parsed.members().find(|e| e["user_uid"] == "p1").unwrap();
+        // Top 2 by (gw, vp, tp): t2 (2, 5, 150) + t4 (2, 4, 160); t3 loses on TP, t1 on GW.
+        assert_eq!(p1["gw"].as_f64().unwrap(), 4.0);
+        assert_eq!(p1["vp"].as_f64().unwrap(), 9.0);
+        assert_eq!(p1["tp"].as_i32().unwrap(), 310);
+        assert_eq!(p1["tournaments_count"].as_i32().unwrap(), 4);
+        assert!(p1["points"].is_null());
+
+        let p2 = parsed.members().find(|e| e["user_uid"] == "p2").unwrap();
+        assert_eq!(p2["gw"].as_f64().unwrap(), 2.0);
+        assert_eq!(p2["vp"].as_f64().unwrap(), 4.0);
+        assert_eq!(p2["tp"].as_i32().unwrap(), 120);
+        assert_eq!(p2["tournaments_count"].as_i32().unwrap(), 1);
+    }
+
+    #[test]
+    fn test_best_n_rtp_mode() {
+        let config = r#"{
+            "standings_mode": "RTP",
+            "best_n": 2,
+            "tournaments": [
+                {"uid": "t1", "rank": "", "player_count": 20, "winner": "p1", "standings": [
+                    {"user_uid": "p1", "gw": 2.0, "vp": 5.0, "tp": 150, "finalist": true},
+                    {"user_uid": "p2", "gw": 1.0, "vp": 2.0, "tp": 100, "finalist": false}
+                ], "finals": [
+                    {"player_uid": "p1", "gw": 1, "vp": 2.0, "tp": 60}
+                ]},
+                {"uid": "t2", "rank": "", "player_count": 10, "winner": "p2", "standings": [
+                    {"user_uid": "p1", "gw": 0.0, "vp": 1.0, "tp": 60, "finalist": false},
+                    {"user_uid": "p2", "gw": 2.0, "vp": 4.0, "tp": 120, "finalist": true}
+                ], "finals": []},
+                {"uid": "t3", "rank": "", "player_count": 20, "winner": "p2", "standings": [
+                    {"user_uid": "p1", "gw": 1.0, "vp": 3.0, "tp": 120, "finalist": true},
+                    {"user_uid": "p2", "gw": 2.0, "vp": 5.0, "tp": 150, "finalist": true}
+                ], "finals": []}
+            ]
+        }"#;
+        let parsed = json::parse(&compute_league_standings(config).unwrap()).unwrap();
+        let p1 = parsed.members().find(|e| e["user_uid"] == "p1").unwrap();
+        let r1 = compute_rating_points(7.0, 3, 1, 20, "");
+        let r3 = compute_rating_points(3.0, 1, 2, 20, "");
+        assert_eq!(p1["points"].as_i32().unwrap(), r1 + r3);
+        assert_eq!(p1["gw"].as_f64().unwrap(), 4.0);
+        assert_eq!(p1["vp"].as_f64().unwrap(), 10.0);
+        assert_eq!(p1["tp"].as_i32().unwrap(), 330);
+        assert_eq!(p1["tournaments_count"].as_i32().unwrap(), 3);
+    }
+
+    #[test]
+    fn test_best_n_gp_mode_tiebreak_and_null_zero() {
+        let make_config = |best_n_field: &str| {
+            format!(
+                r#"{{
+                    "standings_mode": "GP",
+                    {best_n_field}
+                    "tournaments": [
+                        {{"uid": "t1", "rank": "", "player_count": 10, "winner": "p1", "standings": [
+                            {{"user_uid": "p1", "gw": 2.0, "vp": 5.0, "tp": 150, "finalist": true}},
+                            {{"user_uid": "p2", "gw": 1.0, "vp": 2.0, "tp": 90, "finalist": true}}
+                        ], "finals": []}},
+                        {{"uid": "t2", "rank": "", "player_count": 10, "winner": "p2", "standings": [
+                            {{"user_uid": "p2", "gw": 2.0, "vp": 5.0, "tp": 150, "finalist": true}},
+                            {{"user_uid": "p1", "gw": 1.0, "vp": 3.0, "tp": 108, "finalist": true}}
+                        ], "finals": []}},
+                        {{"uid": "t3", "rank": "", "player_count": 10, "winner": "p2", "standings": [
+                            {{"user_uid": "p2", "gw": 2.0, "vp": 5.0, "tp": 150, "finalist": true}},
+                            {{"user_uid": "p1", "gw": 1.0, "vp": 4.0, "tp": 120, "finalist": true}}
+                        ], "finals": []}},
+                        {{"uid": "t4", "rank": "", "player_count": 10, "winner": "p2", "standings": [
+                            {{"user_uid": "p2", "gw": 2.0, "vp": 5.0, "tp": 150, "finalist": true}},
+                            {{"user_uid": "p1", "gw": 0.0, "vp": 1.0, "tp": 60, "finalist": true}}
+                        ], "finals": []}}
+                    ]
+                }}"#
+            )
+        };
+
+        // Best 2 for p1: t1 (25 pts, 3 GW with win, 5 VP, 150 TP) + t3 (15 pts, 1 GW, 4 VP, 120 TP),
+        // beating t2 and t4 which also scored 15 GP pts.
+        let capped =
+            json::parse(&compute_league_standings(&make_config(r#""best_n": 2,"#)).unwrap())
+                .unwrap();
+        let p1 = capped.members().find(|e| e["user_uid"] == "p1").unwrap();
+        assert_eq!(p1["points"].as_i32().unwrap(), 40);
+        assert_eq!(p1["gw"].as_f64().unwrap(), 4.0);
+        assert_eq!(p1["vp"].as_f64().unwrap(), 9.0);
+        assert_eq!(p1["tp"].as_i32().unwrap(), 270);
+        assert_eq!(p1["tournaments_count"].as_i32().unwrap(), 4);
+
+        let all_omitted = compute_league_standings(&make_config("")).unwrap();
+        let all_null = compute_league_standings(&make_config(r#""best_n": null,"#)).unwrap();
+        let all_zero = compute_league_standings(&make_config(r#""best_n": 0,"#)).unwrap();
+        assert_eq!(all_omitted, all_null);
+        assert_eq!(all_omitted, all_zero);
+        let uncapped = json::parse(&all_zero).unwrap();
+        let p1_all = uncapped.members().find(|e| e["user_uid"] == "p1").unwrap();
+        assert_eq!(p1_all["points"].as_i32().unwrap(), 70);
+        assert_eq!(p1_all["tournaments_count"].as_i32().unwrap(), 4);
     }
 }

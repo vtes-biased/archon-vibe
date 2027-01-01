@@ -577,7 +577,9 @@ for `type === "deck"` events and re-queries the grouped decks.
 
 Aggregate tournaments into leagues with standings; synced like tournaments and
 users, stored in IndexedDB `leagues`. Fields: `name`, `kind` (League /
-Meta-League, two levels maximum), `standings_mode` (RTP / Score / GP), `format`,
+Meta-League, two levels maximum), `standings_mode` (RTP / Score / GP), `best_n`
+(optional positive integer capping each player's standings to their top N
+tournament results; `null`/`0` counts all events), `format`,
 `country`, `start`/`finish`, `description`, `organizers_uids`, `parent_uid`, and
 `open_to_country_princes` — a country-league-only flag letting same-country
 Princes attach their own tournaments without becoming organizers (attach-only,
@@ -591,6 +593,10 @@ nobody grafts a league into a circuit they do not run ([access](access.md)).
 Standings are computed at read time through the engine on both sides; the league
 SSE payload is **config only**, with standings derived client-side from IndexedDB
 tournaments. GP and RTP modes use `compute_final_standings` to derive placement.
+When `best_n` is set, `compute_league_standings` ranks each player's
+per-tournament results by the league's mode comparator (`(gw, vp, tp)` for
+Score; `(points, gw, vp, tp)` for RTP and GP), sums only the top `best_n`
+results, and keeps `tournaments_count` as the player's total attended count.
 
 *GP (Grand Prix)* is an established league-scoring convention — not part of the
 hard VEKN tournament rules, and not a "house rule" either: winner 25; finalists

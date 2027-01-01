@@ -104,10 +104,12 @@ Disqualification) and VEKN-wide (Suspension, Probation, Ban), with Judges Guide 
 categories and escalation hints. Rules and visibility:
 [tournaments](tournaments.md#sanctions).
 
-**Leagues** — league and meta-league, standings modes RTP / Score / GP,
-tournament association by league editors or by same-country Princes when the
-league opts in, auto-updating standings, organizer Finish action, and a **league
-final**: organizers seat the top five of the standings on the league page — the
+**Leagues** — league and meta-league, standings modes RTP / Score / GP, an
+optional **best N events** cap so each player's standings sum only their top N
+tournament results while preserving their total events attended (unset counts
+all events), tournament association by league editors or by same-country Princes
+when the league opts in, auto-updating standings, organizer Finish action, and a
+**league final**: organizers seat the top five of the standings on the league page — the
 organizer orders tied players — and enter its result, scored like a tournament
 final with seeds from league rank. A finished league crowns that final's winner
 Champion, or the standings leader (co-champions on a tie) when no final was

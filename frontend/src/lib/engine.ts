@@ -712,7 +712,8 @@ export async function computeLeagueStandings(
     winner?: string;
     standings: Array<{ user_uid: string; gw: number; vp: number; tp: number; finalist: boolean; disqualified?: boolean; non_competing?: boolean }>;
     finals: Array<{ player_uid: string; gw: number; vp: number; tp: number }>;
-  }>
+  }>,
+  bestN?: number | null,
 ): Promise<Array<{
   user_uid: string;
   gw: number;
@@ -723,7 +724,7 @@ export async function computeLeagueStandings(
   tournaments_count: number;
 }>> {
   const engine = await initEngine();
-  const config = { standings_mode: standingsMode, tournaments };
+  const config = { standings_mode: standingsMode, best_n: bestN ?? null, tournaments };
   const resultJson = callEngine(() => engine.computeLeagueStandings(JSON.stringify(config)));
   return JSON.parse(resultJson);
 }

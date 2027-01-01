@@ -288,7 +288,7 @@
             tp: s.result.tp,
           })) || [],
         }));
-        const result = await computeLeagueStandings(l.standings_mode, tournamentData);
+        const result = await computeLeagueStandings(l.standings_mode, tournamentData, l.best_n);
         for (const entry of result) {
           const u = await getUser(entry.user_uid);
           (entry as StandingEntry).name = u?.name || entry.user_uid.slice(0, 8);
@@ -321,6 +321,7 @@
   let editFinish = $state("");
   let editDescription = $state("");
   let editStandingsMode = $state<LeagueStandingsMode>("RTP");
+  let editBestN = $state<number | null>(null);
   let editOpenPrinces = $state(false);
 
   const sortedCountries = $derived(
@@ -348,6 +349,7 @@
     editFinish = league.finish ?? "";
     editDescription = league.description;
     editStandingsMode = league.standings_mode;
+    editBestN = league.best_n ?? null;
     editOpenPrinces = league.open_to_country_princes ?? false;
     editing = true;
   }
@@ -362,6 +364,10 @@
       error = m.tournament_new_error_start_required();
       return;
     }
+    if (editBestN != null && (!Number.isInteger(editBestN) || editBestN < 0)) {
+      error = m.league_best_n_invalid();
+      return;
+    }
     error = null;
     try {
       await updateLeague(league.uid, {
@@ -372,6 +378,7 @@
         finish: editFinish || null,
         description: editDescription,
         standings_mode: editStandingsMode,
+        best_n: editBestN && editBestN > 0 ? editBestN : null,
         // Inert without a country — never persist it on a worldwide league.
         open_to_country_princes: editCountry ? editOpenPrinces : false,
       }, { suppressErrorToast: true });
@@ -472,6 +479,9 @@
               </Badge>
               <span>{league.start ? formatCalendarDate(league.start) : "—"} – {league.finish ? formatCalendarDate(league.finish) : m.league_ongoing()}</span>
               <span>· {standingsModeLabel(league.standings_mode)}</span>
+              {#if league.best_n}
+                <span>· {m.league_best_n_badge({ count: String(league.best_n) })}</span>
+              {/if}
               {#if league.format}
                 <span>· {league.format}</span>
               {/if}
@@ -535,6 +545,16 @@
               </p>
             </div>
             <div>
+              <label for="edit-best-n" class="block text-sm text-ink-muted mb-1">{m.league_best_n_label()}</label>
+              <input id="edit-best-n" type="number" min="1" step="1" inputmode="numeric" bind:value={editBestN}
+                placeholder={m.league_best_n_placeholder()}
+                class="w-full px-3 py-2 text-sm border border-line-strong rounded-lg bg-surface-card text-ink-bright placeholder:text-ink-faint" />
+              <p class="mt-1 text-xs text-ink-faint">{m.league_best_n_hint()}</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
               <label for="edit-format" class="block text-sm text-ink-muted mb-1">{m.tfield_format()}</label>
               <select id="edit-format" bind:value={editFormat}
                 class="w-full px-3 py-2 text-sm border border-line-strong rounded-lg bg-surface-card text-ink-bright">
@@ -543,6 +563,16 @@
                 <option value="V5">V5</option>
                 <option value="Limited">Limited</option>
                 <option value="Storyline">Storyline</option>
+              </select>
+            </div>
+            <div>
+              <label for="edit-country" class="block text-sm text-ink-muted mb-1">{m.common_country()}</label>
+              <select id="edit-country" bind:value={editCountry}
+                class="w-full px-3 py-2 text-sm border border-line-strong rounded-lg bg-surface-card text-ink-bright">
+                <option value="">{m.league_worldwide()}</option>
+                {#each sortedCountries as c}
+                  <option value={c.iso_code}>{c.name} {getCountryFlag(c.iso_code)}</option>
+                {/each}
               </select>
             </div>
           </div>
@@ -559,17 +589,6 @@
                 class="w-full px-3 py-2 text-sm border border-line-strong rounded-lg bg-surface-card text-ink-bright focus:border-line-strong focus:outline-none" />
               <p class="text-xs text-ink-faint mt-1">{m.league_finish_hint()}</p>
             </div>
-          </div>
-
-          <div>
-            <label for="edit-country" class="block text-sm text-ink-muted mb-1">{m.common_country()}</label>
-            <select id="edit-country" bind:value={editCountry}
-              class="w-full px-3 py-2 text-sm border border-line-strong rounded-lg bg-surface-card text-ink-bright">
-              <option value="">{m.league_worldwide()}</option>
-              {#each sortedCountries as c}
-                <option value={c.iso_code}>{c.name} {getCountryFlag(c.iso_code)}</option>
-              {/each}
-            </select>
           </div>
 
           {#if league.kind === "League" && editCountry}
@@ -751,7 +770,13 @@
       {:else}
         <p class="text-sm text-ink-muted mb-3">
           <span class="font-medium text-ink">{standingsModeLabel(league.standings_mode)}</span>
+          {#if league.best_n}
+            <span class="font-medium text-ink">· {m.league_best_n_badge({ count: String(league.best_n) })}</span>
+          {/if}
           — {league.standings_mode === "RTP" ? m.league_mode_hint_rtp() : league.standings_mode === "GP" ? m.league_mode_hint_gp() : m.league_mode_hint_score()}
+          {#if league.best_n}
+            {m.league_best_n_summary({ count: String(league.best_n) })}
+          {/if}
           {#if league.kind === "Meta-League"}
             {m.league_meta_mode_note()}
           {/if}
