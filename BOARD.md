@@ -24,3 +24,6 @@ the docs; asks live here. Bulky context for an in-flight line goes in
 
 An accepted line is committed on its own at intake; its deletion rides the commit
 that completes it.
+
+- Add a required platform field (JOL, Lackey, or Unsanctioned) to online tournaments — cleared for in-person events, editable in the creation wizard and configuration form, shown on event pages, published through projections and the public API — and exclude Unsanctioned events from online rankings, TWDA submission, and championship ranks. Done when the engine enforces the field and eligibility rule across online and offline paths, the UI and all five locales show the platform and unranked reason, all checks and contract tests pass, and `docs/domain/vekn.md`, `docs/tournaments.md`, `docs/product.md`, `docs/sync.md`, and `docs/vekn.md` are updated.
+- Classify and backfill the platform field on past online tournaments from their titles, venues, and descriptions (defaulting pre-2025 events with no clue to Lackey and reviewing 2025+ clue-less or ambiguous events with the owner) and recompute online ratings. Done when every live historical online tournament on production carries its reviewed platform value, projections and online ratings are refreshed, and no standing doc changes are owed.
