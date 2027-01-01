@@ -950,6 +950,7 @@
   "players_swap_confirm_body": "Sono entrambi in questo torneo: si scambiano ogni posto, punteggio, deck, posizione in finale e sanzione. Il rating di entrambi viene ricalcolato.",
   "players_swap_confirm": "Scambia",
   "players_edit_toss": "Modifica toss",
+  "players_toss_direction_hint": "Il numero più alto ottiene la testa di serie migliore (es. 2 batte 1)",
   "players_replace_deck": "Sostituisci",
   "players_no_deck": "Nessun deck caricato",
   "players_view_deck": "Visualizza",

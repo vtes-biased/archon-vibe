@@ -20,6 +20,7 @@
   import OrganizerDeck, { isDeckBehindViewLog } from "./OrganizerDeck.svelte";
   import Button from "#lib/components/Button.svelte";
   import Badge from "#lib/components/Badge.svelte";
+  import InlineNotice from "#lib/components/InlineNotice.svelte";
   import { validateDeck, finalsQualification, roundsPlayedByPlayer, type ValidationError, type TournamentEventType } from "#lib/engine.ts";
   import { translatePlayerState, seatDisplay, translateStandingsMode, getRatingPts, ratingContext, type StandingEntry, type PlayerInfoMap } from "#lib/tournament-utils.ts";
   import { getAuthState } from "#lib/stores/auth.svelte.ts";
@@ -430,7 +431,7 @@
   }
 
   $effect(() => {
-    if (editingToss && (tournament.state !== "Waiting" || !finalsQual.has_ties)) {
+    if (editingToss && (tournament.state !== "Waiting" || tiedUids.size === 0)) {
       editingToss = false;
       tossEdits = {};
     }
@@ -768,18 +769,21 @@
   </div>
 
   {#if isOrganizer && editingToss && tournament.state === "Waiting" && finalsQual.possible && tiedUids.size > 0 && playerSort === 'standings'}
-    <div class="flex flex-wrap items-center gap-2">
-      <Button
-        variant="secondary"
-        class="whitespace-nowrap"
-        onclick={saveTossEdits}
-        disabled={actionLoading}
-      >{m.common_save()}</Button>
-      <Button
-        variant="secondary"
-        class="whitespace-nowrap"
-        onclick={cancelTossEdit}
-      >{m.common_cancel()}</Button>
+    <div class="space-y-2">
+      <InlineNotice>{m.players_toss_direction_hint()}</InlineNotice>
+      <div class="flex flex-wrap items-center gap-2">
+        <Button
+          variant="secondary"
+          class="whitespace-nowrap"
+          onclick={saveTossEdits}
+          disabled={actionLoading}
+        >{m.common_save()}</Button>
+        <Button
+          variant="secondary"
+          class="whitespace-nowrap"
+          onclick={cancelTossEdit}
+        >{m.common_cancel()}</Button>
+      </div>
     </div>
   {/if}
 

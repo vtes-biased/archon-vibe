@@ -24,5 +24,3 @@ the docs; asks live here. Bulky context for an in-flight line goes in
 
 An accepted line is committed on its own at intake; its deletion rides the commit
 that completes it.
-
-- Clarify manual toss direction and allow re-editing a saved toss before finals start (`PlayersTab.svelte:426`, `:753-768`, `ActionBar.svelte:212`, `:294`; reported by a Prince who inverted 1 vs 2 and couldn't fix it in gh-103). Show an unmistakable inline hint when editing toss in `PlayersTab.svelte` ("Higher number gets the better seed (e.g. 2 beats 1)"), keep `Edit toss` accessible in the action bar's More menu whenever `Waiting` has score-tied top-5 candidates (`finalsQual.tied_uids.length > 0`) even after ties are resolved, and gate `editingToss` auto-close on `tiedUids.size === 0` rather than `!finalsQual.has_ties`. Done when the hint renders during toss editing in all five locales, an organizer can re-open and fix a saved toss before starting finals, checks pass, and `docs/design.md` notes the post-resolution More-menu entry.

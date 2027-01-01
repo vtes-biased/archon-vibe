@@ -950,6 +950,7 @@
   "players_swap_confirm_body": "Os dois estão neste torneio: trocam cada lugar, pontuação, deck, posição na final e sanção. A classificação dos dois é recalculada.",
   "players_swap_confirm": "Trocar",
   "players_edit_toss": "Editar toss",
+  "players_toss_direction_hint": "O número mais alto fica com a melhor cabeça de chave (ex.: 2 vence 1)",
   "players_replace_deck": "Substituir",
   "players_no_deck": "Nenhum deck enviado",
   "players_view_deck": "Ver",

@@ -950,6 +950,7 @@
   "players_swap_confirm_body": "Both are in this event: they exchange every seat, score, deck, finals place and sanction. Both ratings are recomputed.",
   "players_swap_confirm": "Swap",
   "players_edit_toss": "Edit toss",
+  "players_toss_direction_hint": "Higher number gets the better seed (e.g. 2 beats 1)",
   "players_replace_deck": "Replace",
   "players_no_deck": "No deck uploaded",
   "players_view_deck": "View",

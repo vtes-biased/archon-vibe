@@ -950,6 +950,7 @@
   "players_swap_confirm_body": "Les deux sont dans ce tournoi : ils échangent chaque siège, score, deck, place en finale et sanction. Le rating des deux est recalculé.",
   "players_swap_confirm": "Échanger",
   "players_edit_toss": "Modifier le toss",
+  "players_toss_direction_hint": "Le nombre le plus élevé obtient la meilleure tête de série (ex. : 2 bat 1)",
   "players_replace_deck": "Remplacer",
   "players_no_deck": "Aucun deck téléchargé",
   "players_view_deck": "Voir",

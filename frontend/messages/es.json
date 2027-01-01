@@ -950,6 +950,7 @@
   "players_swap_confirm_body": "Ambos están en este torneo: intercambian cada asiento, puntuación, mazo, puesto en la final y sanción. Se recalcula el rating de ambos.",
   "players_swap_confirm": "Intercambiar",
   "players_edit_toss": "Editar toss",
+  "players_toss_direction_hint": "El número más alto obtiene la mejor cabeza de serie (p. ej., 2 vence a 1)",
   "players_replace_deck": "Reemplazar",
   "players_no_deck": "Sin deck cargado",
   "players_view_deck": "Ver",
