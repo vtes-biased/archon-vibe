@@ -6,7 +6,7 @@ machine=archon-rehearsal
 domain=archon.rehearsal.internal
 release=${usage_release:-resolute}
 cd "$(dirname "$0")/../deploy"
-play() { uv run --group deploy pyinfra inventory.py "$1" --limit rehearsal -y; }
+play() { uv run --frozen --group deploy pyinfra inventory.py "$1" --limit rehearsal -y; }
 
 orb create --arch amd64 "ubuntu:$release" "$machine"
 # what a cloud image has and OrbStack's does not

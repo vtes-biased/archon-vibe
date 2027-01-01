@@ -396,7 +396,7 @@ belongs to server-setup. `mise run rehearsal-machine [codename]` builds
 `rehearsal` stage in `deploy/`: throwaway secrets, so its backups, health checks,
 Fluent Bit, mail, push and bot all fail authentication instead of reaching anything
 real, and a beta dump for data. Then the release upgrade, from `deploy/`:
-`CONFIRM=1 uv run --group deploy pyinfra inventory.py upgrade.py --limit rehearsal -y`,
+`CONFIRM=1 uv run --frozen --group deploy pyinfra inventory.py upgrade.py --limit rehearsal -y`,
 then the same steps as on production, and the smoke test. It covers
 apt, the PostgreSQL cluster, nginx and the units, not the kernel. What the
 container itself breaks is not a finding: the PostgreSQL generator (the script
