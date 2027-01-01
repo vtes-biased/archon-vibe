@@ -929,6 +929,39 @@ export interface FilteredTournamentsResult {
 
 export type TournamentTab = 'upcoming' | 'past';
 
+export type TournamentSort = 'soonest' | 'newest';
+
+const UUIDV7_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function uuidV7Timestamp(uid: string): number | null {
+  if (!UUIDV7_RE.test(uid)) return null;
+  return parseInt(uid.slice(0, 8) + uid.slice(9, 13), 16);
+}
+
+function compareTournaments(
+  a: TournamentListItem,
+  b: TournamentListItem,
+  tab: TournamentTab,
+  sort: TournamentSort = 'soonest',
+): number {
+  if (tab === 'past') return tournamentDate(b).localeCompare(tournamentDate(a));
+  if (sort === 'newest') {
+    const ta = uuidV7Timestamp(a.uid);
+    const tb = uuidV7Timestamp(b.uid);
+    if (ta !== null && tb !== null) {
+      if (ta !== tb) return tb - ta;
+      const ua = a.uid.toLowerCase();
+      const ub = b.uid.toLowerCase();
+      if (ua !== ub) return ua > ub ? -1 : 1;
+    } else if (ta !== null) {
+      return -1;
+    } else if (tb !== null) {
+      return 1;
+    }
+  }
+  return tournamentDate(a).localeCompare(tournamentDate(b));
+}
+
 /** Naive local wall-clock midnight `daysAgo` days back, same format as Tournament.start. */
 function dayCutoff(daysAgo = 0): string {
   const d = new Date();
@@ -981,6 +1014,7 @@ export function sortUpcomingFirst(items: TournamentListItem[]): number {
 export async function getFilteredTournaments(
   filters: {
     tab: TournamentTab;
+    sort?: TournamentSort;
     online?: OnlineFilter;
     countries?: string[];
     format?: string;
@@ -1010,11 +1044,7 @@ export async function getFilteredTournaments(
     items.push(t);
   }
 
-  items.sort((a, b) =>
-    filters.tab === 'upcoming'
-      ? tournamentDate(a).localeCompare(tournamentDate(b))
-      : tournamentDate(b).localeCompare(tournamentDate(a)),
-  );
+  items.sort((a, b) => compareTournaments(a, b, filters.tab, filters.sort));
 
   const total = items.length;
   const start = page * pageSize;
@@ -1031,7 +1061,7 @@ export async function getUnfinishedOrganized(userUid: string): Promise<Tournamen
 
 export async function getAgendaTournaments(
   viewer: AgendaViewer,
-  filters: { tab: TournamentTab; online?: OnlineFilter; format?: string; rank?: string; search?: string; dateFrom?: string; dateTo?: string },
+  filters: { tab: TournamentTab; sort?: TournamentSort; online?: OnlineFilter; format?: string; rank?: string; search?: string; dateFrom?: string; dateTo?: string },
   page = 0,
   pageSize = 50,
 ): Promise<FilteredTournamentsResult> {
@@ -1052,11 +1082,7 @@ export async function getAgendaTournaments(
   }
   const items = filterAgenda(candidates, viewer, playing, filters.online !== 'exclude');
 
-  items.sort((a, b) =>
-    filters.tab === 'upcoming'
-      ? tournamentDate(a).localeCompare(tournamentDate(b))
-      : tournamentDate(b).localeCompare(tournamentDate(a)),
-  );
+  items.sort((a, b) => compareTournaments(a, b, filters.tab, filters.sort));
 
   const total = items.length;
   const start = page * pageSize;

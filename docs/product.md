@@ -144,8 +144,9 @@ dual-audience user may get both for the same event — deliberate, no dedup.
 Open Graph crawler stubs for tournaments, leagues, help pages, and the site root, iCal feeds (personal,
 country, global), agenda matching with the member's own hide and add overrides,
 Upcoming and Past tabs over the list for members (Upcoming holds events dated
-today or later plus in-progress ones started within the last two days, soonest
-first; Past holds finished and older unfinished events, newest first), list
+today or later plus in-progress ones started within the last two days, sortable
+soonest first or newly added; Past holds finished and older unfinished events,
+newest first), list
 filters including an "and above" rank ladder (league events, then
 National, then Continental championships), a start-date window, several
 countries at once, and online events included, excluded or alone — a choice

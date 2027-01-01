@@ -1,7 +1,7 @@
 <script lang="ts">
   import { toUserMessage } from '#lib/errors.ts';
   import { untrack } from "svelte";
-  import { getFilteredTournaments, getAgendaTournaments, getMemberPlaying, getUnfinishedOrganized, getLeague, getTournamentListItems, getOfficialCountryCodes, type OnlineFilter, type RankFloor, type TournamentListItem, type TournamentTab } from "#lib/db.ts";
+  import { getFilteredTournaments, getAgendaTournaments, getMemberPlaying, getUnfinishedOrganized, getLeague, getTournamentListItems, getOfficialCountryCodes, type OnlineFilter, type RankFloor, type TournamentListItem, type TournamentSort, type TournamentTab } from "#lib/db.ts";
   import { agendaViewer, filterAgenda, agendaToggleEntry } from "#lib/agenda.ts";
   import { syncManager } from "#lib/sync.ts";
   import { getCountries, filterCountries, getCountryFlag } from "#lib/geonames.ts";
@@ -89,6 +89,7 @@
   let selectedTab = $state<TournamentTab>(urlParams.get("tab") === "past" ? "past" : "upcoming");
   // Logged-out visitors have no tabs, so a shared ?tab=past must not reach them.
   const tab = $derived<TournamentTab>(auth.isAuthenticated ? selectedTab : "upcoming");
+  let selectedSort = $state<TournamentSort>(urlParams.get("sort") === "newest" ? "newest" : "soonest");
   let selectedCountries = $state<string[]>((urlParams.get("country") ?? "").split(",").filter(Boolean));
   let dateFrom = $state(urlParams.get("from") ?? "");
   let dateTo = $state(urlParams.get("to") ?? "");
@@ -170,7 +171,7 @@
       if (viewMode === "agenda" && viewer) {
         const result = await getAgendaTournaments(
           viewer,
-          { tab, online: onlineFilter, format: selectedFormat, rank: selectedRank, search: debouncedSearch, dateFrom, dateTo },
+          { tab, sort: selectedSort, online: onlineFilter, format: selectedFormat, rank: selectedRank, search: debouncedSearch, dateFrom, dateTo },
           page,
           PAGE_SIZE,
         );
@@ -180,6 +181,7 @@
         const result = await getFilteredTournaments(
           {
             tab,
+            sort: selectedSort,
             online: onlineFilter,
             countries: selectedCountries,
             dateFrom,
@@ -227,6 +229,7 @@
   $effect(() => {
     const _s = debouncedSearch;
     const _t = tab;
+    const _so = selectedSort;
     const _c = selectedCountries.join(",");
     const _df = dateFrom;
     const _dt = dateTo;
@@ -241,7 +244,7 @@
   });
 
   const filterKey = $derived(
-    [debouncedSearch, tab, selectedCountries.join(","), dateFrom, dateTo, selectedFormat, selectedRank, onlineFilter, viewMode].join("|"),
+    [debouncedSearch, tab, tab === "upcoming" ? selectedSort : "soonest", selectedCountries.join(","), dateFrom, dateTo, selectedFormat, selectedRank, onlineFilter, viewMode].join("|"),
   );
 
   // The badge counts what the sheet holds: search sits outside it, and the
@@ -295,6 +298,7 @@
     syncQueryParams({
       q: debouncedSearch,
       tab: auth.isAuthenticated && selectedTab === "past" ? "past" : null,
+      sort: tab === "upcoming" && selectedSort === "newest" ? "newest" : null,
       country: selectedCountries.join(",") || null,
       from: dateFrom || null,
       to: dateTo || null,
@@ -688,6 +692,21 @@
       </div>
 
       <div class="min-h-0 flex-1 overflow-y-auto p-4 space-y-4">
+        {#if tab === "upcoming"}
+          <div>
+            <p class="block text-sm font-medium text-ink-muted mb-1">{m.tournaments_sort_by()}</p>
+            <SegmentedToggle
+              options={[
+                { id: "soonest", label: m.tournaments_sort_soonest() },
+                { id: "newest", label: m.tournaments_sort_newest() },
+              ]}
+              bind:active={selectedSort}
+              label={m.tournaments_sort_by()}
+              block
+            />
+          </div>
+        {/if}
+
         <div>
           <label for="format-filter" class="block text-sm font-medium text-ink-muted mb-1">{m.tournaments_format()}</label>
           <select
