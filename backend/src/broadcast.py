@@ -8,7 +8,12 @@ from datetime import UTC, datetime
 
 import msgspec
 
-from .access_levels import compute_full, compute_member, compute_public
+from .access_levels import (
+    compute_deck_withdrawn,
+    compute_full,
+    compute_member,
+    compute_public,
+)
 from .db import BroadcastData
 from .models import ObjectType, Role, TournamentState, User
 
@@ -100,6 +105,24 @@ def deck_org_uids(
     if private and tournament_state == TournamentState.FINISHED:
         return []
     return organizers_uids
+
+
+def is_deck_withdrawn_for_organizer(
+    *,
+    private: bool,
+    public: bool,
+    deleted_at: object,
+    tournament_state: str | None,
+    organizers_uids: list[str],
+    viewer_uid: str,
+) -> bool:
+    return (
+        private
+        and not public
+        and deleted_at is None
+        and tournament_state == TournamentState.FINISHED
+        and viewer_uid in organizers_uids
+    )
 
 
 def entitled_level(
@@ -312,11 +335,12 @@ def broadcast_personal(
     obj_user_uid: str | None = None,
     modified_at: str | None = None,
     access_version: str | None = None,
+    withdrawn: bool = False,
 ) -> None:
     """Push ONE object to ONE user at their currently-entitled projection — the
     targeted counterpart to broadcast_precomputed. A None projection sends a
-    tombstone so the client evicts the object. Browser connections only; scoped
-    (bot) streams replay full state on every connect and never need this.
+    tombstone unless `withdrawn` substitutes an organizer-only private stub.
+    Browser connections only; scoped (bot) streams replay full state on connect.
     """
     av = f',"av":"{access_version}"' if access_version else ""
     ts = f',"ts":"{modified_at}"' if modified_at else ""
@@ -340,6 +364,13 @@ def broadcast_personal(
             if level == "full"
             else _LEVEL_PROJECTORS[level](obj_type, full_dict)
         )
+        if (
+            proj is None
+            and withdrawn
+            and obj_type == ObjectType.DECK
+            and not full_dict.get("deleted_at")
+        ):
+            proj = compute_deck_withdrawn(full_dict)
         if proj is None:
             # No entitlement at this level → evict the stale copy from the user's IDB.
             deleted_at = modified_at or datetime.now(UTC).isoformat()

@@ -204,10 +204,15 @@
     return getPlayerDecks(uid)[0] ?? null;
   }
 
-  type DeckStatus = 'valid' | 'warning' | 'error' | 'none' | 'unknown';
+  function isWithdrawnDeck(deck: DeckObject): boolean {
+    return !!deck.private && !deck.public && Object.keys(deck.cards ?? {}).length === 0;
+  }
+
+  type DeckStatus = 'valid' | 'warning' | 'error' | 'none' | 'unknown' | 'private';
   function getDeckStatus(uid: string): DeckStatus {
     const decks = getPlayerDecks(uid);
     if (decks.length === 0) return 'none';
+    if (decks.every(isWithdrawnDeck)) return 'private';
     const errors = validationCache[uid];
     if (errors === undefined) return 'valid'; // Not validated yet, assume valid
     if (errors === null) return 'unknown'; // Validation unavailable — not a pass
@@ -220,6 +225,7 @@
 
   function deckButtonTitle(player: Player, puid: string, deckStatus: DeckStatus): string {
     if (player.non_competing) return m.proxy_hint();
+    if (deckStatus === 'private') return m.players_deck_private();
     if (deckStatus !== 'none') return m.players_view_deck();
     if (canEditDecks && !archivalUids.has(puid)) return m.deck_upload_submit();
     return m.players_no_deck();
@@ -231,11 +237,12 @@
     if (!Object.keys(decks).length) return;
 
     for (const [uid, playerDecks] of Object.entries(decks)) {
+      const readable = playerDecks.filter(d => d && !isWithdrawnDeck(d));
       // Presence check (not truthiness): a cached null must not re-trigger this
       // effect, which reads validationCache and would loop on re-assignment.
-      if (playerDecks.length > 0 && validationCache[uid] === undefined) {
+      if (readable.length > 0 && validationCache[uid] === undefined) {
         Promise.all(
-          playerDecks.filter(Boolean).map(d => validateDeck(d, format))
+          readable.map(d => validateDeck(d, format))
         ).then(results => {
           validationCache = {
             ...validationCache,
@@ -646,9 +653,14 @@
                 : m.tournament_finals_heading()}
           >
             {#snippet header()}
-              <span class="text-ink-faint truncate">{slot.deck ? (slot.deck.name || m.decks_unnamed()) : m.players_no_deck()}</span>
+              <span class="text-ink-faint truncate">{slot.deck ? (isWithdrawnDeck(slot.deck) ? m.players_deck_private() : (slot.deck.name || m.decks_unnamed())) : m.players_no_deck()}</span>
             {/snippet}
-            {#if slot.deck && isDeckHiddenFromOrganizer(slot.round)}
+            {#if slot.deck && isWithdrawnDeck(slot.deck)}
+              <p class="text-sm text-ink-muted flex items-center gap-1.5">
+                <EyeOff class="w-4 h-4 shrink-0" />
+                {m.players_deck_private_hint()}
+              </p>
+            {:else if slot.deck && isDeckHiddenFromOrganizer(slot.round)}
               <p class="text-sm text-ink-muted flex items-center gap-1.5">
                 <EyeOff class="w-4 h-4 shrink-0" />
                 {m.decks_hidden_until_round()}
@@ -670,7 +682,12 @@
           </FoldableSection>
         {/each}
       {:else if playerDecks[0]}
-        {#if isDeckHiddenFromOrganizer(null)}
+        {#if isWithdrawnDeck(playerDecks[0])}
+          <p class="text-sm text-ink-muted flex items-center gap-1.5">
+            <EyeOff class="w-4 h-4 shrink-0" />
+            {m.players_deck_private_hint()}
+          </p>
+        {:else if isDeckHiddenFromOrganizer(null)}
           <p class="text-sm text-ink-muted flex items-center gap-1.5">
             <EyeOff class="w-4 h-4 shrink-0" />
             {m.decks_hidden_until_round()}
@@ -686,7 +703,7 @@
           <OrganizerDeck deck={playerDecks[0]} {tournament} organizer={isOrganizer} {doAction} onreplace={canEditDecks ? () => { uploadingFor = puid; uploadingRound = undefined; } : undefined} />
         {/if}
       {/if}
-      {#if errors.length > 0 && playerDecks.some(d => !isDeckHiddenFromOrganizer(d.round) && !isDeckBehindViewLog(d, tournament, isOrganizer))}
+      {#if errors.length > 0 && playerDecks.some(d => !isWithdrawnDeck(d) && !isDeckHiddenFromOrganizer(d.round) && !isDeckBehindViewLog(d, tournament, isOrganizer))}
         <div class="space-y-1">
           {#each errors as err}
             <p class="text-sm {err.severity === 'error' ? 'text-link' : 'text-warn'}">
@@ -873,6 +890,7 @@
                   {:else if deckStatus === 'warning'}<TriangleAlert class="w-3.5 h-3.5 text-warn" aria-hidden="true" /><span class="text-warn">{m.players_view_deck()}</span>
                   {:else if deckStatus === 'error'}<CircleX class="w-3.5 h-3.5 text-link" aria-hidden="true" /><span class="text-link">{m.players_view_deck()}</span>
                   {:else if deckStatus === 'unknown'}<CircleHelp class="w-3.5 h-3.5 text-ink-faint" aria-hidden="true" /><span class="text-ink-muted">{m.players_view_deck()}</span>
+                  {:else if deckStatus === 'private'}<EyeOff class="w-3.5 h-3.5 text-ink-faint" aria-hidden="true" /><span class="text-ink-muted">{m.players_deck_private()}</span>
                   {:else}<FileX class="w-3.5 h-3.5 text-ink-faint" aria-hidden="true" /><span class="text-ink-muted">{m.players_no_deck()}</span>{/if}
                 </Button>
               {/if}
@@ -1040,6 +1058,7 @@
                     {:else if deckStatus === 'warning'}<TriangleAlert class="w-4 h-4 text-warn" />
                     {:else if deckStatus === 'error'}<CircleX class="w-4 h-4 text-link" />
                     {:else if deckStatus === 'unknown'}<CircleHelp class="w-4 h-4 text-ink-faint" />
+                    {:else if deckStatus === 'private'}<EyeOff class="w-4 h-4 text-ink-faint" />
                     {:else}<FileX class="w-4 h-4 text-ink-faint" />{/if}
                   </button>
                 </td>

@@ -11,11 +11,12 @@ from src.access_levels import (
     TOURNAMENT_API_EXCLUDE,
     USER_API_FIELDS,
     compute_api,
+    compute_deck_withdrawn,
     compute_full,
     compute_member,
     compute_public,
 )
-from src.models import ObjectType, Player, Tournament, User
+from src.models import DeckObject, ObjectType, Player, Tournament, User
 
 
 def _make_user(**overrides) -> dict:
@@ -644,11 +645,42 @@ class TestDeckLeagueSanctionPromoApi:
 
     def test_private_winner_deck_publishes_without_the_flag(self):
         d = _make_deck(public=True, winner=True, private=True)
-        assert "private" not in compute_member(ObjectType.DECK, d)
-        assert "private" not in compute_api(ObjectType.DECK, d)
+        mem = compute_member(ObjectType.DECK, d)
+        api = compute_api(ObjectType.DECK, d)
+        assert mem is not None and api is not None
+        assert "private" not in mem
+        assert "private" not in api
 
     def test_private_deck_hidden(self):
-        assert compute_api(ObjectType.DECK, _make_deck(public=False)) is None
+        d = _make_deck(public=False, private=True)
+        assert compute_public(ObjectType.DECK, d) is None
+        assert compute_member(ObjectType.DECK, d) is None
+        assert compute_api(ObjectType.DECK, d) is None
+
+    def test_withdrawn_deck_stub_strips_contents_and_marks_private(self):
+        d = _make_deck(
+            public=False,
+            private=True,
+            finalist=True,
+            round=2,
+            views=[{"user_uid": "u-org", "round": 1}],
+        )
+        stub = compute_deck_withdrawn(d)
+        assert stub["uid"] == "d-001"
+        assert stub["tournament_uid"] == "t-001"
+        assert stub["user_uid"] == "u-001"
+        assert stub["round"] == 2
+        assert stub["finalist"] is True
+        assert stub["private"] is True
+        assert stub["public"] is False
+        assert stub["winner"] is False
+        assert stub["name"] == ""
+        assert stub["comments"] == ""
+        assert stub["report"] == ""
+        assert stub["cards"] == {}
+        assert stub["views"] == []
+        assert stub["attribution"] == {"kind": "Anonymous", "vekn_id": "", "name": ""}
+        assert set(stub) == {f.name for f in msgspec.structs.fields(DeckObject)}
 
     def test_organizer_view_log_stays_at_full(self):
         d = _make_deck(public=True, views=[{"user_uid": "u-org", "round": 1}])

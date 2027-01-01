@@ -953,6 +953,8 @@
   "players_replace_deck": "Sostituisci",
   "players_no_deck": "Nessun deck caricato",
   "players_view_deck": "Visualizza",
+  "players_deck_private": "Privato",
+  "players_deck_private_hint": "Mazzo inviato — mantenuto privato dal giocatore",
   "players_sanction_btn": "Sanzione",
   "players_view_sanctions": "Vedi sanzioni",
   "rounds_no_rounds": "Nessun round giocato ancora.",

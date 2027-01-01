@@ -13,7 +13,7 @@ from uuid import uuid4, uuid7
 import msgspec
 import pytest
 import src.db as db
-from src.access_levels import compute_deck_member
+from src.access_levels import compute_deck_member, compute_deck_withdrawn
 from src.models import (
     DeckObject,
     DeckView,
@@ -365,6 +365,54 @@ async def test_member_level_deck_keeps_its_privacy_and_view_log(test_client, tes
     [saved] = await db.get_decks_for_tournament(base_uid)
     assert (saved.public, saved.winner, saved.private) == (False, False, True)
     assert saved.views == [*deck.views, DeckView(user_uid=org.uid, round=1)]
+
+
+@pytest.mark.asyncio
+async def test_withdrawn_stub_does_not_clobber_stored_deck(test_client, test_db):
+    org = User(uid=str(uuid7()), modified=datetime.now(UTC), name="Org")
+    owner = User(uid=str(uuid7()), modified=datetime.now(UTC), name="Owner")
+    for u in (org, owner):
+        await db.save_user(u)
+    base_uid = await _seed(org.uid)
+    deck = DeckObject(
+        uid=str(uuid7()),
+        modified=datetime.now(UTC),
+        tournament_uid=base_uid,
+        user_uid=owner.uid,
+        name="Kept Secret",
+        comments="Original comments",
+        cards={"100001": 12},
+        public=False,
+        winner=False,
+        finalist=True,
+        private=True,
+        views=[DeckView(user_uid=org.uid, round=0)],
+    )
+    await db.save_object_from_model(ObjectType.DECK, deck)
+    stub = compute_deck_withdrawn(msgspec.to_builtins(deck))
+    stub["finalist"] = False
+    stub["private"] = False
+
+    body = {
+        "device_id": "devA",
+        "tournament": _offline_tournament_payload(base_uid, org.uid, "TEMP-seed"),
+        "offline_players": [],
+        "offline_decks": [stub],
+    }
+    resp = await test_client.post(
+        f"/api/tournaments/{base_uid}/go-online",
+        json=body,
+        headers=make_auth_header(org.uid),
+    )
+    assert resp.status_code == 201
+
+    [saved] = await db.get_decks_for_tournament(base_uid)
+    assert saved.name == "Kept Secret"
+    assert saved.comments == "Original comments"
+    assert saved.cards == {"100001": 12}
+    assert saved.private is False
+    assert saved.finalist is False
+    assert saved.views == [DeckView(user_uid=org.uid, round=0)]
 
 
 @pytest.mark.asyncio

@@ -3,7 +3,12 @@ from uuid import uuid7
 
 import msgspec
 
-from .broadcast import broadcast_personal, broadcast_precomputed, deck_org_uids
+from .broadcast import (
+    broadcast_personal,
+    broadcast_precomputed,
+    deck_org_uids,
+    is_deck_withdrawn_for_organizer,
+)
 from .db import (
     BroadcastData,
     get_decks_for_tournament,
@@ -194,6 +199,14 @@ def push_decks(
                 obj_user_uid=deck.user_uid,
                 modified_at=modified_at,
                 access_version=access_version,
+                withdrawn=is_deck_withdrawn_for_organizer(
+                    private=deck.private,
+                    public=deck.public,
+                    deleted_at=deck.deleted_at,
+                    tournament_state=tournament.state,
+                    organizers_uids=tournament.organizers_uids,
+                    viewer_uid=user_uid,
+                ),
             )
 
 

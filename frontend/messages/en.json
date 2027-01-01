@@ -953,6 +953,8 @@
   "players_replace_deck": "Replace",
   "players_no_deck": "No deck uploaded",
   "players_view_deck": "View",
+  "players_deck_private": "Private",
+  "players_deck_private_hint": "Deck submitted — kept private by the player",
   "players_sanction_btn": "Sanction",
   "players_view_sanctions": "View sanctions",
   "rounds_no_rounds": "No rounds played yet.",

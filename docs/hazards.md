@@ -25,11 +25,13 @@ device's copy, which can predate an anonymization and carry the Discord
 `accounts.scrub_anonymized_copies` before saving; a new copy of a member's name on a
 tournament must be scrubbed there too, or the next go-online republishes it.
 
-**An offline deck can be a member-level copy.** Once an event finishes, its
-organizers hold the winner's private deck without `private` or `views`, and
-go-online saves each offline deck over the stored one
+**An offline deck can be a member-level copy or a withdrawn stub.** Once an event
+finishes, its organizers hold the winner's private deck without `private` or
+`views` and every other private deck as a content-less withdrawn stub (`cards: {}`),
+and go-online saves each offline deck over the stored one
 ([sync](sync.md#offline-lifecycle)): a new field a device can hold at a lower
-level than the server must merge there too, or the push erases it.
+level or cleared in `compute_deck_withdrawn` must merge there too, or the push
+erases it.
 
 **A new action argument must be declared on `TournamentActionRequest`.** `/action`
 derives `event_data` from that model, so a key reaches the Rust `TournamentEvent`

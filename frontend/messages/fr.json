@@ -953,6 +953,8 @@
   "players_replace_deck": "Remplacer",
   "players_no_deck": "Aucun deck téléchargé",
   "players_view_deck": "Voir",
+  "players_deck_private": "Privé",
+  "players_deck_private_hint": "Deck soumis — gardé privé par le joueur",
   "players_sanction_btn": "Sanction",
   "players_view_sanctions": "Voir les sanctions",
   "rounds_no_rounds": "Aucune ronde jouée pour le moment.",

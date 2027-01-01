@@ -264,6 +264,27 @@ def compute_deck_full(d: dict) -> dict:
     return dict(d)
 
 
+def compute_deck_withdrawn(d: dict) -> dict:
+    return {
+        "uid": d["uid"],
+        "modified": d["modified"],
+        "deleted_at": None,
+        "tournament_uid": d["tournament_uid"],
+        "user_uid": d["user_uid"],
+        "round": d.get("round"),
+        "name": "",
+        "comments": "",
+        "report": "",
+        "cards": {},
+        "attribution": {"kind": AttributionKind.ANONYMOUS, "vekn_id": "", "name": ""},
+        "public": False,
+        "winner": False,
+        "finalist": bool(d.get("finalist", False)),
+        "private": True,
+        "views": [],
+    }
+
+
 def compute_league_public(d: dict) -> dict:
     return {k: v for k, v in d.items() if k != "organizers_uids"}
 

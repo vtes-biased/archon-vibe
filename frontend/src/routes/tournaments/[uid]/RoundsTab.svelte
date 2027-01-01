@@ -52,7 +52,10 @@
 
   function seatDeck(uid: string, round: number): DeckObject | undefined {
     const decks = decksByUser[uid] ?? [];
-    return tournament.multideck ? decks.find(d => d.round === round) : decks[0];
+    const deck = tournament.multideck ? decks.find(d => d.round === round) : decks[0];
+    if (!deck) return undefined;
+    if (deck.private && !deck.public && Object.keys(deck.cards ?? {}).length === 0) return undefined;
+    return deck;
   }
 
   const playerSanctionsMap = $derived.by(() => {

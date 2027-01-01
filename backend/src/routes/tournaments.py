@@ -1198,13 +1198,21 @@ async def _after_event(
     if is_finished and not was_finished:
         await withdraw_private_decks(updated)
     elif was_finished != is_finished or (
-        is_finished and any(op.get("op") == "set_private" for op in deck_ops)
-    ):
-        push_decks(
-            updated,
-            updated.organizers_uids,
-            [d for d in await get_decks_for_tournament(updated.uid) if d.private],
+        is_finished
+        and any(
+            op.get("op") in ("set_private", "set_publication", "reassign", "delete")
+            for op in deck_ops
         )
+    ):
+        private_decks = [
+            d for d in await get_decks_for_tournament(updated.uid) if d.private
+        ]
+        if is_finished and any(op.get("op") == "delete" for op in deck_ops):
+            for bd in deck_bds:
+                deck_obj = msgspec.json.decode(bd.full_json, type=DeckObject)
+                if deck_obj.private and deck_obj.deleted_at is not None:
+                    private_decks.append(deck_obj)
+        push_decks(updated, updated.organizers_uids, private_decks)
 
     broadcast_precomputed(tournament_bd)
 
@@ -2084,9 +2092,35 @@ async def go_online(
             views = views + [
                 v for v in deck_data.get("views", []) if v["user_uid"] not in viewers
             ]
-            deck_obj = msgspec.convert(
-                {**stored, **deck_data, "views": views}, DeckObject
-            )
+            if not deck_data.get("cards") and (
+                deck_data.get("private") or stored.get("private")
+            ):
+                if not stored:
+                    continue
+                # Organizer held a content-less withdrawn stub; preserve stored contents.
+                merged = {
+                    **stored,
+                    **{
+                        k: deck_data[k]
+                        for k in (
+                            "user_uid",
+                            "round",
+                            "public",
+                            "winner",
+                            "finalist",
+                            "private",
+                            "deleted_at",
+                            "modified",
+                        )
+                        if k in deck_data
+                    },
+                    "views": views,
+                }
+                deck_obj = msgspec.convert(merged, DeckObject)
+            else:
+                deck_obj = msgspec.convert(
+                    {**stored, **deck_data, "views": views}, DeckObject
+                )
             deck_obj.tournament_uid = uid
             deck_obj.user_uid = uid_map.get(deck_obj.user_uid, deck_obj.user_uid)
             # A member credit earned offline names a TEMP- vekn; repoint it to the
@@ -2116,6 +2150,12 @@ async def go_online(
         broadcast_precomputed(bd)
     if updated.state == TournamentState.FINISHED:
         await withdraw_private_decks(updated)
+    elif tournament and tournament.state == TournamentState.FINISHED:
+        push_decks(
+            updated,
+            updated.organizers_uids,
+            [d for d in await get_decks_for_tournament(uid) if d.private],
+        )
 
     if data.offline_sanctions:
         # One authoritative recompute over the now-saved sanctions, server-side

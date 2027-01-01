@@ -566,8 +566,9 @@ class SyncManager {
       if (buf && buf.length > 0) {
         this.buffers.set(spec.batchType, []);
         try {
-          const toSave: any[] = [];
-          const toDelete: any[] = [];
+          // Last entry per uid wins: personal overlay frames arrive after member
+          // catch-up tombstones in the same buffer and must supersede them.
+          const latest = new Map<string, any>();
           for (const item of buf) {
             if (spec.batchType === 'tournaments' && isOffline(item.uid)) {
               if (lostOfflineLock(item)) {
@@ -576,6 +577,11 @@ class SyncManager {
                 continue;
               }
             }
+            latest.set(item.uid, item);
+          }
+          const toSave: any[] = [];
+          const toDelete: any[] = [];
+          for (const item of latest.values()) {
             if (item.deleted_at) {
               toDelete.push(item);
             } else {

@@ -14,6 +14,7 @@ from litestar.params import FromPath
 from .. import permissions
 from ..broadcast import broadcast_precomputed
 from ..db import (
+    get_decks_for_tournament,
     get_sanction_by_uid,
     get_sanctions_for_tournament,
     get_tournament_by_uid,
@@ -22,7 +23,7 @@ from ..db import (
     save_tournament,
     tournament_transaction,
 )
-from ..decks import build_decks_json, process_deck_ops
+from ..decks import build_decks_json, process_deck_ops, push_decks
 from ..middleware.auth import get_current_user
 from ..models import (
     SUBCATEGORIES_BY_CATEGORY,
@@ -216,6 +217,11 @@ async def _apply_sanction_to_tournament(
         tournament.state == TournamentState.FINISHED
         and winner_before != tournament.winner
     ):
+        push_decks(
+            tournament,
+            tournament.organizers_uids,
+            [d for d in await get_decks_for_tournament(tournament_uid) if d.private],
+        )
         asyncio.create_task(maybe_submit_twda(tournament))
         try:
             for _user, user_bd in await recompute_wins(

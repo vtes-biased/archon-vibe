@@ -16,7 +16,7 @@ from src.broadcast import (
     broadcast_precomputed,
 )
 from src.db import BroadcastData
-from src.models import ObjectType, User
+from src.models import ObjectType, Role, User
 
 MODIFIED_AT = "2026-06-03T12:00:00.123456"
 
@@ -29,10 +29,19 @@ def _member(uid: str = "viewer") -> User:
 def _private_deck(uid: str = "d1", owner: str = "owner") -> dict:
     return {
         "uid": uid,
+        "modified": MODIFIED_AT,
         "tournament_uid": "t1",
         "user_uid": owner,
-        "public": False,
+        "round": None,
+        "name": "Secret Tech",
+        "comments": "Private notes",
         "cards": {"Some Card": 1},
+        "attribution": {"kind": "Member", "vekn_id": "1000001", "name": ""},
+        "public": False,
+        "winner": False,
+        "finalist": False,
+        "private": True,
+        "views": [{"user_uid": "viewer", "round": 0}],
     }
 
 
@@ -299,5 +308,77 @@ def test_personal_skips_other_users_and_scoped_streams():
         assert not target.queue.empty()
         assert other.queue.empty()
         assert scoped.queue.empty()
+    finally:
+        _sse_connections.clear()
+
+
+def test_personal_withdrawn_private_deck_sends_stub_to_organizer_only():
+    org = _member("org")
+    owner = _member("owner")
+    ic = User(uid="ic", modified=datetime.now(UTC), name="IC", roles=[Role.IC])
+    c_org = SSEConnection(user=org)
+    c_owner = SSEConnection(user=owner)
+    c_ic = SSEConnection(user=ic)
+    _sse_connections.clear()
+    _sse_connections.update({c_org, c_owner, c_ic})
+    try:
+        deck = _private_deck()
+        for u in (org, owner, ic):
+            broadcast_personal(
+                u.uid,
+                obj_type=ObjectType.DECK,
+                uid="d1",
+                full_dict=deck,
+                obj_user_uid="owner",
+                org_uids=[],
+                withdrawn=True,
+            )
+        org_data = json.loads(c_org.queue.get_nowait().removeprefix("data: ").strip())[
+            "data"
+        ]
+        assert org_data["private"] is True
+        assert org_data["cards"] == {}
+        assert org_data["name"] == ""
+        assert org_data["comments"] == ""
+        assert org_data["views"] == []
+        assert org_data["deleted_at"] is None
+
+        for conn in (c_owner, c_ic):
+            full_data = json.loads(
+                conn.queue.get_nowait().removeprefix("data: ").strip()
+            )["data"]
+            assert full_data["cards"] == {"Some Card": 1}
+
+        deleted_deck = {**deck, "deleted_at": MODIFIED_AT}
+        broadcast_personal(
+            org.uid,
+            obj_type=ObjectType.DECK,
+            uid="d1",
+            full_dict=deleted_deck,
+            obj_user_uid="owner",
+            org_uids=[],
+            withdrawn=True,
+            modified_at=MODIFIED_AT,
+        )
+        tomb = json.loads(c_org.queue.get_nowait().removeprefix("data: ").strip())[
+            "data"
+        ]
+        assert tomb == {"uid": "d1", "deleted_at": MODIFIED_AT}
+
+        winner_deck = {**deck, "public": True, "winner": True}
+        broadcast_personal(
+            org.uid,
+            obj_type=ObjectType.DECK,
+            uid="d1",
+            full_dict=winner_deck,
+            obj_user_uid="owner",
+            org_uids=[],
+            withdrawn=False,
+        )
+        win_data = json.loads(c_org.queue.get_nowait().removeprefix("data: ").strip())[
+            "data"
+        ]
+        assert win_data["cards"] == {"Some Card": 1}
+        assert "private" not in win_data
     finally:
         _sse_connections.clear()

@@ -29,6 +29,7 @@ from litestar.status_codes import HTTP_500_INTERNAL_SERVER_ERROR
 load_dotenv()
 
 from . import community_links, http_client
+from .access_levels import compute_deck_withdrawn
 from .broadcast import (
     SSEConnection,
     _sse_connections,
@@ -37,6 +38,7 @@ from .broadcast import (
     deck_org_uids,
     encoder,
     entitled_level,
+    is_deck_withdrawn_for_organizer,
 )
 from .card_data import cards_json_bytes
 from .db import (
@@ -916,17 +918,32 @@ async def _overlay_frames(viewer) -> tuple[list[str], int]:
             deck_rows = await (
                 await db_conn.execute(
                     f'SELECT "full"::text, "full"->>\'tournament_uid\', '  # ty: ignore[invalid-argument-type]
-                    f"(\"full\"->>'private')::boolean FROM objects WHERE type = 'deck' "
+                    f"(\"full\"->>'private')::boolean, "
+                    f"(\"full\"->>'public')::boolean, "
+                    f"\"full\"->>'user_uid' "
+                    f"FROM objects WHERE type = 'deck' "
                     f"AND \"full\"->>'tournament_uid' IN ({placeholders}) "
                     f"AND deleted_at IS NULL",
                     list(t_state),
                 )
             ).fetchall()
-            deck_json = [
-                r[0]
-                for r in deck_rows
-                if deck_org_uids(bool(r[2]), t_state[r[1]], [viewer.uid])
-            ]
+            deck_json: list[str] = []
+            for full_text, t_uid, is_private, is_public, owner_uid in deck_rows:
+                # Own decks were already sent at full above; never overwrite them with a stub.
+                if owner_uid == viewer.uid:
+                    continue
+                if deck_org_uids(bool(is_private), t_state[t_uid], [viewer.uid]):
+                    deck_json.append(full_text)
+                elif is_deck_withdrawn_for_organizer(
+                    private=bool(is_private),
+                    public=bool(is_public),
+                    deleted_at=None,
+                    tournament_state=t_state[t_uid],
+                    organizers_uids=[viewer.uid],
+                    viewer_uid=viewer.uid,
+                ):
+                    stub = compute_deck_withdrawn(msgspec.json.decode(full_text))
+                    deck_json.append(encoder.encode(stub).decode("utf-8"))
             if deck_json:
                 frames.extend(_sse_object_lines("decks", deck_json))
                 count += len(deck_json)

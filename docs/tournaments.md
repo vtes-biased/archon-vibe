@@ -734,15 +734,17 @@ stored flag whatever the upload claims — on the word of its owner or an
 organizer, in any state, touching no content. A private deck is never published
 whatever `decklists_mode` says: its organizers hold it at `full` and nobody else
 does — no other member, not the public API, not its export. **Once `Finished`,
-its organizers lose it too**: the event no longer needs it, and it stays with its
-owner and IC alone. The engine then refuses anyone but the owner releasing,
-replacing or deleting it: a release would hand the deck back, and the organizer's
-roster, no longer holding it, shows the player deckless and offers an upload
-that would overwrite it blind. The winner's deck is
-the exception: it publishes regardless, so the archive keeps its win registry, and
-its organizers, who still hold it, may replace or delete it. Its stored
-`private` stays put, and only its owner releases it, so a later winner swap hides
-it again.
+its organizers lose its contents too**: the event no longer needs them, and the
+full deck stays with its owner and IC alone. Organizers instead receive a
+content-less withdrawn stub (`private: true` with empty cards,
+name, comments, report, credit and views) so the organizer roster marks the player as
+Private rather than deckless, excludes them from the Missing deck filter, and
+offers no Upload or Replace action; the engine still refuses anyone but the owner
+releasing, replacing or deleting it. The winner's deck is
+the exception: it publishes regardless at member level (with `private` withheld),
+so the archive keeps its win registry, and its organizers, who still hold it, may
+replace or delete it. Its stored `private` stays put, and only its owner releases
+it, so a later winner swap withdraws it to a stub again.
 The checkbox states the event's `decklists_mode` beside it, so a player decides
 knowing what would publish. Private stays opt-in: it outranks the mode, so a
 private default would void Finalists and All.

@@ -330,7 +330,12 @@ auto-populated for decks, which carry no `organizers_uids` of their own, so ever
 broadcast deck write goes through `save_deck` in `decks.py`, which takes the tournament's
 state and organizers and stamps the frame from `deck_org_uids` — empty on a private
 deck of a finished event. The personal overlay filters organizers' decks through
-the same function. An unstamped deck frame projects at member level, where a
+the same function, substituting an organizer-only content-less withdrawn stub
+(`compute_deck_withdrawn`, carrying `private: true` with
+empty cards, name, comments, report, credit and views) for non-winning private decks of a
+finished event while leaving the winner's private deck on the `member` projection
+(no `private` flag) and never altering `public`/`member`/`api` columns. An
+unstamped deck frame projects at member level, where a
 non-public deck is `None` — so the tournament's organizer misses the update until
 their next reconnect, and when that `None` is a **retraction** the frame *deletes*
 the deck from their IndexedDB rather than merely withholding it.
@@ -550,12 +555,17 @@ deck — no full resync. An **offline** organizer change is still caught by the
 fingerprint's organizer-set term at the next connect, which is why the resync
 remains the offline fallback.
 
-A private deck's organizers lose it when its event finishes, which retracts no
-column either. Entering `Finished` — by action or by go-online — re-saves each
-private deck, so an organizer away now meets a member tombstone at the next
-catch-up, and pushes each connected organizer a targeted tombstone. A reopen and
-a post-finish privacy flip push the same way, since they too move an organizer's
-entitlement without moving a projection.
+A private deck's organizers lose its contents when its event finishes, which
+retracts no column either. Entering `Finished` — by action, archon import or
+go-online — re-saves each private deck, so an organizer away now meets a member
+tombstone at the next catch-up followed by the personal overlay's withdrawn stub
+(`flushAllBuffers` resolves per-uid last-wins so the overlay supersedes the
+earlier catch-up tombstone), and pushes each connected organizer the withdrawn
+stub for non-winning private decks or the member projection (without `private`)
+for the winner's. A reopen, a post-finish privacy flip, winner change, player
+reassignment or owner delete of a private deck pushes the same way, since they
+too move what an organizer holds without moving a shared projection — a deleted
+private deck and a removed organizer still receive a tombstone, never a stub.
 
 **Triggers** — VEKN operations that gain or lose a `vekn_id`; organizer add/remove;
 gaining or losing an **overlay-granting** role (`NC`/`IC` — the closed set the level
@@ -942,7 +952,11 @@ keeps the server's value, and the view log is the union of both, since a device
 holding a member-level copy logs its offline views onto an empty list. An organizer
 holds the winner's private deck at member level once the event finishes, so its
 copy carries no `private` or `views`, and saving it as sent would publish the deck
-and erase its view log.
+and erase its view log. A withdrawn stub (empty `cards` on a private deck) merges only
+non-content metadata (`user_uid`, `round`, `public`, `winner`, `finalist`,
+`private`, `deleted_at`, `modified`) over the stored deck (and is skipped if
+the stored deck was deleted), so stored cards, name, comments, report, credit and views
+stay intact even if a finished event was reopened offline.
 
 ## Tournament-embedded, online-only fields
 
