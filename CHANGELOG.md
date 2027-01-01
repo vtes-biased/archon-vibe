@@ -13,6 +13,9 @@ these are player-facing lines, not developer notes.
 ## Unreleased
 
 - Online tournaments now carry a platform (JOL, Lackey, or Unsanctioned); unsanctioned tournaments no longer count toward online ratings or the TWDA.
+- Decks now support Markdown in comments and a separate tournament report.
+- Leagues can now cap standings to each player's best N tournaments.
+- Upcoming tournaments can now be sorted by newly added.
 
 ## v1.7.1 — 2026-12-16
 
