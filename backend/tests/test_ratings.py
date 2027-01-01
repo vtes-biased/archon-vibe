@@ -566,7 +566,7 @@ async def test_reclassifying_unsanctioned_to_succubus_club_rates_and_triggers_tw
             User(uid=uid, modified=now, name=f"Player {i}", vekn_id=f"91000{i:02d}")
         )
 
-    seats = [{"player_uid": u, "result": {"vp": 1.0, "gw": 0, "tp": 36}} for u in uids]
+    seats = [{"player_uid": u, "result": {"vp": 0.5, "gw": 0, "tp": 36}} for u in uids]
     event = _make_tournament(
         uid="t-sc-reclassify",
         name="Succubus Club Open",
@@ -584,7 +584,7 @@ async def test_reclassifying_unsanctioned_to_succubus_club_rates_and_triggers_tw
                 {"seating": seats[5:], "state": "Finished"},
             ]
         ],
-        standings=[{"user_uid": u, "gw": 0.0, "vp": 1.0, "tp": 36} for u in uids],
+        standings=[{"user_uid": u, "gw": 0.0, "vp": 0.5, "tp": 36} for u in uids],
     )
     await db.save_object_from_model(ObjectType.TOURNAMENT, event)
 
@@ -632,7 +632,7 @@ async def test_reclassify_succubus_club_script(test_db):
             User(uid=uid, modified=now, name=f"Player {i}", vekn_id=f"92000{i:02d}")
         )
 
-    seats = [{"player_uid": u, "result": {"vp": 1.0, "gw": 0, "tp": 36}} for u in uids]
+    seats = [{"player_uid": u, "result": {"vp": 0.5, "gw": 0, "tp": 36}} for u in uids]
     finished_sc = _make_tournament(
         uid="01a2048f-20c0-710d-a58b-4efa7bf3e1af",
         name="Succubus Club",
@@ -649,7 +649,7 @@ async def test_reclassify_succubus_club_script(test_db):
                 {"seating": seats[5:], "state": "Finished"},
             ]
         ],
-        standings=[{"user_uid": u, "gw": 0.0, "vp": 1.0, "tp": 36} for u in uids],
+        standings=[{"user_uid": u, "gw": 0.0, "vp": 0.5, "tp": 36} for u in uids],
     )
     upcoming_sc = _make_tournament(
         uid="t-upcoming-sc",
