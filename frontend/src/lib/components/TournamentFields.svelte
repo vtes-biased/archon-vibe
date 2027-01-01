@@ -355,7 +355,6 @@
             values.venue = OFFICIAL_DISCORD_VENUE;
             values.venue_url = OFFICIAL_DISCORD_INVITE;
           }
-          if (values.platform === "Unsanctioned") values.rank = "";
         } else {
           values.platform = "";
         }

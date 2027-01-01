@@ -28,7 +28,7 @@
 
   // Stash location fields when toggling online mode, so we can restore on toggle-back
   let stashedPhysical = $state<{ country: string; city: string; city_geoname_id: number | null; venue: string; venue_url: string; address: string; map_url: string } | null>(null);
-  // A location change the backend would refuse without a city waits for the city pick.
+  // A location change the engine/backend would refuse without a city or platform waits for that pick.
   let pendingLocation = $state<Record<string, any> | null>(null);
   let stashedOnline = $state<{ platform: OnlinePlatform | ""; venue: string; venue_url: string } | null>(null);
 
@@ -234,6 +234,7 @@
         pendingLocation = fields;
       }
     } else {
+      pendingLocation = null;
       stashedOnline = {
         platform: tournament.platform ?? "",
         venue: tournament.venue ?? "",

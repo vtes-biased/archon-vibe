@@ -115,8 +115,6 @@ export function computeStandings(tournament: Tournament | null, sanctions: Sanct
   });
 }
 
-/** Deliberately NOT initials: "NC"/"CC" invert across the languages we ship (Campeonato Nacional,
- * Championnat National), and full rank names made the header wrap — one word each is the middle. */
 export function platformLabel(platform: OnlinePlatform): string {
   switch (platform) {
     case "JOL": return "JOL";
@@ -125,6 +123,8 @@ export function platformLabel(platform: OnlinePlatform): string {
   }
 }
 
+/** Deliberately NOT initials: "NC"/"CC" invert across the languages we ship (Campeonato Nacional,
+ * Championnat National), and full rank names made the header wrap — one word each is the middle. */
 export function rankBadgeLabel(rank: TournamentRank): string {
   if (rank === 'National Championship') return m.promo_rank_national();
   if (rank === 'Continental Championship') return m.promo_rank_continental();

@@ -678,7 +678,6 @@ mod wasm {
             super::ratings::rating_category(format, online).to_string()
         }
 
-        /// "eligible" or the blocking reason: "storyline" | "open_rounds" | "no_results" | "few_players".
         #[wasm_bindgen(js_name = rankingEligibility)]
         pub fn ranking_eligibility(&self, tournament_json: &str) -> Result<String, String> {
             let t =
@@ -1011,7 +1010,6 @@ mod python {
             super::ratings::rating_category(format, online).to_string()
         }
 
-        /// "eligible" or the blocking reason: "storyline" | "open_rounds" | "no_results" | "few_players".
         fn ranking_eligibility(&self, tournament_json: &str) -> PyResult<String> {
             use pyo3::exceptions::PyValueError;
             let t = json::parse(tournament_json)
