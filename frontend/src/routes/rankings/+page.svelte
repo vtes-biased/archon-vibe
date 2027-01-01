@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { getUserListItems, getSuspendedUserUids, type UserListItem } from "#lib/db.ts";
+  import { getUserListItems, getOfficialCountryCodes, getSuspendedUserUids, type UserListItem } from "#lib/db.ts";
   import { getAuthState } from "#lib/stores/auth.svelte.ts";
   import { syncManager } from "#lib/sync.ts";
-  import { getCountries, getSortedCountries, getCountryFlag } from "#lib/geonames.ts";
+  import { getCountries, filterCountries, getCountryFlag } from "#lib/geonames.ts";
+  import { seesAllCountries } from "#lib/roles.ts";
   import DeceasedIcon from "#lib/components/DeceasedIcon.svelte";
   import Button from "#lib/components/Button.svelte";
   import SegmentedToggle from "#lib/components/SegmentedToggle.svelte";
@@ -45,7 +46,15 @@
   ];
 
   const countries = getCountries();
-  const countryList = getSortedCountries();
+  let officialCountries = $state<Set<string>>(new Set());
+  const countryList = $derived.by(() => {
+    if (seesAllCountries(auth.user)) return filterCountries(null);
+    const codes = new Set(officialCountries);
+    for (const { user } of rankMembers(users, activeTab, suspendedUids)) {
+      if (user.country) codes.add(user.country);
+    }
+    return filterCountries(codes, [selectedCountry === "all" ? null : selectedCountry]);
+  });
 
   let cityList = $derived.by(() => {
     if (selectedCountry === "all") return [];
@@ -71,11 +80,13 @@
   let paged = $derived(ranked.slice(page * pageSize, (page + 1) * pageSize));
 
   async function loadData() {
-    const [allUsers, suspended] = await Promise.all([
+    const [allUsers, official, suspended] = await Promise.all([
       getUserListItems(),
+      getOfficialCountryCodes(),
       getSuspendedUserUids(),
     ]);
     users = allUsers;
+    officialCountries = official;
     suspendedUids = suspended;
   }
 

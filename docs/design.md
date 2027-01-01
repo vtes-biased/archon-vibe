@@ -523,6 +523,15 @@ self-organized description belong to the fields.
 **Country display** — flag then name in body text (`🇫🇷 France`), name then flag in
 `<select>` options (`France 🇫🇷`) so browser type-ahead works.
 
+**Country list scoping** — non-IC users see a single filtered alphabetical list
+where 252 ISO entries hurt mobile selection: event and league creation/editing
+dropdowns show countries with an NC or Prince (plus any already-set country when
+editing), and every list filter (tournaments, rankings, members, leagues) shows
+countries with an NC/Prince or entries in that view (preserving any active
+selection). Profile editing and member country assignment
+(`ProfileIdentity.svelte`, `User.svelte`), community-link country pickers, and IC
+users everywhere keep the full 252-country alphabetical list.
+
 **Markdown** — never `line-clamp-N` over rendered markdown HTML; derive a
 plain-text excerpt from the source for a folded preview.
 

@@ -2,10 +2,11 @@
   import { toUserMessage } from '#lib/errors.ts';
   import { page } from "$app/state";
   import { goto } from "$app/navigation";
-  import { getLeague, getTournament, getTournamentListItems, getAllLeagues, sortUpcomingFirst, type TournamentListItem } from "#lib/db.ts";
+  import { getLeague, getTournament, getTournamentListItems, getAllLeagues, getOfficialCountryCodes, sortUpcomingFirst, type TournamentListItem } from "#lib/db.ts";
   import { updateLeague, deleteLeagueApi, addLeagueOrganizer, removeLeagueOrganizer, setLeagueFinal, clearLeagueFinal } from "#lib/api.ts";
   import { syncManager } from "#lib/sync.ts";
-  import { getCountries, getSortedCountries, getCountryFlag } from "#lib/geonames.ts";
+  import { getCountries, filterCountries, getCountryFlag } from "#lib/geonames.ts";
+  import { seesAllCountries } from "#lib/roles.ts";
   import { getAuthState } from "#lib/stores/auth.svelte.ts";
   import { isBrowserOnline } from "#lib/stores/connectivity.svelte.ts";
   import { getUser } from "#lib/db.ts";
@@ -32,8 +33,8 @@
     return `${base}/api/calendar/tournaments.ics?league=${uid}`;
   });
   const countries = getCountries();
-  const sortedCountries = getSortedCountries();
   const auth = $derived(getAuthState());
+  let officialCountries = $state<Set<string>>(new Set());
 
   let league = $state<League | null>(null);
   let parentLeague = $state<{ uid: string; name: string } | null>(null);
@@ -321,6 +322,22 @@
   let editDescription = $state("");
   let editStandingsMode = $state<LeagueStandingsMode>("RTP");
   let editOpenPrinces = $state(false);
+
+  const sortedCountries = $derived(
+    filterCountries(seesAllCountries(auth.user) ? null : officialCountries, [editCountry, league?.country])
+  );
+
+  $effect(() => {
+    const loadOfficial = () => {
+      getOfficialCountryCodes().then(c => { officialCountries = c; });
+    };
+    loadOfficial();
+    const onSync = (event: { type: string }) => {
+      if (event.type === "user" || event.type === "sync_complete") loadOfficial();
+    };
+    syncManager.addEventListener(onSync);
+    return () => syncManager.removeEventListener(onSync);
+  });
 
   function startEdit() {
     if (!league) return;

@@ -2,10 +2,12 @@
   import { toUserMessage } from '#lib/errors.ts';
   import { goto } from "$app/navigation";
   import { createLeague } from "#lib/api.ts";
-  import { saveLeague, getAllLeagues } from "#lib/db.ts";
+  import { saveLeague, getAllLeagues, getOfficialCountryCodes } from "#lib/db.ts";
   import { getAuthState } from "#lib/stores/auth.svelte.ts";
   import { canEditLeague, canManageLeagues } from "#lib/engine.ts";
-  import { getSortedCountries, getCountryFlag } from "#lib/geonames.ts";
+  import { filterCountries, getCountryFlag } from "#lib/geonames.ts";
+  import { seesAllCountries } from "#lib/roles.ts";
+  import { syncManager } from "#lib/sync.ts";
   import type { League, LeagueKind, LeagueStandingsMode } from "#lib/types.ts";
   import Button from '#lib/components/Button.svelte';
   import { ArrowLeft } from "@lucide/svelte";
@@ -13,13 +15,16 @@
 
   const auth = $derived(getAuthState());
   const canCreate = $derived(canManageLeagues(auth.user).allowed);
-  const countries = getSortedCountries();
 
   let name = $state("");
   let kind = $state<LeagueKind>("League");
   let standingsMode = $state<LeagueStandingsMode>("RTP");
   let format = $state<string>("");
   let country = $state("");
+  let officialCountries = $state<Set<string>>(new Set());
+  const countries = $derived(
+    filterCountries(seesAllCountries(auth.user) ? null : officialCountries, [country])
+  );
   let startDate = $state("");
   let finishDate = $state("");
   let description = $state("");
@@ -33,6 +38,15 @@
     getAllLeagues().then(all => {
       metaLeagues = all.filter(l => l.kind === "Meta-League" && !l.deleted_at && canEditLeague(user, l));
     });
+    const loadOfficial = () => {
+      getOfficialCountryCodes().then(c => { officialCountries = c; });
+    };
+    loadOfficial();
+    const onSync = (event: { type: string }) => {
+      if (event.type === "user" || event.type === "sync_complete") loadOfficial();
+    };
+    syncManager.addEventListener(onSync);
+    return () => syncManager.removeEventListener(onSync);
   });
 
   $effect(() => {

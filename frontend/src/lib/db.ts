@@ -273,6 +273,18 @@ export async function getUserListItems(): Promise<UserListItem[]> {
   return items.sort((a, b) => a.name.localeCompare(b.name));
 }
 
+export async function getOfficialCountryCodes(): Promise<Set<string>> {
+  const index = await getUserIndex();
+  const codes = new Set<string>();
+  for (const { user } of index.values()) {
+    if (user.deleted_at || !user.country) continue;
+    if (user.roles.includes('NC') || user.roles.includes('Prince')) {
+      codes.add(user.country);
+    }
+  }
+  return codes;
+}
+
 export async function hasAnyUsers(): Promise<boolean> {
   const db = await getDB();
   const count = await db.count('users');

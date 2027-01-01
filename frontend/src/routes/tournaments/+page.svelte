@@ -1,10 +1,11 @@
 <script lang="ts">
   import { toUserMessage } from '#lib/errors.ts';
   import { untrack } from "svelte";
-  import { getFilteredTournaments, getAgendaTournaments, getMemberPlaying, getUnfinishedOrganized, getLeague, type OnlineFilter, type RankFloor, type TournamentListItem, type TournamentTab } from "#lib/db.ts";
+  import { getFilteredTournaments, getAgendaTournaments, getMemberPlaying, getUnfinishedOrganized, getLeague, getTournamentListItems, getOfficialCountryCodes, type OnlineFilter, type RankFloor, type TournamentListItem, type TournamentTab } from "#lib/db.ts";
   import { agendaViewer, filterAgenda, agendaToggleEntry } from "#lib/agenda.ts";
   import { syncManager } from "#lib/sync.ts";
-  import { getCountries, getSortedCountries, getCountryFlag } from "#lib/geonames.ts";
+  import { getCountries, filterCountries, getCountryFlag } from "#lib/geonames.ts";
+  import { seesAllCountries } from "#lib/roles.ts";
   import { getAuthState, generateCalendarToken, setAgendaEntry } from "#lib/stores/auth.svelte.ts";
   import { canCreateTournament } from "#lib/engine.ts";
   import { isBrowserOnline } from "#lib/stores/connectivity.svelte.ts";
@@ -126,8 +127,18 @@
   const PAGE_SIZE = 50;
 
   const countries = getCountries();
-  const sortedCountries = getSortedCountries();
+  let viewCountryCodes = $state<Set<string>>(new Set());
+  const sortedCountries = $derived(
+    filterCountries(seesAllCountries(auth.user) ? null : viewCountryCodes, selectedCountries)
+  );
   const formats: TournamentFormat[] = ["Standard", "V5", "Limited", "Storyline"];
+
+  async function loadCountryOptions() {
+    const [official, all] = await Promise.all([getOfficialCountryCodes(), getTournamentListItems()]);
+    const codes = new Set(official);
+    for (const t of all) if (!t.deleted_at && t.country) codes.add(t.country);
+    viewCountryCodes = codes;
+  }
 
   const totalPages = $derived(Math.ceil(totalCount / PAGE_SIZE));
   const canCreate = $derived(canCreateTournament(auth.user).allowed);
@@ -296,16 +307,21 @@
   });
 
   $effect(() => {
+    loadCountryOptions();
     const handleSyncEvent = (event: { type: string }) => {
       if (event.type === "syncing") {
         isSyncing = true;
       } else if (event.type === "sync_complete") {
         isSyncing = false;
         loadTournaments();
+        loadCountryOptions();
       } else if (event.type === "error" || event.type === "disconnected") {
         isSyncing = false;
       } else if (event.type === "tournament") {
         loadTournaments();
+        loadCountryOptions();
+      } else if (event.type === "user") {
+        loadCountryOptions();
       }
     };
     syncManager.addEventListener(handleSyncEvent);

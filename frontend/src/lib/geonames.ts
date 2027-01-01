@@ -21,6 +21,19 @@ export function getSortedCountries(): Country[] {
     return sortedCountriesCache;
 }
 
+export function filterCountries(
+    allowed: Iterable<string> | null,
+    keep?: Iterable<string | null | undefined>,
+): Country[] {
+    const all = getSortedCountries();
+    if (!allowed) return all;
+    const codes = new Set<string>(allowed);
+    if (keep) {
+        for (const code of keep) if (code) codes.add(code);
+    }
+    return all.filter(c => codes.has(c.iso_code));
+}
+
 export function getCountry(isoCode: string): Country | undefined {
     const countries = getCountries();
     return countries[isoCode.toUpperCase()];

@@ -1,8 +1,9 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { getAllLeagues } from "#lib/db.ts";
+  import { getAllLeagues, getOfficialCountryCodes } from "#lib/db.ts";
   import { syncManager } from "#lib/sync.ts";
-  import { getCountries, getSortedCountries, getCountryFlag } from "#lib/geonames.ts";
+  import { getCountries, filterCountries, getCountryFlag } from "#lib/geonames.ts";
+  import { seesAllCountries } from "#lib/roles.ts";
   import { getAuthState } from "#lib/stores/auth.svelte.ts";
   import { canManageLeagues } from "#lib/engine.ts";
   import { formatCalendarDate, localToday, normalizeSearch } from "#lib/utils.ts";
@@ -21,9 +22,16 @@
   let showPast = $state(false);
 
   const countries = getCountries();
-  const sortedCountries = getSortedCountries();
   const auth = $derived(getAuthState());
   const canCreate = $derived(canManageLeagues(auth.user).allowed);
+  let officialCountries = $state<Set<string>>(new Set());
+  let viewCountryCodes = $state<Set<string>>(new Set());
+  const sortedCountries = $derived(
+    filterCountries(
+      seesAllCountries(auth.user) ? null : [...officialCountries, ...viewCountryCodes],
+      [selectedCountry === "all" ? null : selectedCountry],
+    )
+  );
   // Logged-out viewers never see past leagues; the toggle is hidden for them, so a
   // stale showPast=true (toggled on before logout) must not leak through filter or copy.
   const effectiveShowPast = $derived(showPast && auth.isAuthenticated);
@@ -49,7 +57,8 @@
 
   async function loadLeagues() {
     try {
-      let all = await getAllLeagues();
+      let [all, official] = await Promise.all([getAllLeagues(), getOfficialCountryCodes()]);
+      officialCountries = official;
       // Resolve parent meta-league names from the full (unfiltered) set
       const byUid = new Map(all.filter(l => !l.deleted_at).map(l => [l.uid, l.name]));
       const metaMap: Record<string, string> = {};
@@ -61,6 +70,7 @@
       if (!effectiveShowPast) {
         all = all.filter(l => isActive(l));
       }
+      viewCountryCodes = new Set(all.map(l => l.country).filter((c): c is string => !!c));
       if (selectedCountry !== "all") {
         all = all.filter(l => !l.country || l.country === selectedCountry);
       }
@@ -89,7 +99,7 @@
 
   $effect(() => {
     const handleSyncEvent = (event: { type: string }) => {
-      if (event.type === "league" || event.type === "sync_complete") {
+      if (event.type === "league" || event.type === "user" || event.type === "sync_complete") {
         loadLeagues();
       }
     };

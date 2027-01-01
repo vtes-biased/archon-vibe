@@ -4,9 +4,9 @@
   import { goto } from "$app/navigation";
   import User from "./User.svelte";
   import DeceasedIcon from "./DeceasedIcon.svelte";
-  import { getFilteredUsers, getLastActive, hasAnyUsers, userHasPastSanctions, isUserCurrentlySanctioned, getRegistrationBarringLevels } from "#lib/db.ts";
-  import { getCountries, getSortedCountries, getCountryFlag } from "#lib/geonames.ts";
-  import { getRoleTone } from "#lib/roles.ts";
+  import { getFilteredUsers, getUserListItems, getLastActive, hasAnyUsers, userHasPastSanctions, isUserCurrentlySanctioned, getRegistrationBarringLevels } from "#lib/db.ts";
+  import { getCountries, filterCountries, getCountryFlag } from "#lib/geonames.ts";
+  import { getRoleTone, seesAllCountries } from "#lib/roles.ts";
   import Badge, { badgeToneClass } from "#lib/components/Badge.svelte";
   import { syncManager } from "#lib/sync.ts";
   import { getAuthState } from "#lib/stores/auth.svelte.ts";
@@ -119,7 +119,20 @@
   }
 
   const countries = getCountries();
-  const sortedCountries = getSortedCountries();
+  let memberCountryCodes = $state<Set<string>>(new Set());
+  const sortedCountries = $derived(
+    filterCountries(
+      seesAllCountries(getAuthState().user) ? null : memberCountryCodes,
+      [selectedCountry === "all" ? null : selectedCountry],
+    )
+  );
+
+  async function loadCountryOptions() {
+    const all = await getUserListItems();
+    const codes = new Set<string>();
+    for (const u of all) if (u.country) codes.add(u.country);
+    memberCountryCodes = codes;
+  }
 
   // A page restored from the URL can point past the end — clamp once loaded, or
   // the list renders empty with no controls to get back.
@@ -375,6 +388,7 @@
     untrack(() => {
       updateDisplayContext();
       loadUsers();
+      loadCountryOptions();
     });
 
     if (syncManager.isSynced) {
@@ -385,11 +399,13 @@
     const handleSyncEvent = (event: any) => {
       if (event.type === "user" && event.data) {
         handleSyncUserUpdate(event.data);
+        loadCountryOptions();
       } else if (event.type === "tournament" && event.data?.state === "Finished") {
         scheduleDisplayRefresh();
       } else if (event.type === "sync_complete") {
         isSyncing = false;
         scheduleDisplayRefresh();
+        loadCountryOptions();
       } else if (event.type === "error") {
         error = event.error || m.sync_error_generic();
         isSyncing = false;

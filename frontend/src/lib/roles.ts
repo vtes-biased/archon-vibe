@@ -28,3 +28,7 @@ export function expandRolesForFilter(roles: Role[]): Role[] {
   }
   return Array.from(expanded);
 }
+
+export function seesAllCountries(user: { roles?: Role[] } | null | undefined): boolean {
+  return !!user?.roles?.includes('IC');
+}

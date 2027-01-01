@@ -2,8 +2,10 @@
   import type { Snippet } from "svelte";
   import type { TournamentFormat, TournamentRank, OnlinePlatform, StandingsMode, DeckListsMode, League } from "#lib/types.ts";
   import type { VenueInfo } from "#lib/db.ts";
-  import { getSortedCountries, getCountryFlag } from "#lib/geonames.ts";
-  import { getAllLeagues } from "#lib/db.ts";
+  import { filterCountries, getCountryFlag } from "#lib/geonames.ts";
+  import { getAllLeagues, getOfficialCountryCodes } from "#lib/db.ts";
+  import { seesAllCountries } from "#lib/roles.ts";
+  import { syncManager } from "#lib/sync.ts";
   import { getAuthState } from "#lib/stores/auth.svelte.ts";
   import { canLinkTournamentToLeague } from "#lib/engine.ts";
   import { OFFICIAL_DISCORD_INVITE, OFFICIAL_DISCORD_VENUE } from "#lib/tournament-utils.ts";
@@ -69,10 +71,14 @@
     venueExtra?: Snippet;
   } = $props();
 
-  const countries = getSortedCountries();
   const timezones = Intl.supportedValuesOf("timeZone");
   const auth = $derived(getAuthState());
   const rankBlockedByPlatform = $derived(values.online && values.platform === "Unsanctioned");
+
+  let officialCountries = $state<Set<string>>(new Set());
+  const countries = $derived(
+    filterCountries(seesAllCountries(auth.user) ? null : officialCountries, [values.country])
+  );
 
   let allActiveLeagues = $state<League[]>([]);
   $effect(() => {
@@ -81,6 +87,15 @@
         .filter(l => !l.deleted_at && (!l.finish || l.finish >= localToday()))
         .sort((a, b) => a.name.localeCompare(b.name));
     });
+    const loadOfficial = () => {
+      getOfficialCountryCodes().then(c => { officialCountries = c; });
+    };
+    loadOfficial();
+    const onSync = (event: { type: string }) => {
+      if (event.type === "user" || event.type === "sync_complete") loadOfficial();
+    };
+    syncManager.addEventListener(onSync);
+    return () => syncManager.removeEventListener(onSync);
   });
 
   // Leagues the user may attach to (selectable): league editors, or a same-country Prince when open to them.
