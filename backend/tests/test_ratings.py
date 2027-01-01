@@ -1,19 +1,27 @@
 """Tests for rating computation helpers."""
 
+from datetime import UTC, datetime
+
 import msgspec
 import pytest
 from archon_engine import PyEngine
 from src import db
+from src.migrations import run_migrations
 from src.models import (
+    CategoryRating,
     DeckObject,
     ObjectType,
+    OnlinePlatform,
     Sanction,
     Tournament,
+    TournamentRatingEntry,
+    User,
 )
 from src.ratings import (
     _compute_entry_sync,
     _final_positions,
     _is_disqualified,
+    recompute_all_ratings,
 )
 
 _engine = PyEngine()
@@ -489,3 +497,85 @@ async def test_hall_of_fame_win_rule(test_db):
         set((await db.get_all_tournament_wins({"champ"})).get("champ", [])) == expected
     )
     assert await db.get_all_tournament_wins({"nobody"}) == {}
+
+
+@pytest.mark.asyncio
+async def test_online_platform_migration_and_rating_recompute(test_db):
+    now = datetime.now(UTC)
+    rated_player = User(
+        uid="p0",
+        modified=now,
+        name="Rated",
+        constructed_online=CategoryRating(
+            total=40,
+            tournaments=[
+                TournamentRatingEntry(
+                    tournament_uid="01a2048f-20c0-710d-a58b-4efa7bf3e1af",
+                    tournament_name="Succubus Club",
+                    date=now.date().isoformat(),
+                    player_count=8,
+                    rank="",
+                    vp=2.0,
+                    gw=1,
+                    finalist_position=0,
+                    points=40,
+                    position=1,
+                )
+            ],
+        ),
+    )
+    unrated_player = User(uid="p1", modified=now, name="Unrated")
+    await db.save_user(rated_player)
+    await db.save_user(unrated_player)
+
+    players = [{"user_uid": f"p{i}", "state": "Finished"} for i in range(8)]
+    standings = [{"user_uid": f"p{i}", "gw": 1, "vp": 2.0, "tp": 48} for i in range(8)]
+    events = [
+        _make_tournament(
+            uid="01a2048f-20c0-710d-a58b-4efa7bf3e1af",
+            name="Succubus Club",
+            online=True,
+            start=now.replace(tzinfo=None).isoformat(),
+            finish=now.replace(tzinfo=None).isoformat(),
+            players=players,
+            standings=standings,
+        ),
+        _make_tournament(
+            uid="019f1a1a-ad39-773b-acdc-63a6f149bb7c",
+            name="Dominant Personality",
+            online=True,
+        ),
+        _make_tournament(
+            uid="t-legacy-online",
+            name="Clueless Online Event",
+            online=True,
+        ),
+        _make_tournament(
+            uid="t-irl",
+            name="In Person",
+            online=False,
+        ),
+    ]
+    for ev in events:
+        await db.save_object_from_model(ObjectType.TOURNAMENT, ev)
+
+    counts = await run_migrations()
+    assert counts["online-tournament-platform"] == 3
+    assert await run_migrations() == {}
+
+    succubus = await db.get_tournament_by_uid("01a2048f-20c0-710d-a58b-4efa7bf3e1af")
+    dominant = await db.get_tournament_by_uid("019f1a1a-ad39-773b-acdc-63a6f149bb7c")
+    legacy = await db.get_tournament_by_uid("t-legacy-online")
+    irl = await db.get_tournament_by_uid("t-irl")
+    assert succubus and succubus.platform == OnlinePlatform.UNSANCTIONED
+    assert dominant and dominant.platform == OnlinePlatform.JOL
+    assert legacy and legacy.platform == OnlinePlatform.LACKEY
+    assert irl and irl.platform is None
+
+    await recompute_all_ratings()
+    reloaded_rated = await db.get_user_by_uid("p0")
+    reloaded_unrated = await db.get_user_by_uid("p1")
+    assert reloaded_rated and reloaded_rated.constructed_online == CategoryRating(
+        total=0, tournaments=[]
+    )
+    assert reloaded_unrated and reloaded_unrated.constructed_online is None

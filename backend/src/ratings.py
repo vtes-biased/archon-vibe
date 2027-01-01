@@ -17,6 +17,7 @@ from .db import (
     get_all_tournament_wins,
     get_connection,
     get_sanctions_for_tournament,
+    get_user_uids_with_rating,
     get_user_uids_with_wins,
     get_users_by_uids,
     save_user,
@@ -308,6 +309,9 @@ async def recompute_all_ratings() -> int:
             players_by_category[category].update(
                 p.user_uid for p in t.players if p.user_uid
             )
+
+    for category in RatingCategory:
+        players_by_category[category].update(await get_user_uids_with_rating(category))
 
     # Pass 2: recompute per category using the normal code path
     updated = 0

@@ -35,6 +35,7 @@ from .models import (
     Promo,
     PromoLedgerEntry,
     PromoLedgerKind,
+    RatingCategory,
     Role,
     Sanction,
     Tournament,
@@ -1382,6 +1383,34 @@ async def get_user_uids_with_wins() -> set[str]:
             "SELECT uid FROM objects WHERE type = 'user' AND deleted_at IS NULL "
             "AND jsonb_array_length(COALESCE(\"full\"->'wins', '[]'::jsonb)) > 0"
         )
+        return {row[0] for row in await result.fetchall()}
+
+
+_RATING_UIDS_SQL = {
+    RatingCategory.CONSTRUCTED_ONLINE: (
+        "SELECT uid FROM objects WHERE type = 'user' AND deleted_at IS NULL "
+        "AND \"full\"->'constructed_online'->>'total' IS NOT NULL"
+    ),
+    RatingCategory.CONSTRUCTED_OFFLINE: (
+        "SELECT uid FROM objects WHERE type = 'user' AND deleted_at IS NULL "
+        "AND \"full\"->'constructed_offline'->>'total' IS NOT NULL"
+    ),
+    RatingCategory.LIMITED_ONLINE: (
+        "SELECT uid FROM objects WHERE type = 'user' AND deleted_at IS NULL "
+        "AND \"full\"->'limited_online'->>'total' IS NOT NULL"
+    ),
+    RatingCategory.LIMITED_OFFLINE: (
+        "SELECT uid FROM objects WHERE type = 'user' AND deleted_at IS NULL "
+        "AND \"full\"->'limited_offline'->>'total' IS NOT NULL"
+    ),
+}
+
+
+async def get_user_uids_with_rating(category: RatingCategory) -> set[str]:
+    """Users carrying a stored rating in `category` — the clear side of a full
+    recompute, matching `idx_objects_user_<category>`."""
+    async with batch_read_connection() as conn:
+        result = await conn.execute(_RATING_UIDS_SQL[category])
         return {row[0] for row in await result.fetchall()}
 
 
