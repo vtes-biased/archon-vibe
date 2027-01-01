@@ -25,4 +25,5 @@ the docs; asks live here. Bulky context for an in-flight line goes in
 An accepted line is committed on its own at intake; its deletion rides the commit
 that completes it.
 
+- Add Succubus Club as a sanctioned online tournament platform alongside JOL and Lackey, updating the VEKN online-sanctioning policy and parking a post-deploy action to reclassify the two existing Succubus Club events (13736 and 1DVP9D) from Unsanctioned so ratings and TWDA submission catch up. Done when Succubus Club is selectable as a sanctioned platform across creation, editing, display and all five locales, engine and backend tests cover it, docs/domain/vekn.md, docs/product.md, docs/tournaments.md and docs/post-deploy.md are updated, and mise run test and mise run lint-check pass.
 - Upgrade frontend TypeScript from 6 to 7 (now supported by `@sveltejs/kit` 3.7.1 and `svelte-check` 4.8.2), fixing any type or config breakages. Done when `npm ls` is clean, `mise run test` passes on TypeScript 7, and doc-impact is verified none (tooling version bump only).
