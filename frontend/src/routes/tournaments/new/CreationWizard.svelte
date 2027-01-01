@@ -90,6 +90,7 @@
   const platformChoices = $derived([
     { value: "JOL" as const, label: "JOL", desc: m.tournament_wiz_platform_jol_desc() },
     { value: "Lackey" as const, label: "Lackey", desc: m.tournament_wiz_platform_lackey_desc() },
+    { value: "Succubus Club" as const, label: "Succubus Club", desc: m.tournament_wiz_platform_succubus_club_desc() },
     { value: "Unsanctioned" as const, label: m.platform_unsanctioned(), desc: m.tournament_wiz_platform_unsanctioned_desc() },
   ]);
 

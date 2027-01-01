@@ -337,6 +337,24 @@ async def test_unsanctioned_online_event_skips_twda(test_db):
         assert stored.twda_status.reason == "unranked"
 
 
+@pytest.mark.asyncio
+async def test_succubus_club_online_event_clears_twda_eligibility(test_db):
+    async with _published(
+        attribution=DeckAttribution(kind=AttributionKind.ANONYMOUS),
+        online=True,
+        platform=OnlinePlatform.SUCCUBUS_CLUB,
+        country=None,
+        city=None,
+        city_geoname_id=None,
+    ) as (tournament, _twda):
+        await maybe_submit_twda(tournament)
+        stored = await db.get_tournament_by_uid(tournament.uid)
+        assert stored is not None
+        assert stored.twda_status is not None
+        assert stored.twda_status.outcome == TwdaOutcome.SKIPPED
+        assert stored.twda_status.reason == "not_configured"
+
+
 def _pair(code: str) -> tuple[str, str]:
     return (
         (ARCHIVE_PAIRS / f"{code}-archived.txt").read_text(),

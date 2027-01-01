@@ -185,6 +185,11 @@ mod tests {
         jol["platform"] = "JOL".into();
         assert_eq!(ranking_eligibility(&jol), "eligible");
 
+        let mut succubus = eligible.clone();
+        succubus["online"] = true.into();
+        succubus["platform"] = "Succubus Club".into();
+        assert_eq!(ranking_eligibility(&succubus), "eligible");
+
         let mut legacy_online = eligible.clone();
         legacy_online["online"] = true.into();
         legacy_online["platform"] = json::JsonValue::Null;

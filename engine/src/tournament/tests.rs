@@ -3766,6 +3766,23 @@ fn test_online_platform_required_cleared_and_rank_gated() {
     .unwrap();
     assert_eq!(jol_created["platform"].as_str(), Some("JOL"));
 
+    let succubus_nc = json::parse(
+        &create_tournament(
+            &json::object! {
+                name: "Succubus Club NC",
+                online: true,
+                platform: "Succubus Club",
+                rank: "National Championship",
+            }
+            .dump(),
+            &actor,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(succubus_nc["platform"].as_str(), Some("Succubus Club"));
+    assert_eq!(succubus_nc["rank"].as_str(), Some("National Championship"));
+
     let irl_created = json::parse(
         &create_tournament(
             &json::object! { name: "IRL Event", online: false, platform: "Lackey" }.dump(),

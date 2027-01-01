@@ -155,7 +155,7 @@ fn validate_config_fields(config: &JsonValue) -> Result<(), EngineError> {
         match config[tournament_config::PLATFORM].as_str() {
             Some(p) => validate_enum(
                 p,
-                &["JOL", "Lackey", "Unsanctioned"],
+                &["JOL", "Lackey", "Succubus Club", "Unsanctioned"],
                 tournament_config::PLATFORM,
             )?,
             None => return Err(EngineError::internal("Invalid platform")),

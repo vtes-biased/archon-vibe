@@ -647,6 +647,7 @@
   "tournament_wiz_platform_q": "Su quale piattaforma si giocano le partite?",
   "tournament_wiz_platform_jol_desc": "Jyhad Online — piattaforma asincrona sanzionata.",
   "tournament_wiz_platform_lackey_desc": "LackeyCCG — piattaforma dal vivo sanzionata.",
+  "tournament_wiz_platform_succubus_club_desc": "Piattaforma dal vivo sanzionata.",
   "tournament_wiz_platform_unsanctioned_desc": "Un'altra piattaforma online. Esclusa dalla classifica online VEKN, dalla TWDA e dai campionati.",
   "tournament_wiz_kind_q": "Che tipo di evento è?",
   "tournament_wiz_kind_local": "Evento locale",

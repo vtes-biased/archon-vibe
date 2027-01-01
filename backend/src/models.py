@@ -561,6 +561,7 @@ class TournamentRank(StrEnum):
 class OnlinePlatform(StrEnum):
     JOL = "JOL"
     LACKEY = "Lackey"
+    SUCCUBUS_CLUB = "Succubus Club"
     UNSANCTIONED = "Unsanctioned"
 
 
@@ -574,8 +575,8 @@ class TournamentMinimal(BaseObject, kw_only=True):
     platform: Annotated[
         OnlinePlatform | None,
         msgspec.Meta(
-            description="Play platform for an online event (`JOL`, `Lackey`, or "
-            "`Unsanctioned`). Null for in-person events."
+            description="Play platform for an online event (`JOL`, `Lackey`, "
+            "`Succubus Club`, or `Unsanctioned`). Null for in-person events."
         ),
     ] = None
     start: Annotated[

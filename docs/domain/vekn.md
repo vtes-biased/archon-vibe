@@ -141,10 +141,10 @@ Results from tournaments run with card set restrictions are **excluded** from
 ratings (§6.1.1), as are results from invalidated events (§9.4) and results
 reported with placeholder player numbers (§9.6).
 
-**Online events are sanctioned only on JOL (Jyhad Online) and LackeyCCG**
-*(owner, VEKN policy)*. Online tournaments run on other platforms are
-unsanctioned: excluded from VEKN online ratings, TWDA submission, and
-National or Continental championship ranks.
+**Online events are sanctioned only on JOL (Jyhad Online), LackeyCCG, and
+Succubus Club** *(owner, VEKN policy)*. Online tournaments run on other
+platforms are unsanctioned: excluded from VEKN online ratings, TWDA submission,
+and National or Continental championship ranks.
 
 **No-final events earn no winner or finalist bonus and no +1 GW** *(Rules Director
 ruling, 2026-11)*. An event of at least 8 players finished without a final still

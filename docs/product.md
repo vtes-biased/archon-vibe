@@ -177,7 +177,8 @@ browse events without one. A visitor who already has a session goes straight to 
 tournament list. Shape and the decisions behind it: [design](design.md#landing).
 
 **Tournament creation starts from the event, not the fields.** `/tournaments/new`
-asks where it is played, which platform (`JOL`, `Lackey`, or `Unsanctioned`) when
+asks where it is played, which platform (`JOL`, `Lackey`, `Succubus Club`, or
+`Unsanctioned`) when
 online, what kind of event it is, where the games happen or what happens at the
 door, and the deck rules — then hands over the ordinary configuration form
 prefilled for that archetype, followed by the steps that need a tournament to

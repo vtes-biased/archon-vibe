@@ -398,6 +398,7 @@
         <option value="">{m.tfield_select_platform()}</option>
         <option value="JOL">JOL</option>
         <option value="Lackey">Lackey</option>
+        <option value="Succubus Club">Succubus Club</option>
         <option value="Unsanctioned">{m.platform_unsanctioned()}</option>
       </select>
       {#if values.platform === "Unsanctioned"}

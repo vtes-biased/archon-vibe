@@ -47,7 +47,6 @@ def _ensure_test_db_exists() -> None:
 
 # migrate_from_archon.py imports as `backend.src.*`; this harness sets up `src.*`.
 # Alias both names to one module object, or the script's db calls miss test_db()'s init_db().
-import importlib
 import types
 from datetime import UTC, datetime, timedelta
 from uuid import uuid7
@@ -60,8 +59,9 @@ from src.routes.auth import create_access_token
 sys.modules.setdefault("backend", types.ModuleType("backend"))
 sys.modules["backend"].src = sys.modules["src"]
 sys.modules["backend.src"] = sys.modules["src"]
-for _mod in ("db", "models"):
-    sys.modules[f"backend.src.{_mod}"] = importlib.import_module(f"src.{_mod}")
+for _name, _mod in list(sys.modules.items()):
+    if _name.startswith("src."):
+        sys.modules[f"backend.{_name}"] = _mod
 
 
 def _generate_test_users(count: int = 400) -> list[User]:

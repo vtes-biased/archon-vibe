@@ -647,6 +647,7 @@
   "tournament_wiz_platform_q": "Which platform are the games played on?",
   "tournament_wiz_platform_jol_desc": "Jyhad Online — sanctioned play-by-email platform.",
   "tournament_wiz_platform_lackey_desc": "LackeyCCG — sanctioned live online platform.",
+  "tournament_wiz_platform_succubus_club_desc": "Sanctioned live online platform.",
   "tournament_wiz_platform_unsanctioned_desc": "Another online platform. Excluded from VEKN online rankings, TWDA, and championships.",
   "tournament_wiz_kind_q": "What kind of event is it?",
   "tournament_wiz_kind_local": "Local event",

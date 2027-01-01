@@ -119,6 +119,7 @@ export function platformLabel(platform: OnlinePlatform): string {
   switch (platform) {
     case "JOL": return "JOL";
     case "Lackey": return "Lackey";
+    case "Succubus Club": return "Succubus Club";
     case "Unsanctioned": return m.platform_unsanctioned();
   }
 }
