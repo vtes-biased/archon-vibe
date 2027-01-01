@@ -96,12 +96,12 @@ check against that page. The ones that bite most often:
   edits, script runs. Restore the deploy-managed state after a window.
 - **Production** (`ssh archon.vekn.net`, 46.226.104.123, as `lpanhaleux`) is the
   owner's hand only for ad-hoc commands and system tasks (`setup-prod`,
-  `reboot-prod`, `upgrade-prod`, `add-admin-prod`, read-only probes, and
-  post-deploy scripts): hand them over as text and await the output — the owner's
-  shell history is the audit trail. **Production releases (`mise run deploy-prod`)**
-  are the one exception: you may run them only after deploying and verifying the
-  release on beta (`mise run deploy-beta`), and only with the owner's explicit
-  approval beforehand.
+  `reboot-prod`, `upgrade-prod`, `add-admin-prod`, and read-only probes): hand
+  them over as text and await the output — the owner's shell history is the audit
+  trail. **Production releases (`mise run deploy-prod`) and documented
+  `docs/post-deploy.md` actions** are the exception: you may run them only after
+  deploying and verifying the release (and the action, where applicable) on beta
+  (`mise run deploy-beta`), and only with the owner's explicit approval beforehand.
 - **Secret material never enters context**: no `sops -d` or `sops` edit of
   `deploy/secrets/`, no private keys, no printed tokens. Derive the answer from the
   readable identifiers and hand the command over.

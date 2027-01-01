@@ -509,6 +509,10 @@ build that shows it ([architecture](architecture.md#whats-new)). A missing
 `## Unreleased` section only nudges: a release with nothing user-facing is
 legitimate.
 
+Once CI has published the release artifacts, deploy to beta first
+(`mise run deploy-beta`) and verify everything works there before deploying to
+production (`mise run deploy-prod`).
+
 `/post-deploy` runs after the deploy. It first works
 [post-deploy](post-deploy.md) — the actions the deployed commits have just made
 safe, a one-time script run being the usual shape — and then closes the feedback
