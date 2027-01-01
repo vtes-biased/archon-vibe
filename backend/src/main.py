@@ -282,9 +282,7 @@ async def lifespan(app: Litestar) -> AsyncIterator[None]:
     _shutdown_event = asyncio.Event()
     _install_fast_shutdown_signals()
     await init_db()
-    migrated = await run_migrations()
-    if migrated.get("online-tournament-platform"):
-        asyncio.create_task(run_rating_recompute())
+    await run_migrations()
 
     asyncio.create_task(_build_concurrent_indexes())
     asyncio.create_task(register_metadata())

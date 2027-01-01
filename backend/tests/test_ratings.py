@@ -7,7 +7,6 @@ import msgspec
 import pytest
 from archon_engine import PyEngine
 from src import db
-from src.migrations import run_migrations
 from src.models import (
     CategoryRating,
     DeckObject,
@@ -552,47 +551,6 @@ async def test_recompute_all_ratings_clears_stale_unsanctioned_rating(test_db):
         total=0, tournaments=[]
     )
     assert reloaded_unrated and reloaded_unrated.constructed_online is None
-
-
-@pytest.mark.asyncio
-async def test_online_platform_migration(test_db):
-    events = [
-        _make_tournament(
-            uid="01a2048f-20c0-710d-a58b-4efa7bf3e1af",
-            name="Succubus Club",
-            online=True,
-        ),
-        _make_tournament(
-            uid="019f1a1a-ad39-773b-acdc-63a6f149bb7c",
-            name="Dominant Personality",
-            online=True,
-        ),
-        _make_tournament(
-            uid="t-legacy-online",
-            name="Clueless Online Event",
-            online=True,
-        ),
-        _make_tournament(
-            uid="t-irl",
-            name="In Person",
-            online=False,
-        ),
-    ]
-    for ev in events:
-        await db.save_object_from_model(ObjectType.TOURNAMENT, ev)
-
-    counts = await run_migrations()
-    assert counts["online-tournament-platform"] == 3
-    assert await run_migrations() == {}
-
-    succubus = await db.get_tournament_by_uid("01a2048f-20c0-710d-a58b-4efa7bf3e1af")
-    dominant = await db.get_tournament_by_uid("019f1a1a-ad39-773b-acdc-63a6f149bb7c")
-    legacy = await db.get_tournament_by_uid("t-legacy-online")
-    irl = await db.get_tournament_by_uid("t-irl")
-    assert succubus and succubus.platform == OnlinePlatform.UNSANCTIONED
-    assert dominant and dominant.platform == OnlinePlatform.JOL
-    assert legacy and legacy.platform == OnlinePlatform.LACKEY
-    assert irl and irl.platform is None
 
 
 @pytest.mark.asyncio

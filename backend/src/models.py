@@ -575,8 +575,7 @@ class TournamentMinimal(BaseObject, kw_only=True):
         OnlinePlatform | None,
         msgspec.Meta(
             description="Play platform for an online event (`JOL`, `Lackey`, or "
-            "`Unsanctioned`). Null for in-person events and for legacy online "
-            "records that predate the field."
+            "`Unsanctioned`). Null for in-person events."
         ),
     ] = None
     start: Annotated[
