@@ -202,6 +202,7 @@ pub enum TournamentEvent {
     AlterSeating {
         round: usize,
         seating: Vec<Vec<String>>, // table -> player UIDs in order
+        seed_order: Option<Vec<String>>,
     },
 
     UpsertDeck {

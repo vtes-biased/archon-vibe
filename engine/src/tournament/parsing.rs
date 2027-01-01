@@ -275,7 +275,27 @@ impl TournamentEvent {
                             .collect()
                     })
                     .collect();
-                Ok(Self::AlterSeating { round, seating })
+                let seed_order = if value[arg::SEED_ORDER].is_null() {
+                    None
+                } else if value[arg::SEED_ORDER].is_array() {
+                    Some(
+                        value[arg::SEED_ORDER]
+                            .members()
+                            .map(|p| {
+                                p.as_str().map(String::from).ok_or_else(|| {
+                                    EngineError::internal("seed_order entries must be strings")
+                                })
+                            })
+                            .collect::<Result<Vec<_>, _>>()?,
+                    )
+                } else {
+                    return Err(EngineError::internal("seed_order must be an array"));
+                };
+                Ok(Self::AlterSeating {
+                    round,
+                    seating,
+                    seed_order,
+                })
             }
             "UpsertDeck" | "UploadDeck" | "UpdateDeck" => {
                 let player_uid = value[arg::PLAYER_UID]

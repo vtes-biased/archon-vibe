@@ -652,6 +652,12 @@ _ACTION_FIELDS: dict[str, dict] = {
         "description": "Player uids, one inner array per table, in seat order.",
         "items": {"type": "array", "items": _STR},
     },
+    "seed_order": {
+        "type": "array",
+        "items": _STR,
+        "description": "Finals only: overrides the seeding order used to break"
+        " finals VP ties (a permutation of the five finalists).",
+    },
     "player_uids": {
         "type": "array",
         "items": _STR,
@@ -847,7 +853,12 @@ _ACTIONS: dict[str, tuple[str, tuple[str, ...], tuple[str, ...]]] = {
         (),
         (),
     ),
-    "AlterSeating": ("Replace a round's seating wholesale.", ("round", "seating"), ()),
+    "AlterSeating": (
+        "Replace a round's seating wholesale. On finals, an optional `seed_order`"
+        " overrides the seeding order.",
+        ("round", "seating"),
+        ("seed_order",),
+    ),
     "UpsertDeck": (
         "Attach a decklist to a player.",
         ("player_uid", "deck"),

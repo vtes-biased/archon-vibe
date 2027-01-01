@@ -69,6 +69,9 @@ ALLOW = {
     "frontend/src/routes/tournaments/[uid]/TableRoomsEditor.svelte": (
         "row reorder arrows, not a disclosure"
     ),
+    "frontend/src/routes/tournaments/[uid]/FinalsTab.svelte": (
+        "finals seed-order reorder arrows, not a disclosure"
+    ),
     "frontend/src/routes/leagues/[uid]/+page.svelte": (
         "league final seed and seat reorder arrows, not a disclosure"
     ),

@@ -11,7 +11,8 @@
   import TimerDisplay from "./TimerDisplay.svelte";
   import Button from '#lib/components/Button.svelte';
   import Badge from '#lib/components/Badge.svelte';
-  import { ArrowRightLeft, ShieldCheck, Lock, TriangleAlert } from "@lucide/svelte";
+  import InlineNotice from '#lib/components/InlineNotice.svelte';
+  import { ArrowRightLeft, ChevronUp, ChevronDown, ShieldCheck, Lock, TriangleAlert } from "@lucide/svelte";
   import { seatDisplay as seatDisplayUtil, vpOptions, translateTableState, type StandingEntry, type PlayerInfoMap } from "#lib/tournament-utils.ts";
   import * as m from '#lib/paraglide/messages.js';
 
@@ -44,24 +45,52 @@
   let error = $state<string | null>(null);
 
   let alterMode = $state(false);
+  let overrideSeedOrder = $state(false);
+  let alterSeedOrder = $state<string[]>([]);
 
   const canEditSeating = $derived(
     isOrganizer && (tournament.state === "Playing" || tournament.state === "Finished" || tournament.state === "Waiting")
   );
 
+  function initialSeedOrder(): string[] {
+    const f = tournament.finals!;
+    return f.seed_order.length === f.seating.length
+      ? [...f.seed_order]
+      : f.seating.map(s => s.player_uid);
+  }
+
   function enterAlterMode() {
     alterTables = [tournament.finals!.seating.map(s => s.player_uid)];
+    alterSeedOrder = initialSeedOrder();
+    overrideSeedOrder = false;
     alterMode = true;
   }
 
   function cancelAlterMode() {
     alterMode = false;
     alterTables = [];
+    overrideSeedOrder = false;
+    alterSeedOrder = [];
+  }
+
+  function moveSeed(from: number, to: number) {
+    if (to < 0 || to >= alterSeedOrder.length) return;
+    const next = [...alterSeedOrder];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved!);
+    alterSeedOrder = next;
   }
 
   async function saveAlterSeating() {
-    await doAction("AlterSeating", { round: tournament.rounds!.length, seating: [alterTables[0]] });
-    cancelAlterMode();
+    const body: { round: number; seating: string[][]; seed_order?: string[] } = {
+      round: tournament.rounds!.length,
+      seating: [alterTables[0]!],
+    };
+    if (overrideSeedOrder) {
+      body.seed_order = alterSeedOrder;
+    }
+    const err = await doAction("AlterSeating", body);
+    if (!err) cancelAlterMode();
   }
 
   // Wrapper to expose single table as tables array for SeatingSortable
@@ -156,6 +185,61 @@
           online={tournament.online}
           onchange={() => {}}
         />
+        <div class="mt-4 pt-3 border-t border-line space-y-3">
+          <label class="flex items-center gap-2.5 min-h-[44px] text-sm text-ink cursor-pointer">
+            <input
+              type="checkbox"
+              bind:checked={overrideSeedOrder}
+              onchange={() => { if (!overrideSeedOrder) alterSeedOrder = initialSeedOrder(); }}
+              class="w-5 h-5 shrink-0 rounded border-line-strong bg-surface-card text-accent focus:ring-accent"
+            />
+            <span>{m.finals_seed_override_toggle()}</span>
+          </label>
+          {#if overrideSeedOrder}
+            <InlineNotice tone="warn" icon={TriangleAlert}>
+              {m.finals_seed_override_warning()}
+            </InlineNotice>
+            <div class="bg-surface-card/60 border border-line rounded-lg p-3">
+              <h4 class="text-xs font-medium uppercase tracking-wide text-ink-muted mb-2">
+                {m.finals_seed_order_heading()}
+              </h4>
+              <div class="divide-y divide-line">
+                {#each alterSeedOrder as uid, idx (uid)}
+                  {@const seedStanding = standings.find(s => s.user_uid === uid)}
+                  <div class="flex items-center gap-2 py-1 text-sm">
+                    <span class="w-5 shrink-0 text-xs text-ink-faint tabular-nums">{idx + 1}.</span>
+                    <div class="flex-1 min-w-0">
+                      <div class="truncate text-ink">{seatDisplay(uid)}</div>
+                      {#if seedStanding}
+                        <div class="text-xs text-ink-faint">{formatScore(seedStanding.gw, seedStanding.vp, seedStanding.tp)}</div>
+                      {/if}
+                    </div>
+                    <div class="flex items-center shrink-0">
+                      <button
+                        type="button"
+                        onclick={() => moveSeed(idx, idx - 1)}
+                        disabled={idx === 0}
+                        aria-label={m.rooms_move_up()}
+                        class="min-h-[44px] min-w-[44px] flex items-center justify-center text-ink-faint hover:text-ink-strong disabled:opacity-40 transition-colors"
+                      >
+                        <ChevronUp class="w-4 h-4" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onclick={() => moveSeed(idx, idx + 1)}
+                        disabled={idx === alterSeedOrder.length - 1}
+                        aria-label={m.rooms_move_down()}
+                        class="min-h-[44px] min-w-[44px] flex items-center justify-center text-ink-faint hover:text-ink-strong disabled:opacity-40 transition-colors"
+                      >
+                        <ChevronDown class="w-4 h-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                {/each}
+              </div>
+            </div>
+          {/if}
+        </div>
         <div class="flex gap-2 mt-3">
           <Button variant="primary" size="lg" onclick={saveAlterSeating} disabled={actionLoading}>{m.rounds_save_seating()}</Button>
           <Button variant="secondary" size="lg" onclick={cancelAlterMode}>{m.common_cancel()}</Button>

@@ -119,6 +119,7 @@ _ACTION_ANY_VALUE = {
     "toss",
     "non_competing",
     "waitlisted",
+    "seed_order",
     "player_uids",
     "config",
     "deck",

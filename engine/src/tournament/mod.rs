@@ -54,8 +54,8 @@ use helpers::{
 use sanctions::{has_active_suspension, has_dq_sanction};
 use scoring::score_table;
 use standings::{
-    compute_preliminary_standings, finals_candidates, top5_has_ties, toss_groups, tosses_are_total,
-    update_standings,
+    compute_preliminary_standings, finals_candidates, refresh_finals_scoring, top5_has_ties,
+    toss_groups, tosses_are_total, update_standings,
 };
 
 pub fn table_label(tournament: &JsonValue, table_idx: usize) -> (Option<String>, usize) {
@@ -1771,7 +1771,11 @@ fn apply_event(
             Ok(())
         }
 
-        TournamentEvent::AlterSeating { round, seating } => {
+        TournamentEvent::AlterSeating {
+            round,
+            seating,
+            seed_order,
+        } => {
             require_organizer(actor)?;
             if state != TournamentState::Playing
                 && state != TournamentState::Finished
@@ -1792,17 +1796,17 @@ fn apply_event(
             }
 
             if is_finals {
-                let finals = &mut tournament[tournament::FINALS][finals_table::SEATING];
+                let finals_len = tournament[tournament::FINALS][finals_table::SEATING].len();
                 if seating.len() != 1 {
                     return Err(EngineError::FinalsOneTable);
                 }
                 let new_players = &seating[0];
-                if new_players.len() != finals.len() {
+                if new_players.len() != finals_len {
                     return Err(EngineError::FinalsPlayerCount);
                 }
-                let old_set: std::collections::HashSet<String> = (0..finals.len())
+                let old_set: std::collections::HashSet<String> = (0..finals_len)
                     .map(|i| {
-                        finals[i][seat::PLAYER_UID]
+                        tournament[tournament::FINALS][finals_table::SEATING][i][seat::PLAYER_UID]
                             .as_str()
                             .unwrap_or("")
                             .to_string()
@@ -1814,10 +1818,31 @@ fn apply_event(
                 {
                     return Err(EngineError::FinalsPlayerSet);
                 }
+                if let Some(new_seed_order) = seed_order {
+                    if new_seed_order.len() != finals_len {
+                        return Err(EngineError::FinalsPlayerCount);
+                    }
+                    let seed_set: std::collections::HashSet<&String> =
+                        new_seed_order.iter().collect();
+                    if seed_set.len() != old_set.len()
+                        || !new_seed_order.iter().all(|uid| old_set.contains(uid))
+                    {
+                        return Err(EngineError::FinalsPlayerSet);
+                    }
+                }
                 for (i, uid) in new_players.iter().enumerate() {
-                    finals[i][seat::PLAYER_UID] = uid.as_str().into();
+                    tournament[tournament::FINALS][finals_table::SEATING][i][seat::PLAYER_UID] =
+                        uid.as_str().into();
+                }
+                if let Some(new_seed_order) = seed_order {
+                    tournament[tournament::FINALS][finals_table::SEED_ORDER] = JsonValue::Array(
+                        new_seed_order.iter().map(|u| u.as_str().into()).collect(),
+                    );
                 }
             } else {
+                if seed_order.is_some() {
+                    return Err(EngineError::internal("seed_order is only valid for finals"));
+                }
                 if *round >= rounds_len {
                     return Err(EngineError::InvalidRound);
                 }
@@ -1982,9 +2007,11 @@ fn apply_event(
                 stamp_round_decks(tournament, decks, deck_ops, *round);
             }
 
-            // Refresh after the reseat (no later round event refreshes in Finished
-            // state). No-op for the finals branch: prelim standings read rounds only.
             update_standings(tournament, sanctions);
+            // Empty-rounds imports bail out of update_standings before refresh_finals_scoring.
+            if is_finals && tournament[tournament::ROUNDS].is_empty() {
+                refresh_finals_scoring(tournament, sanctions);
+            }
             Ok(())
         }
 

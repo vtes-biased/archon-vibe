@@ -1,5 +1,6 @@
 """Tests for rating computation helpers."""
 
+import asyncio
 from datetime import UTC, datetime
 
 import msgspec
@@ -15,6 +16,7 @@ from src.models import (
     Sanction,
     Tournament,
     TournamentRatingEntry,
+    TwdaOutcome,
     User,
 )
 from src.ratings import (
@@ -23,6 +25,7 @@ from src.ratings import (
     _is_disqualified,
     recompute_all_ratings,
 )
+from src.routes.tournaments import _after_event, _process_event
 
 _engine = PyEngine()
 
@@ -590,3 +593,148 @@ async def test_online_platform_migration(test_db):
     assert dominant and dominant.platform == OnlinePlatform.JOL
     assert legacy and legacy.platform == OnlinePlatform.LACKEY
     assert irl and irl.platform is None
+
+
+@pytest.mark.asyncio
+async def test_alter_seating_seed_order_recomputes_finished_effects(test_db):
+    now = datetime.now(UTC)
+    uids = [f"p{i}" for i in range(10)]
+    for i, uid in enumerate(uids):
+        await db.save_user(
+            User(uid=uid, modified=now, name=f"Player {i}", vekn_id=f"90000{i:02d}")
+        )
+
+    def scored_seats(table_uids: list[str], gws: list[int]) -> list[dict]:
+        return [
+            {"player_uid": u, "result": {"vp": vp, "gw": gw, "tp": tp}}
+            for u, vp, gw, tp in zip(
+                table_uids,
+                [2.0, 2.0, 1.0, 0.0, 0.0],
+                gws,
+                [54, 54, 36, 18, 18],
+                strict=True,
+            )
+        ]
+
+    event = _make_tournament(
+        uid="t-seed-override",
+        name="Seed Override Open",
+        country="FR",
+        city="Paris",
+        city_geoname_id=2988507,
+        event_code="99901",
+        organizers_uids=["p0"],
+        start=now.replace(tzinfo=None).isoformat(),
+        finish=now.replace(tzinfo=None).isoformat(),
+        winner="p0",
+        players=[
+            {"user_uid": u, "state": "Finished", "finalist": i < 5}
+            for i, u in enumerate(uids)
+        ],
+        rounds=[
+            [
+                {
+                    "seating": scored_seats(
+                        ["p0", "p1", "p2", "p5", "p6"], [0, 0, 0, 0, 0]
+                    ),
+                    "state": "Finished",
+                },
+                {
+                    "seating": scored_seats(
+                        ["p3", "p4", "p7", "p8", "p9"], [0, 0, 0, 0, 0]
+                    ),
+                    "state": "Finished",
+                },
+            ]
+        ],
+        standings=[
+            {"user_uid": "p0", "gw": 0.0, "vp": 2.0, "tp": 54, "finalist": True},
+            {"user_uid": "p1", "gw": 0.0, "vp": 2.0, "tp": 54, "finalist": True},
+            {"user_uid": "p3", "gw": 0.0, "vp": 2.0, "tp": 54, "finalist": True},
+            {"user_uid": "p4", "gw": 0.0, "vp": 2.0, "tp": 54, "finalist": True},
+            {"user_uid": "p2", "gw": 0.0, "vp": 1.0, "tp": 36, "finalist": True},
+            {"user_uid": "p7", "gw": 0.0, "vp": 1.0, "tp": 36, "finalist": False},
+            {"user_uid": "p5", "gw": 0.0, "vp": 0.0, "tp": 18, "finalist": False},
+            {"user_uid": "p6", "gw": 0.0, "vp": 0.0, "tp": 18, "finalist": False},
+            {"user_uid": "p8", "gw": 0.0, "vp": 0.0, "tp": 18, "finalist": False},
+            {"user_uid": "p9", "gw": 0.0, "vp": 0.0, "tp": 18, "finalist": False},
+        ],
+        finals={
+            "seating": scored_seats(["p0", "p1", "p2", "p3", "p4"], [1, 0, 0, 0, 0]),
+            "seed_order": ["p0", "p1", "p2", "p3", "p4"],
+            "state": "Finished",
+        },
+    )
+    await db.save_object_from_model(ObjectType.TOURNAMENT, event)
+
+    cards = {"200001": 12, "100001": 60}
+    d0 = DeckObject(
+        uid="d0",
+        modified=now,
+        tournament_uid=event.uid,
+        user_uid="p0",
+        name="Old Winner Deck",
+        cards=cards,
+        public=True,
+        winner=True,
+        finalist=True,
+        private=True,
+    )
+    d1 = DeckObject(
+        uid="d1",
+        modified=now,
+        tournament_uid=event.uid,
+        user_uid="p1",
+        name="New Winner Deck",
+        cards=cards,
+        public=False,
+        winner=False,
+        finalist=True,
+        private=True,
+    )
+    await db.save_object_from_model(ObjectType.DECK, d0)
+    await db.save_object_from_model(ObjectType.DECK, d1)
+
+    actor = {
+        "uid": "p0",
+        "roles": ["Prince"],
+        "is_organizer": True,
+        "can_organize_league_uids": [],
+        "now": now.isoformat(),
+    }
+    action = {
+        "type": "AlterSeating",
+        "round": 1,
+        "seating": [["p0", "p1", "p2", "p3", "p4"]],
+        "seed_order": ["p1", "p0", "p2", "p3", "p4"],
+    }
+    async with db.tournament_transaction(event.uid) as (locked, tx_conn):
+        assert locked is not None
+        updated, deck_ops, bd = await _process_event(locked, action, actor, tx_conn)
+
+    before_tasks = set(asyncio.all_tasks())
+    await _after_event("AlterSeating", event, updated, deck_ops, bd)
+    # Drain the fire-and-forget TWDA task scheduled by _after_event.
+    for task in list(asyncio.all_tasks() - before_tasks):
+        await task
+
+    reloaded = await db.get_tournament_by_uid(event.uid)
+    assert reloaded is not None and reloaded.finals is not None
+    assert reloaded.winner == "p1"
+    assert reloaded.finals.seed_order == ["p1", "p0", "p2", "p3", "p4"]
+    assert [s.result.gw for s in reloaded.finals.seating] == [0, 1, 0, 0, 0]
+    assert reloaded.twda_status is not None
+    assert reloaded.twda_status.outcome == TwdaOutcome.SKIPPED
+
+    decks = {d.uid: d for d in await db.get_decks_for_tournament(event.uid)}
+    assert (decks["d0"].winner, decks["d0"].public) == (False, False)
+    assert (decks["d1"].winner, decks["d1"].public) == (True, True)
+
+    u0 = await db.get_user_by_uid("p0")
+    u1 = await db.get_user_by_uid("p1")
+    assert u0 is not None and u1 is not None
+    assert u0.wins == [] and u1.wins == [event.uid]
+    assert u0.constructed_offline is not None and u1.constructed_offline is not None
+    assert u0.constructed_offline.tournaments[0].finalist_position == 2
+    assert u1.constructed_offline.tournaments[0].finalist_position == 1
+    assert u1.constructed_offline.total > u0.constructed_offline.total

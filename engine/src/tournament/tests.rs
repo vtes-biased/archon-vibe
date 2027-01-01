@@ -4942,3 +4942,155 @@ fn test_player_game_record_on_a_rounds_less_import() {
         "unknown_rounds"
     );
 }
+
+fn tournament_with_scored_finals(state: &str, winner: &str) -> JsonValue {
+    let mut t = make_tournament();
+    t["state"] = state.into();
+    t["winner"] = winner.into();
+    t["decklists_mode"] = "Winner".into();
+    t["players"] = json::array![
+        { user_uid: "p1", state: state, payment_status: "Paid", toss: 0, finalist: true },
+        { user_uid: "p2", state: state, payment_status: "Paid", toss: 0, finalist: true },
+        { user_uid: "p3", state: state, payment_status: "Paid", toss: 0, finalist: true },
+        { user_uid: "p4", state: state, payment_status: "Paid", toss: 0, finalist: true },
+        { user_uid: "p5", state: state, payment_status: "Paid", toss: 0, finalist: true },
+    ];
+    t["rounds"] = json::array![json::array![json::object! {
+        seating: [
+            { player_uid: "p1", result: { gw: 1, vp: 3.0, tp: 60 } },
+            { player_uid: "p2", result: { gw: 0, vp: 1.0, tp: 42 } },
+            { player_uid: "p3", result: { gw: 0, vp: 1.0, tp: 42 } },
+            { player_uid: "p4", result: { gw: 0, vp: 0.0, tp: 18 } },
+            { player_uid: "p5", result: { gw: 0, vp: 0.0, tp: 18 } },
+        ],
+        state: "Finished",
+        override: json::Null,
+    }]];
+    t["finals"] = json::object! {
+        seating: [
+            { player_uid: "p1", result: { gw: 1, vp: 2.0, tp: 54 }, judge_uid: "" },
+            { player_uid: "p2", result: { gw: 0, vp: 2.0, tp: 54 }, judge_uid: "" },
+            { player_uid: "p3", result: { gw: 0, vp: 1.0, tp: 36 }, judge_uid: "" },
+            { player_uid: "p4", result: { gw: 0, vp: 0.0, tp: 18 }, judge_uid: "" },
+            { player_uid: "p5", result: { gw: 0, vp: 0.0, tp: 18 }, judge_uid: "" },
+        ],
+        seed_order: ["p1", "p2", "p3", "p4", "p5"],
+        state: "Finished",
+        override: json::Null,
+    };
+    t
+}
+
+#[test]
+fn test_alter_seating_finals_seed_order_omitted_preserves_existing() {
+    let t = tournament_with_scored_finals("Playing", "");
+    let event = json::object! {
+        type: "AlterSeating",
+        round: 1,
+        seating: [["p5", "p4", "p3", "p2", "p1"]],
+    };
+    let updated = json::parse(&run_event(&t, &event, &make_organizer()).unwrap()).unwrap();
+    let seeds: Vec<&str> = updated["finals"]["seed_order"]
+        .members()
+        .filter_map(|s| s.as_str())
+        .collect();
+    assert_eq!(seeds, vec!["p1", "p2", "p3", "p4", "p5"]);
+    assert_eq!(updated["winner"].as_str(), Some(""));
+}
+
+#[test]
+fn test_alter_seating_finals_seed_order_rescores_and_flips_finished_winner_and_decks() {
+    let t = tournament_with_scored_finals("Finished", "p1");
+    let decks = json::array![
+        { uid: "d1", user_uid: "p1", round: json::Null, public: true, winner: true, finalist: true, private: true },
+        { uid: "d2", user_uid: "p2", round: json::Null, public: false, winner: false, finalist: true, private: true },
+    ];
+    let event = json::object! {
+        type: "AlterSeating",
+        round: 1,
+        seating: [["p1", "p2", "p3", "p4", "p5"]],
+        seed_order: ["p2", "p1", "p3", "p4", "p5"],
+    };
+    let (updated_json, deck_ops) =
+        run_event_with_decks(&t, &event, &make_organizer(), &decks.dump()).unwrap();
+    let updated = json::parse(&updated_json).unwrap();
+
+    let seeds: Vec<&str> = updated["finals"]["seed_order"]
+        .members()
+        .filter_map(|s| s.as_str())
+        .collect();
+    assert_eq!(seeds, vec!["p2", "p1", "p3", "p4", "p5"]);
+    assert_eq!(
+        updated["finals"]["seating"][0]["result"]["gw"].as_f64(),
+        Some(0.0)
+    );
+    assert_eq!(
+        updated["finals"]["seating"][1]["result"]["gw"].as_f64(),
+        Some(1.0)
+    );
+    assert_eq!(updated["winner"].as_str(), Some("p2"));
+    assert!(!updated["standings"].is_empty());
+
+    let d1_op = deck_ops
+        .members()
+        .find(|op| op["deck_uid"].as_str() == Some("d1"))
+        .expect("d1 publication op");
+    assert_eq!(d1_op["op"].as_str(), Some("set_publication"));
+    assert_eq!(d1_op["winner"].as_bool(), Some(false));
+    assert_eq!(d1_op["public"].as_bool(), Some(false));
+
+    let d2_op = deck_ops
+        .members()
+        .find(|op| op["deck_uid"].as_str() == Some("d2"))
+        .expect("d2 publication op");
+    assert_eq!(d2_op["op"].as_str(), Some("set_publication"));
+    assert_eq!(d2_op["winner"].as_bool(), Some(true));
+    assert_eq!(d2_op["public"].as_bool(), Some(true));
+}
+
+#[test]
+fn test_alter_seating_finals_seed_order_validation() {
+    let t = tournament_with_scored_finals("Playing", "");
+    let org = make_organizer();
+
+    let wrong_len = json::object! {
+        type: "AlterSeating",
+        round: 1,
+        seating: [["p1", "p2", "p3", "p4", "p5"]],
+        seed_order: ["p1", "p2", "p3", "p4"],
+    };
+    assert_eq!(
+        run_event(&t, &wrong_len, &org).unwrap_err(),
+        EngineError::FinalsPlayerCount
+    );
+
+    let dup = json::object! {
+        type: "AlterSeating",
+        round: 1,
+        seating: [["p1", "p2", "p3", "p4", "p5"]],
+        seed_order: ["p1", "p1", "p3", "p4", "p5"],
+    };
+    assert_eq!(
+        run_event(&t, &dup, &org).unwrap_err(),
+        EngineError::FinalsPlayerSet
+    );
+
+    let foreign = json::object! {
+        type: "AlterSeating",
+        round: 1,
+        seating: [["p1", "p2", "p3", "p4", "p5"]],
+        seed_order: ["p1", "p2", "p3", "p4", "p9"],
+    };
+    assert_eq!(
+        run_event(&t, &foreign, &org).unwrap_err(),
+        EngineError::FinalsPlayerSet
+    );
+
+    let on_prelim = json::object! {
+        type: "AlterSeating",
+        round: 0,
+        seating: [["p1", "p2", "p3", "p4", "p5"]],
+        seed_order: ["p2", "p1", "p3", "p4", "p5"],
+    };
+    assert!(run_event(&t, &on_prelim, &org).is_err());
+}

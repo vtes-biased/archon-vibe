@@ -159,6 +159,7 @@ export interface TournamentEvent {
   non_competing?: boolean;
   waitlisted?: boolean;
   seating?: string[][];
+  seed_order?: string[];
   player_uids?: string[]; // SelfOrganizeRound: the chosen pod
   vekn_id?: string;
   deck?: { name: string; comments: string; report?: string; cards: Record<string, number>; round?: number; attribution?: DeckAttribution };

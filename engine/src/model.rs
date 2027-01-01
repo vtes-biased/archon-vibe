@@ -106,6 +106,7 @@ pub mod arg {
     pub const SEATING: &str = "seating";
     pub const SEATS: &str = "seats";
     pub const SEED: &str = "seed";
+    pub const SEED_ORDER: &str = "seed_order";
     pub const SETS: &str = "sets";
     pub const SEVERITY: &str = "severity";
     pub const STANDINGS: &str = "standings";

@@ -1070,6 +1070,7 @@ class TournamentActionRequest(msgspec.Struct):
     non_competing: bool | None = None  # For SetNonCompeting (proxy toggle)
     waitlisted: bool | None = None  # For SetWaitlisted (promote/demote)
     seating: list[list[str]] | None = None  # For AlterSeating
+    seed_order: list[str] | None = None  # For AlterSeating on finals
     player_uids: list[str] | None = None  # For SelfOrganizeRound: the chosen pod
     config: dict | None = None  # For UpdateConfig: partial config fields
     deck: dict | None = None

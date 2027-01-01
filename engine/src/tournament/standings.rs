@@ -217,7 +217,7 @@ pub(super) fn update_standings(tournament: &mut JsonValue, sanctions: &JsonValue
 
 /// Re-score a Finished finals table from raw VPs + current sanctions and re-derive
 /// `winner` when already set.
-fn refresh_finals_scoring(tournament: &mut JsonValue, sanctions: &JsonValue) {
+pub(super) fn refresh_finals_scoring(tournament: &mut JsonValue, sanctions: &JsonValue) {
     if tournament[tournament::FINALS][finals_table::STATE].as_str() != Some("Finished") {
         return;
     }
