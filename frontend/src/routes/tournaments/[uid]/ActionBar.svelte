@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import type { Tournament, TournamentState, DeckObject } from "#lib/types.ts";
-  import { finalsQualification, type TournamentEventType } from "#lib/engine.ts";
+  import { finalsQualification, roundsPlayedByPlayer, type TournamentEventType } from "#lib/engine.ts";
   import Button from "#lib/components/Button.svelte";
   import ActionMenu from "#lib/components/ActionMenu.svelte";
   import QrCheckinDisplay from "#lib/components/QrCheckinDisplay.svelte";
@@ -54,6 +54,18 @@
   const uncheckedCount = $derived(tournament?.players?.filter(p => p.state === "Registered" && !p.waitlisted).length ?? 0);
   const finishedPlayerCount = $derived(tournament?.players?.filter(p => p.state === "Finished").length ?? 0);
   const hasRounds = $derived((tournament?.rounds?.length ?? 0) > 0);
+  const allPlayersAtCap = $derived.by(() => {
+    const maxRounds = tournament?.max_rounds ?? 0;
+    if (maxRounds <= 0 || !hasRounds) return false;
+    const active = (tournament?.players ?? []).filter(
+      p => !p.waitlisted && p.state !== "Finished" && p.state !== "Disqualified"
+    );
+    if (active.length === 0) return false;
+    const played = roundsPlayedByPlayer(tournament);
+    return active.every(
+      p => p.state === "Completed" || (!!p.user_uid && (played[p.user_uid] ?? 0) >= maxRounds)
+    );
+  });
   // QR self-check-in is in-person only — online players can't scan a venue code. checkin_code is always set server-side, so gate on !online.
   const qrCheckin = $derived(!tournament?.online && !!tournament?.checkin_code);
   const finalsQual = $derived(finalsQualification(tournament, standings));
@@ -143,8 +155,9 @@
       case "Registration":
         return { label: m.overview_close_registration(), onclick: () => doAction("CloseRegistration") };
       case "Waiting":
-        return finalsReady
-          ? { label: m.overview_start_finals(), onclick: () => doAction("StartFinals") }
+        if (finalsReady) return { label: m.overview_start_finals(), onclick: () => doAction("StartFinals") };
+        return allPlayersAtCap
+          ? null
           : { label: nextRoundLabel, onclick: () => doAction("StartRound"), disabled: checkedInCount < 4 };
       case "Playing":
         if (isFinals) return { label: m.finals_finish(), onclick: () => doAction("FinishFinals"), disabled: !finalsTableFinished };
@@ -235,9 +248,13 @@
         {m.action_bar_registration({ count: String(registeredCount) })}
       {:else if tournament.state === "Waiting"}
         {#if finalsQual.possible}
-          {m.action_bar_waiting_finals_ready({ n: String(tournament.rounds!.length) })}
+          {allPlayersAtCap
+            ? m.action_bar_waiting_finals_only({ n: String(tournament.rounds!.length) })
+            : m.action_bar_waiting_finals_ready({ n: String(tournament.rounds!.length) })}
         {:else if hasRounds}
-          {m.action_bar_waiting_after_round({ n: String(tournament.rounds!.length) })}
+          {allPlayersAtCap
+            ? m.action_bar_waiting_rounds_complete({ n: String(tournament.rounds!.length) })
+            : m.action_bar_waiting_after_round({ n: String(tournament.rounds!.length) })}
         {:else}
           {m.action_bar_waiting_initial({ checked: String(checkedInCount), total: String(registeredCount - finishedPlayerCount) })}
         {/if}
@@ -271,7 +288,9 @@
     {:else if tournament.state === "Waiting"}
       <!-- Whichever of start-round / start-finals the primary didn't take -->
       {#if finalsReady}
-        <Button variant="secondary" size="md" loading={actionLoading} disabled={checkedInCount < 4} onclick={() => doAction("StartRound")}>{nextRoundLabel}</Button>
+        {#if !allPlayersAtCap}
+          <Button variant="secondary" size="md" loading={actionLoading} disabled={checkedInCount < 4} onclick={() => doAction("StartRound")}>{nextRoundLabel}</Button>
+        {/if}
       {:else if finalsQual.possible}
         <Button variant="secondary" size="md" loading={actionLoading} disabled={!finalsReady} onclick={() => doAction("StartFinals")}>{m.overview_start_finals()}</Button>
       {/if}
@@ -281,7 +300,7 @@
       {/if}
       <!-- Online between rounds: surface Reset Check-in (out of More) — online players
            silently drop out far more than IRL, and stale check-ins corrupt seating. -->
-      {#if tournament.online && hasRounds}
+      {#if tournament.online && hasRounds && checkedInCount > 0}
         <Button variant="secondary" size="md" disabled={actionLoading} onclick={() => doAction("ResetCheckIn")}><RotateCcw class="w-4 h-4" aria-hidden="true" />{m.overview_reset_checkin()}</Button>
       {/if}
       <!-- Check All In: visible while registrants remain unchecked (the door-desk
@@ -291,7 +310,7 @@
       {/if}
       <ActionMenu label={m.common_more()} items={[
         { label: m.payment_mark_all_paid(), icon: Banknote, onclick: () => doAction("MarkAllPaid"), disabled: actionLoading },
-        ...(hasRounds && !tournament.online ? [{ label: m.overview_reset_checkin(), icon: RotateCcw, onclick: () => doAction("ResetCheckIn"), disabled: actionLoading }] : []),
+        ...(hasRounds && !tournament.online && checkedInCount > 0 ? [{ label: m.overview_reset_checkin(), icon: RotateCcw, onclick: () => doAction("ResetCheckIn"), disabled: actionLoading }] : []),
         ...(!hasRounds ? [{ label: m.overview_reopen_registration(), icon: Undo2, onclick: () => doAction("ReopenRegistration"), disabled: actionLoading }] : []),
         ...(finalsQual.enough_rounds ? [{ label: m.overview_finish_tournament(), icon: TriangleAlert, onclick: onFinishTournament, disabled: actionLoading }] : []),
       ]} />
@@ -329,7 +348,7 @@
   {/if}
 
   {#if tournament.state === "Waiting"}
-    {#if checkedInCount < 4}
+    {#if checkedInCount < 4 && !allPlayersAtCap}
       <p class="text-sm text-ink-faint">{m.overview_start_round_hint({ count: String(checkedInCount) })}</p>
     {/if}
     {#if prospectiveNoShows.length > 0}
