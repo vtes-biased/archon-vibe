@@ -10,6 +10,10 @@ these are player-facing lines, not developer notes.
 
 <!-- New entries go directly below this line. -->
 
+## Unreleased
+
+- Succubus Club is now a sanctioned online tournament platform alongside JOL and Lackey.
+
 ## v1.8.0 — 2027-01-01
 
 - Online tournaments now carry a platform (JOL, Lackey, or Unsanctioned); unsanctioned tournaments no longer count toward online ratings or the TWDA.
