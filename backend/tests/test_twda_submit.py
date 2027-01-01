@@ -77,6 +77,8 @@ async def _published(
     city: str | None = "Paris",
     city_geoname_id: int | None = 2988507,
     cards: dict[str, int] | None = None,
+    comments: str = "",
+    report: str = "",
 ):
     """Seed a finished event whose winner has a deck, and yield its TWDA text."""
     winner = _user(str(uuid7()), winner_name, winner_vekn)
@@ -129,6 +131,8 @@ async def _published(
         tournament_uid=tournament.uid,
         user_uid=winner.uid,
         name="My Deck",
+        comments=comments,
+        report=report,
         attribution=attribution,
         cards={"200001": 12, "100001": 60} if cards is None else cards,
     )
@@ -368,6 +372,23 @@ def test_winner_change_is_a_new_entry():
     assert not same_archived_entry(
         archived, ours.replace("Julio García Martín", "Ana López")
     )
+
+
+@pytest.mark.asyncio
+async def test_twda_exports_comments_only_never_report(test_db):
+    async with _published(
+        attribution=DeckAttribution(kind=AttributionKind.OWNER),
+        comments="Short **deck** notes for TWDA.",
+        report="## Round 1\nLong tournament report for Archon only.",
+    ) as (_t, twda):
+        assert "Short **deck** notes for TWDA." in twda
+        assert "Long tournament report for Archon only." not in twda
+        assert "## Round 1" not in twda
+        parsed = krcg_parser.deck_from_txt(
+            io.StringIO(twda), krcg_loader.load(), id="12345", twda=True
+        )
+        assert "Short **deck** notes for TWDA." in parsed.comment
+        assert "Archon only" not in parsed.comment
 
 
 @pytest.mark.asyncio

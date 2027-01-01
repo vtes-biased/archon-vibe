@@ -429,6 +429,7 @@ def _make_deck(**overrides) -> dict:
         "round": None,
         "name": "Ventrue Lawfirm",
         "comments": "A classic deck",
+        "report": "## Round 1\nOusted my prey.",
         "cards": {"100001": 4, "100002": 2},
         "attribution": {"kind": "Member", "vekn_id": "1000001", "name": ""},
         "winner": False,
@@ -453,6 +454,7 @@ class TestDeck:
         assert result is not None
         assert result["uid"] == "d-001"
         assert result["name"] == "Ventrue Lawfirm"
+        assert result["report"] == "## Round 1\nOusted my prey."
         assert result["public"] is True
 
     def test_member_hidden_when_public_false(self):
@@ -464,6 +466,7 @@ class TestDeck:
         result = compute_full(ObjectType.DECK, d)
         assert result["uid"] == "d-001"
         assert result["name"] == "Ventrue Lawfirm"
+        assert result["report"] == "## Round 1\nOusted my prey."
         assert result["cards"] == {"100001": 4, "100002": 2}
 
 
@@ -584,6 +587,8 @@ class TestDeckLeagueSanctionPromoApi:
     def test_public_deck_keeps_a_member_credit(self):
         result = compute_api(ObjectType.DECK, _make_deck(public=True))
         assert result["cards"] == {"100001": 4, "100002": 2}
+        assert result["comments"] == "A classic deck"
+        assert result["report"] == "## Round 1\nOusted my prey."
         assert result["attribution"] == {"kind": "Member", "vekn_id": "1000001"}
 
     def test_public_deck_never_publishes_a_free_text_name(self):

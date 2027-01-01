@@ -951,7 +951,7 @@ fn test_player_upsert_deck_before_playing() {
     let event = json::object! {
         type: "UpsertDeck",
         player_uid: "player-1",
-        deck: { name: "Test", author: "", comments: "", cards: {} },
+        deck: { name: "Test", author: "", comments: "Short note", report: "## Round 1\nGreat game.", cards: {} },
         multideck: false,
     };
     let actor = make_player("player-1");
@@ -959,6 +959,11 @@ fn test_player_upsert_deck_before_playing() {
     assert_eq!(deck_ops.len(), 1);
     assert_eq!(deck_ops[0]["op"].as_str(), Some("upsert"));
     assert_eq!(deck_ops[0]["deck"]["public"].as_bool(), Some(false));
+    assert_eq!(deck_ops[0]["deck"]["comments"].as_str(), Some("Short note"));
+    assert_eq!(
+        deck_ops[0]["deck"]["report"].as_str(),
+        Some("## Round 1\nGreat game.")
+    );
 }
 
 #[test]

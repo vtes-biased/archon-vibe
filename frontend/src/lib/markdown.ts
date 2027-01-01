@@ -1,11 +1,11 @@
 import { marked, type Tokens } from "marked";
 import DOMPurify from "dompurify";
 
-export function renderMarkdown(src: string): string {
+export function renderMarkdown(src: string, { breaks = false }: { breaks?: boolean } = {}): string {
   const renderer = new marked.Renderer();
   renderer.link = ({ href, text }: Tokens.Link) =>
     `<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
-  const raw = marked.parse(src, { renderer, async: false }) as string;
+  const raw = marked.parse(src, { renderer, breaks, async: false }) as string;
   return DOMPurify.sanitize(raw, { ADD_ATTR: ["target", "rel"] });
 }
 

@@ -139,8 +139,9 @@ normalisation to `2026-06-21` — leaves the event, its date, place, player coun
 and link unread, the winner falling into the comment. The header test parses our
 export back through krcg rather than matching strings.
 
-**Comments**: the deck's comment sits verbatim under the name and credit, ahead of
-the crypt. What a deckbuilder
+**Comments and tournament report**: the deck's `comments` sit verbatim under the
+name and credit, ahead of the crypt; the separate `report` field is rendered in
+Archon only and never written to the TWDA entry. What a deckbuilder
 leaves behind when a text list is imported into it — the lines it could not parse
 land in its description, which a deck-link import copies into `comments` — is
 stripped **once, at that import**, by `strip_deckbuilder_noise` (engine): the player

@@ -151,6 +151,7 @@ pub mod deck_object {
     pub const NAME: &str = "name";
     pub const PRIVATE: &str = "private";
     pub const PUBLIC: &str = "public";
+    pub const REPORT: &str = "report";
     pub const ROUND: &str = "round";
     pub const UID: &str = "uid";
     pub const USER_UID: &str = "user_uid";

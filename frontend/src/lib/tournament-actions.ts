@@ -301,6 +301,7 @@ export async function applyDeckOps(deckOps: DeckOp[], tournamentUid: string, exi
         round: op.deck.round ?? null,
         name: op.deck.name || '',
         comments: op.deck.comments || '',
+        report: op.deck.report ?? existing?.report ?? '',
         cards: op.deck.cards || {},
         // Mirror the backend: the engine strips the credit off a replacement, so
         // an absent one leaves the stored credit standing rather than clearing it.

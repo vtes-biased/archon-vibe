@@ -529,7 +529,7 @@ spelling still resolves. The frontend renders `printed_name` with separate badge
 than a suffixed name string.
 
 **DeckObject** fields: `tournament_uid`, `user_uid`, `round`, `name`, `comments`,
-`cards` (card_id → count), `attribution`, `private`, `public`, `winner`,
+`report`, `cards` (card_id → count), `attribution`, `private`, `public`, `winner`,
 `finalist`, `views`. The engine sets `public`, `winner` and `finalist`: `public` from `decklists_mode` plus
 tournament state (Winner / Finalists / All), `winner` from whether the owner won,
 and `finalist` from whether the owner made the final (or won) — facts the deck

@@ -422,6 +422,7 @@ export interface DeckObject extends BaseObject {
   round: number | null;
   name: string;
   comments: string;
+  report?: string;
   cards: Record<string, number>;
   attribution: DeckAttribution;
   public: boolean;

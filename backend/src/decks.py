@@ -85,6 +85,9 @@ async def process_deck_ops(
             deck_obj.round = round_val
             deck_obj.name = deck_data.get("name", "")
             deck_obj.comments = deck_data.get("comments", "")
+            # Absent on URL/paste replacement so replacing cards keeps an existing report.
+            if "report" in deck_data:
+                deck_obj.report = deck_data["report"] or ""
             deck_obj.cards = deck_data.get("cards", {})
             # The engine strips the credit off a replacement, so an absent one
             # leaves a stored credit standing rather than clearing it.

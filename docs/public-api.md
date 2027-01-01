@@ -285,6 +285,8 @@ correction in progress or a player's choice rather than a deletion
 finalist's deck unless `Anonymous`, and always withheld on a non-finalist's
 deck, so a consumer keys an unlinked deck on its own uid — and its `attribution`
 is a typed credit whose free-text name never reaches this level: members only.
+Published decks carry both `comments` and `report` as Markdown strings (the
+latter is Archon-only and excluded from TWDA exports).
 
 **The reference is two APIs, split by `x-tagGroups`.** A reader arrives at a
 chooser — read-only data on the API host, or writing to one event on the app host

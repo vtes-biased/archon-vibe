@@ -148,6 +148,31 @@
     !!winnerUid && !!(decksByUser[winnerUid]?.length)
   );
   const isWinner = $derived(myUid === winnerUid);
+  const winnerDeck = $derived.by((): DeckObject | null => {
+    if (!winnerUid) return null;
+    const decks = decksByUser[winnerUid] ?? [];
+    if (isMultideck) {
+      return decks.find(d => d.round === roundCount) ?? decks[decks.length - 1] ?? null;
+    }
+    return decks[0] ?? null;
+  });
+  const winnerDeckHasNotes = $derived(
+    !!winnerDeck && (!!winnerDeck.comments.trim() || !!(winnerDeck.report?.trim()))
+  );
+  let autoEditWinnerDeck = $state(false);
+
+  function openWinnerDeckEditor() {
+    uploadingFor = null;
+    uploadingRound = undefined;
+    autoEditWinnerDeck = true;
+    if (isMultideck && winnerDeck) {
+      expandedRoundIdx = winnerDeck.round ?? PENDING;
+    } else {
+      const next = new Set(expandedDecks);
+      next.add('my');
+      expandedDecks = next;
+    }
+  }
 
   // An organizer holds every deck at full level, so this public section asks the
   // engine's own answer — `public` — rather than re-deriving decklists_mode.
@@ -210,10 +235,17 @@
     {/if}
   {/if}
 
-  {#if !isStoryline && tournament.state === 'Finished' && winnerUid && !winnerHasDeck}
-    {#if isWinner}
+  {#if !isStoryline && tournament.state === 'Finished' && winnerUid && isWinner}
+    {#if !winnerHasDeck}
       <div class="bg-accent-soft/30 border border-accent-strong/50 rounded-lg p-3 text-sm text-link-soft">
         {m.decks_winner_nudge_self()}
+      </div>
+    {:else if winnerDeck && !winnerDeckHasNotes}
+      <div class="bg-accent-soft/30 border border-accent-strong/50 rounded-lg p-3 text-sm text-link-soft flex flex-wrap items-center justify-between gap-2">
+        <span>{m.decks_winner_nudge_report()}</span>
+        <Button variant="secondary" size="sm" onclick={openWinnerDeckEditor}>
+          {m.decks_winner_nudge_report_action()}
+        </Button>
       </div>
     {/if}
   {/if}
@@ -249,6 +281,8 @@
                 multideck
                 format={tournament.format}
                 decklistsMode={tournament.decklists_mode}
+                autoEdit={autoEditWinnerDeck && slot.deck === winnerDeck}
+                oneditstarted={() => autoEditWinnerDeck = false}
                 onreplace={editable ? () => { uploadingFor = myUid; uploadingRound = slot.round ?? undefined; } : undefined}
                 ondelete={editable ? () => { confirmDeleteRound = slot.round; } : undefined}
               />
@@ -286,7 +320,7 @@
               {#if uploadingFor === myUid && singleDeckEditable}
                 <DeckUpload tournamentUid={tournament.uid} onuploaded={onUploaded} />
               {:else}
-                <DeckDisplay deck={myDecks[0]} editable={singleDeckEditable} tournamentUid={tournament.uid} format={tournament.format} decklistsMode={tournament.decklists_mode} onreplace={singleDeckEditable ? () => uploadingFor = myUid : undefined} ondelete={singleDeckEditable ? () => { confirmDeleteRound = null; } : undefined} />
+                <DeckDisplay deck={myDecks[0]} editable={singleDeckEditable} tournamentUid={tournament.uid} format={tournament.format} decklistsMode={tournament.decklists_mode} autoEdit={autoEditWinnerDeck} oneditstarted={() => autoEditWinnerDeck = false} onreplace={singleDeckEditable ? () => uploadingFor = myUid : undefined} ondelete={singleDeckEditable ? () => { confirmDeleteRound = null; } : undefined} />
                 <DeckViews views={myDecks[0].views ?? []} {roundCount} />
                 {#if confirmDeleteRound === null}
                   {@render deleteConfirm(null)}

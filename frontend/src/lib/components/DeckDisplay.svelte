@@ -7,6 +7,7 @@
   import { formatDeckText } from "#lib/social-text.ts";
   import { showToast } from "#lib/stores/toast.svelte.ts";
   import { normalizeSearch } from "#lib/utils.ts";
+  import { renderMarkdown } from "#lib/markdown.ts";
   import { disciplineIcon, typeIcon } from "#lib/vtes-icons.ts";
   import AttributionPicker from "./AttributionPicker.svelte";
   import { getLibraryTypeOrder, validateDeck, type ValidationError } from "#lib/engine.ts";
@@ -25,6 +26,8 @@
     multideck = false,
     format = '',
     decklistsMode = 'Winner',
+    autoEdit = false,
+    oneditstarted,
     onsaved,
     onreplace,
     ondelete,
@@ -36,16 +39,24 @@
     multideck?: boolean;
     format?: string;
     decklistsMode?: DeckListsMode;
+    autoEdit?: boolean;
+    oneditstarted?: () => void;
     onsaved?: () => void;
     onreplace?: () => void;
     ondelete?: () => void;
   } = $props();
+
+  const fieldId = $props.id();
+  const commentsId = `${fieldId}-comments`;
+  const reportId = `${fieldId}-report`;
+  const markdownLink = '<a href="https://www.markdownguide.org/basic-syntax/" target="_blank" rel="noopener noreferrer" class="underline text-ink-muted hover:text-ink-bright">Markdown</a>';
 
   let cards = $state<Map<number, VtesCard>>(new Map());
   let cardImageUrl = $state<string | null>(null);
   let editedCards = $state<Record<string, number>>({});
   let editedName = $state('');
   let editedComments = $state('');
+  let editedReport = $state('');
   let editing = $state(false);
   let editingCredit = $state(false);
   let editedAttribution = $state<DeckAttribution>({ kind: 'Anonymous', vekn_id: '', name: '' });
@@ -88,9 +99,17 @@
     editedCards = { ...deck.cards };
     editedName = deck.name;
     editedComments = deck.comments;
+    editedReport = deck.report ?? '';
     editing = true;
     saveError = null;
   }
+
+  $effect(() => {
+    if (autoEdit) {
+      if (editable && !editing) startEditing();
+      oneditstarted?.();
+    }
+  });
 
   function startEditingCredit() {
     editedAttribution = deck.attribution;
@@ -144,6 +163,8 @@
     editing = false;
     editedCards = {};
     editedName = '';
+    editedComments = '';
+    editedReport = '';
     saveError = null;
   }
 
@@ -173,6 +194,7 @@
       const deckData: Record<string, unknown> = {
         name: editedName,
         comments: editedComments,
+        report: editedReport,
         cards: editedCards,
         round: deck.round,
       };
@@ -186,6 +208,8 @@
       editing = false;
       editedCards = {};
       editedName = '';
+      editedComments = '';
+      editedReport = '';
       onsaved?.();
     } catch (e: any) {
       saveError = toUserMessage(e, m.deck_error_save());
@@ -257,29 +281,59 @@
 </script>
 
 {#if editing}
-  <input
-    type="text"
-    bind:value={editedName}
-    placeholder={m.deck_upload_name_placeholder()}
-    class="w-full px-3 py-2 mb-2 bg-surface-muted border border-line-strong rounded-lg text-ink-bright placeholder-ink-faint text-sm"
-  />
-  <textarea
-    bind:value={editedComments}
-    rows="3"
-    placeholder={m.deck_comments_placeholder()}
-    class="w-full px-3 py-2 mb-2 bg-surface-muted border border-line-strong rounded-lg text-ink-bright placeholder-ink-faint text-sm"
-  ></textarea>
+  <div class="space-y-3 mb-3">
+    <input
+      type="text"
+      bind:value={editedName}
+      placeholder={m.deck_upload_name_placeholder()}
+      class="w-full px-3 py-2 bg-surface-muted border border-line-strong rounded-lg text-ink-bright placeholder-ink-faint text-sm"
+    />
 
-  <div class="mb-3">
-    <CardSearch onselect={addCard} />
-    <p class="text-xs text-ink-faint mt-1">{m.deck_edit_search_hint()}</p>
+    <div>
+      <label for={commentsId} class="block text-xs font-medium text-ink-bright mb-1">
+        {m.deck_comments_label()}
+      </label>
+      <textarea
+        id={commentsId}
+        bind:value={editedComments}
+        rows="4"
+        placeholder={m.deck_comments_placeholder()}
+        class="w-full px-3 py-2 bg-surface-muted border border-line-strong rounded-lg text-ink-bright placeholder-ink-faint text-sm resize-y"
+      ></textarea>
+      <p class="text-xs text-ink-faint mt-1">
+        {m.deck_comments_hint()} {@html m.tfield_markdown_support({ link: markdownLink })}
+      </p>
+    </div>
+
+    <div>
+      <label for={reportId} class="block text-xs font-medium text-ink-bright mb-1">
+        {m.deck_report_label()}
+      </label>
+      <textarea
+        id={reportId}
+        bind:value={editedReport}
+        rows="8"
+        placeholder={m.deck_report_placeholder()}
+        class="w-full px-3 py-2 bg-surface-muted border border-line-strong rounded-lg text-ink-bright placeholder-ink-faint text-sm resize-y"
+      ></textarea>
+      <p class="text-xs text-ink-faint mt-1">
+        {m.deck_report_hint()} {@html m.tfield_markdown_support({ link: markdownLink })}
+      </p>
+    </div>
+
+    <div>
+      <CardSearch onselect={addCard} />
+      <p class="text-xs text-ink-faint mt-1">{m.deck_edit_search_hint()}</p>
+    </div>
   </div>
 {:else}
   {#if deck.name}
     <h4 class="text-sm font-semibold text-ink-strong mb-1">{deck.name}</h4>
   {/if}
-  {#if deck.comments}
-    <p class="text-sm text-ink whitespace-pre-line break-words mb-2">{deck.comments}</p>
+  {#if deck.comments?.trim()}
+    <div class="doc-prose prose prose-sm max-w-none break-words mb-2">
+      {@html renderMarkdown(deck.comments, { breaks: true })}
+    </div>
   {/if}
   {#if editingCredit}
     <AttributionPicker bind:attribution={editedAttribution} />
@@ -424,6 +478,15 @@
         {err.message}
       </p>
     {/each}
+  </div>
+{/if}
+
+{#if !editing && deck.report?.trim()}
+  <div class="mt-4 pt-3 border-t border-line">
+    <h5 class="text-sm font-semibold text-ink-strong mb-2">{m.deck_report_label()}</h5>
+    <div class="doc-prose prose prose-sm max-w-none break-words">
+      {@html renderMarkdown(deck.report, { breaks: true })}
+    </div>
   </div>
 {/if}
 

@@ -84,10 +84,13 @@ seat their own 4–5 pod. Never rated.
 
 **Decks** — the card database in IndexedDB; upload by paste (local, offline),
 deckbuilder URL (VDB / VTESDecks / Amaranth, backend-proxied, online only) or QR;
-Rust parse and validation; a comment shown under the deck's name, filled from the
-deckbuilder's description on link import, editable by the owner and by an
-organizer wherever they may replace the deck, and written to the TWDA entry — a
-link import strips the deckbuilder's noise from it ([vekn](vekn.md#outbound)); a
+Rust parse and validation; Markdown-rendered comments shown under the deck's name
+(filled from the deckbuilder's description on link import, noise stripped per
+[vekn](vekn.md#outbound), and written to the TWDA entry) plus a separate
+Markdown-rendered tournament report shown below the decklist in Archon and
+excluded from TWDA exports — both editable by the owner and by an organizer
+wherever they may replace the deck, with a post-finish nudge for the winner when
+their deck has neither yet; a
 typed designer credit the owner alone moves, whose anonymous setting withholds the
 owner too; a private flag, the owner's or an organizer's, that holds a submitted
 deck out of publication, the winner's excepted; a log of which organizer opened

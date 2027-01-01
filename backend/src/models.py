@@ -843,7 +843,18 @@ class DeckObject(BaseObject, kw_only=True):
         ),
     ] = None
     name: str = ""
-    comments: str = ""
+    comments: Annotated[
+        str,
+        msgspec.Meta(
+            description="Deck notes (Markdown-rendered in Archon; included in TWDA exports)."
+        ),
+    ] = ""
+    report: Annotated[
+        str,
+        msgspec.Meta(
+            description="Tournament report (Markdown-rendered in Archon; excluded from TWDA exports)."
+        ),
+    ] = ""
     cards: Annotated[
         dict[str, int],
         msgspec.Meta(
