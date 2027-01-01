@@ -1,6 +1,6 @@
 <script lang="ts">
   import { toUserMessage } from '#lib/errors.ts';
-  import type { Tournament } from "#lib/types.ts";
+  import type { OnlinePlatform, Tournament } from "#lib/types.ts";
   import { tournamentAction } from "#lib/tournament-actions.ts";
   import TournamentFields, { type TournamentFieldValues } from "#lib/components/TournamentFields.svelte";
   import TableRoomsEditor from "./TableRoomsEditor.svelte";
@@ -30,7 +30,7 @@
   let stashedPhysical = $state<{ country: string; city: string; city_geoname_id: number | null; venue: string; venue_url: string; address: string; map_url: string } | null>(null);
   // A location change the backend would refuse without a city waits for the city pick.
   let pendingLocation = $state<Record<string, any> | null>(null);
-  let stashedOnline = $state<{ venue: string; venue_url: string } | null>(null);
+  let stashedOnline = $state<{ platform: OnlinePlatform | ""; venue: string; venue_url: string } | null>(null);
 
   let fieldValues = $state<TournamentFieldValues>({
     name: tournament.name,
@@ -41,6 +41,7 @@
     max_players: (tournament.max_players ?? 0),
     self_organized_rounds: tournament.self_organized_rounds ?? false,
     online: tournament.online,
+    platform: tournament.platform ?? "",
     country: tournament.country ?? "",
     city: tournament.city ?? "",
     city_geoname_id: tournament.city_geoname_id ?? null,
@@ -77,6 +78,7 @@
         max_players: (t.max_players ?? 0),
         self_organized_rounds: t.self_organized_rounds ?? false,
         online: t.online,
+        platform: t.platform ?? "",
         country: t.country ?? "",
         city: t.city ?? "",
         city_geoname_id: t.city_geoname_id ?? null,
@@ -160,6 +162,14 @@
       handleToggleOnline(value);
       return;
     }
+    if (field === "platform") {
+      if (!value) return;
+      const fields: Record<string, any> = { ...(pendingLocation ?? {}), platform: value };
+      if (value === "Unsanctioned" && tournament.rank) fields.rank = "";
+      pendingLocation = null;
+      saveMultiple(fields);
+      return;
+    }
     if (field === "country") {
       pendingLocation = { ...(pendingLocation ?? {}), country: value || null };
       return;
@@ -199,18 +209,33 @@
         address: tournament.address ?? "",
         map_url: tournament.map_url ?? "",
       };
-      const restored = stashedOnline ?? { venue: OFFICIAL_DISCORD_VENUE, venue_url: OFFICIAL_DISCORD_INVITE };
+      const restored = stashedOnline ?? { platform: "" as OnlinePlatform | "", venue: OFFICIAL_DISCORD_VENUE, venue_url: OFFICIAL_DISCORD_INVITE };
       stashedOnline = null;
-      await saveMultiple({
+      const fields: Record<string, any> = {
         online: true,
+        proxies: false,
         country: null,
         address: "",
         map_url: "",
         venue: restored.venue,
         venue_url: restored.venue_url,
-      });
+      };
+      fieldValues.platform = restored.platform;
+      fieldValues.venue = restored.venue;
+      fieldValues.venue_url = restored.venue_url;
+      fieldValues.proxies = false;
+      if (restored.platform) {
+        if (restored.platform === "Unsanctioned" && tournament.rank) {
+          fields.rank = "";
+          fieldValues.rank = "";
+        }
+        await saveMultiple({ ...fields, platform: restored.platform });
+      } else {
+        pendingLocation = fields;
+      }
     } else {
       stashedOnline = {
+        platform: tournament.platform ?? "",
         venue: tournament.venue ?? "",
         venue_url: tournament.venue_url ?? "",
       };
@@ -218,12 +243,14 @@
       stashedPhysical = null;
       const fields = {
         online: false,
+        platform: null,
         country: restored.country || null,
         venue: restored.venue,
         venue_url: restored.venue_url,
         address: restored.address,
         map_url: restored.map_url,
       };
+      fieldValues.platform = "";
       fieldValues.country = restored.country;
       fieldValues.city = restored.city;
       fieldValues.city_geoname_id = restored.city_geoname_id;

@@ -12,7 +12,7 @@
   import { getUser, getTournament, saveTournament, getTournamentContextSanctions, getDeviceId, getDecksByTournamentGrouped, getLeague } from "#lib/db.ts";
   import type { Tournament, TournamentState, User, Sanction, DeckObject } from "#lib/types.ts";
   import { attestedPlayerCount, finalsQualification, rankingEligibility, validateDeck, isOrganizer as engineIsOrganizer, type TournamentEventType, type ValidationError } from "#lib/engine.ts";
-  import { getStateTone, translateTournamentState, rankBadgeLabel, computeStandings, eventUrl, type PlayerInfoMap } from "#lib/tournament-utils.ts";
+  import { getStateTone, translateTournamentState, rankBadgeLabel, platformLabel, computeStandings, eventUrl, type PlayerInfoMap } from "#lib/tournament-utils.ts";
   import { zonedDate } from "#lib/utils.ts";
   import { isOffline, goOffline, goOnline, forceTakeover, forceUnlock, getLastSyncTime, OfflineLockLostError } from "#lib/stores/offline.svelte.ts";
   import { isBrowserOnline } from "#lib/stores/connectivity.svelte.ts";
@@ -758,7 +758,7 @@ import TournamentModals from "./TournamentModals.svelte";
 
       {#if !showOrganizerView}
         <div class="mb-6">
-          <FoldableSection title={tournament.online ? m.tournaments_online() : tournament.country ? `${getCountryFlag(tournament.country)} ${countries[tournament.country]?.name ?? tournament.country}` : m.tournament_info_location()} level={2} bind:open={detailsOpen}>
+          <FoldableSection title={tournament.online ? (tournament.platform ? `${m.tournaments_online()} · ${platformLabel(tournament.platform)}` : m.tournaments_online()) : tournament.country ? `${getCountryFlag(tournament.country)} ${countries[tournament.country]?.name ?? tournament.country}` : m.tournament_info_location()} level={2} bind:open={detailsOpen}>
             {#snippet header()}
               {#if tournament && tournament.state !== "Finished"}
                 <Badge kind="status" tone={getStateTone(tournament.state)}>{translateTournamentState(tournament.state)}</Badge>
@@ -769,6 +769,9 @@ import TournamentModals from "./TournamentModals.svelte";
             {/snippet}
             <div class="flex flex-wrap items-center gap-2">
               <Badge>{tournament.format}</Badge>
+              {#if tournament.online && tournament.platform}
+                <Badge>{platformLabel(tournament.platform)}</Badge>
+              {/if}
               {#if tournament.rank}
                 <Badge title={tournament.rank}>{rankBadgeLabel(tournament.rank)}</Badge>
               {/if}

@@ -546,6 +546,7 @@ _FROM_OFFLINE_SNAPSHOT = {
     "format",
     "rank",
     "online",
+    "platform",
     "start",
     "finish",
     "timezone",

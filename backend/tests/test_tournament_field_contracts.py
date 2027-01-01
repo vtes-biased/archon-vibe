@@ -25,6 +25,7 @@ SAMPLE_CONFIG = {
     "format": "Limited",
     "rank": "",
     "online": True,
+    "platform": "JOL",
     "start": "2026-03-01T10:00:00",
     "finish": "2026-03-01T20:00:00",
     "timezone": "Europe/Paris",

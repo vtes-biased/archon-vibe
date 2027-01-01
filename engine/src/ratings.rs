@@ -40,6 +40,11 @@ pub fn ranking_eligibility(t: &json::JsonValue) -> &'static str {
     if t[tournament::FORMAT].as_str() == Some("Storyline") {
         return "storyline";
     }
+    if t[tournament::ONLINE].as_bool().unwrap_or(false)
+        && t[tournament::PLATFORM].as_str() == Some("Unsanctioned")
+    {
+        return "unsanctioned_platform";
+    }
     if t[tournament::OPEN_ROUNDS].as_bool().unwrap_or(false)
         || t[tournament::SELF_ORGANIZED_ROUNDS]
             .as_bool()
@@ -169,6 +174,21 @@ mod tests {
         let mut storyline = eligible.clone();
         storyline["format"] = "Storyline".into();
         assert_eq!(ranking_eligibility(&storyline), "storyline");
+
+        let mut unsanctioned = eligible.clone();
+        unsanctioned["online"] = true.into();
+        unsanctioned["platform"] = "Unsanctioned".into();
+        assert_eq!(ranking_eligibility(&unsanctioned), "unsanctioned_platform");
+
+        let mut jol = eligible.clone();
+        jol["online"] = true.into();
+        jol["platform"] = "JOL".into();
+        assert_eq!(ranking_eligibility(&jol), "eligible");
+
+        let mut legacy_online = eligible.clone();
+        legacy_online["online"] = true.into();
+        legacy_online["platform"] = json::JsonValue::Null;
+        assert_eq!(ranking_eligibility(&legacy_online), "eligible");
 
         // House format is never rated, regardless of size/finals.
         let mut open = eligible.clone();

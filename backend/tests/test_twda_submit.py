@@ -25,6 +25,7 @@ from src.models import (
     DeckObject,
     FinalsTable,
     ObjectType,
+    OnlinePlatform,
     Player,
     Score,
     Seat,
@@ -70,6 +71,8 @@ async def _published(
     winner_vekn: str = "1000001",
     seated: int = TWDA_MIN_PLAYERS,
     no_shows: int = 0,
+    online: bool = False,
+    platform: OnlinePlatform | None = None,
     country: str | None = "FR",
     city: str | None = "Paris",
     city_geoname_id: int | None = 2988507,
@@ -94,6 +97,8 @@ async def _published(
         # BASIC on purpose: rank (the Basic/NC/CC championship axis) must not gate
         # TWDA — the old rank!=BASIC check skipped every ordinary tournament.
         rank=TournamentRank.BASIC,
+        online=online,
+        platform=platform,
         state=TournamentState.FINISHED,
         start=datetime(2025, 6, 1, tzinfo=UTC),
         country=country,
@@ -308,6 +313,24 @@ async def test_event_with_no_place_skips_twda(test_db):
         assert stored.twda_status is not None
         assert stored.twda_status.outcome == TwdaOutcome.SKIPPED
         assert stored.twda_status.reason == "no_place"
+
+
+@pytest.mark.asyncio
+async def test_unsanctioned_online_event_skips_twda(test_db):
+    async with _published(
+        attribution=DeckAttribution(kind=AttributionKind.ANONYMOUS),
+        online=True,
+        platform=OnlinePlatform.UNSANCTIONED,
+        country=None,
+        city=None,
+        city_geoname_id=None,
+    ) as (tournament, _twda):
+        await maybe_submit_twda(tournament)
+        stored = await db.get_tournament_by_uid(tournament.uid)
+        assert stored is not None
+        assert stored.twda_status is not None
+        assert stored.twda_status.outcome == TwdaOutcome.SKIPPED
+        assert stored.twda_status.reason == "unranked"
 
 
 def _pair(code: str) -> tuple[str, str]:

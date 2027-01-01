@@ -83,12 +83,14 @@ pub enum EngineError {
     RaffleNoDraws,
     RaffleWrongState,
     NameRequired,
+    PlatformRequired,
     FinishBeforeStart,
     MaxRoundsBelowCompleted { max: usize, completed: usize },
     RankForbidsProxies,
     RankForbidsMultideck,
     MultideckLockedRounds,
     FormatForbidsRank,
+    PlatformForbidsRank,
     FormatForbidsDecks,
     DeckNoCards,
     DeckNotV5Legal { cards: String },
@@ -193,12 +195,14 @@ impl EngineError {
             RaffleNoDraws => "tournament.raffle_no_draws",
             RaffleWrongState => "tournament.raffle_wrong_state",
             NameRequired => "tournament.name_required",
+            PlatformRequired => "tournament.platform_required",
             FinishBeforeStart => "tournament.finish_before_start",
             MaxRoundsBelowCompleted { .. } => "tournament.max_rounds_below_completed",
             RankForbidsProxies => "tournament.rank_forbids_proxies",
             RankForbidsMultideck => "tournament.rank_forbids_multideck",
             MultideckLockedRounds => "tournament.multideck_locked_rounds",
             FormatForbidsRank => "tournament.format_forbids_rank",
+            PlatformForbidsRank => "tournament.platform_forbids_rank",
             FormatForbidsDecks => "tournament.format_forbids_decks",
             DeckNoCards => "deck.no_cards",
             DeckNotV5Legal { .. } => "deck.not_v5_legal",
@@ -398,6 +402,7 @@ impl fmt::Display for EngineError {
                 "Raffle requires tournament in Waiting, Playing, or Finished state"
             ),
             NameRequired => write!(f, "Tournament name cannot be empty"),
+            PlatformRequired => write!(f, "Platform is required for online tournaments"),
             FinishBeforeStart => write!(f, "Finish time cannot be earlier than start time"),
             MaxRoundsBelowCompleted { max, completed } => write!(
                 f,
@@ -418,6 +423,10 @@ impl fmt::Display for EngineError {
             FormatForbidsRank => write!(
                 f,
                 "Only Standard and Limited events can be National or Continental championships"
+            ),
+            PlatformForbidsRank => write!(
+                f,
+                "Unsanctioned online events cannot be National or Continental championships"
             ),
             FormatForbidsDecks => write!(
                 f,

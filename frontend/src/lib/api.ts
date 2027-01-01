@@ -1,4 +1,4 @@
-import type { User, Sanction, SanctionLevel, SanctionCategory, SanctionSubcategory, Tournament, League, Promo, PromoKind, PromoLedgerEntry, PromoLedgerKind, TournamentRank } from '#lib/types.ts';
+import type { User, Sanction, SanctionLevel, SanctionCategory, SanctionSubcategory, Tournament, League, Promo, PromoKind, PromoLedgerEntry, PromoLedgerKind, TournamentRank, OnlinePlatform } from '#lib/types.ts';
 import { saveTournament, saveLeague } from './db';
 import { showToast } from '#lib/stores/toast.svelte.ts';
 import { authorizedFetch, ensureSyncToken, getAuthState } from '#lib/stores/auth.svelte.ts';
@@ -421,6 +421,7 @@ export interface CreateTournamentData {
   format?: string;
   rank?: string;
   online?: boolean;
+  platform?: OnlinePlatform | null;
   start?: string | null;
   finish?: string | null;
   timezone?: string;

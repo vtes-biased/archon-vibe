@@ -72,6 +72,7 @@ from ..models import (
     DeckAttribution,
     DeckObject,
     ObjectType,
+    OnlinePlatform,
     PlayerState,
     Role,
     Sanction,
@@ -516,6 +517,7 @@ class CreateTournamentRequest(msgspec.Struct):
     format: str = "Standard"
     rank: str = ""
     online: bool = False
+    platform: str | None = None
     start: str | None = None
     finish: str | None = None
     timezone: str = "UTC"
@@ -1259,7 +1261,10 @@ async def _after_event(
             updated.country,
             updated.online,
         )
-        if winner_moved or place_moved:
+        platform_eligibility_moved = (
+            tournament.platform == OnlinePlatform.UNSANCTIONED
+        ) != (updated.platform == OnlinePlatform.UNSANCTIONED)
+        if winner_moved or place_moved or platform_eligibility_moved:
             asyncio.create_task(maybe_submit_twda(updated))
         if winner_moved:
             try:

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { ArrowLeft } from "@lucide/svelte";
+  import type { OnlinePlatform } from "#lib/types.ts";
   import type { TournamentFieldValues } from "#lib/components/TournamentFields.svelte";
   import { OFFICIAL_DISCORD_INVITE, OFFICIAL_DISCORD_VENUE } from "#lib/tournament-utils.ts";
   import Button from "#lib/components/Button.svelte";
@@ -7,6 +8,7 @@
 
   export interface WizardAnswers {
     setting: "" | "irl" | "online";
+    platform: "" | OnlinePlatform;
     kind: "" | "local" | "big" | "series" | "sync" | "parallel";
     home: "" | "official" | "own" | "elsewhere";
     doors: "" | "free" | "gate" | "advance";
@@ -27,7 +29,11 @@
 
   let index = $state(0);
 
-  const steps = $derived<string[]>(["setting", "kind", answers.setting === "online" ? "home" : "doors", "rules"]);
+  const steps = $derived<string[]>(
+    answers.setting === "online"
+      ? ["setting", "platform", "kind", "home", "rules"]
+      : ["setting", "kind", "doors", "rules"]
+  );
   const step = $derived(steps[index]);
 
   function next() {
@@ -36,8 +42,9 @@
   }
 
   function chooseSetting(v: "irl" | "online") {
-    answers = { setting: v, kind: "", home: "", doors: "", offlineVenue: false };
+    answers = { setting: v, platform: "", kind: "", home: "", doors: "", offlineVenue: false };
     values.online = v === "online";
+    values.platform = "";
     if (v === "online") {
       values.proxies = false;
       values.country = "";
@@ -47,6 +54,13 @@
       values.venue = "";
       values.venue_url = "";
     }
+    next();
+  }
+
+  function choosePlatform(v: OnlinePlatform) {
+    answers.platform = v;
+    values.platform = v;
+    if (v === "Unsanctioned") values.rank = "";
     next();
   }
 
@@ -71,6 +85,12 @@
   const settingChoices = $derived([
     { value: "irl", label: m.tournament_wiz_setting_irl(), desc: m.tournament_wiz_setting_irl_desc() },
     { value: "online", label: m.tournament_wiz_setting_online(), desc: m.tournament_wiz_setting_online_desc() },
+  ]);
+
+  const platformChoices = $derived([
+    { value: "JOL" as const, label: "JOL", desc: m.tournament_wiz_platform_jol_desc() },
+    { value: "Lackey" as const, label: "Lackey", desc: m.tournament_wiz_platform_lackey_desc() },
+    { value: "Unsanctioned" as const, label: m.platform_unsanctioned(), desc: m.tournament_wiz_platform_unsanctioned_desc() },
   ]);
 
   const kindChoices = $derived(
@@ -149,6 +169,15 @@
       <div class="space-y-3">
         {#each settingChoices as c}
           {@render card(c.label, c.desc, answers.setting === c.value, () => chooseSetting(c.value as "irl" | "online"))}
+        {/each}
+      </div>
+    </div>
+  {:else if step === "platform"}
+    <div class="space-y-4">
+      <h2 class="text-xl font-medium text-ink-strong">{m.tournament_wiz_platform_q()}</h2>
+      <div class="space-y-3">
+        {#each platformChoices as c}
+          {@render card(c.label, c.desc, answers.platform === c.value, () => choosePlatform(c.value))}
         {/each}
       </div>
     </div>

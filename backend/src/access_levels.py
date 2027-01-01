@@ -149,6 +149,7 @@ _TOURNAMENT_PUBLIC_FIELDS = {
     "format",
     "rank",
     "online",
+    "platform",
     "start",
     "finish",
     "timezone",

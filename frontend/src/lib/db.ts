@@ -1,6 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase, type IDBPTransaction, type StoreNames } from 'idb';
 import type { User, Role, Sanction, SanctionLevel, Tournament, DeckObject, League, Promo, VtesCard, OfflinePlayer,
-  CommunityLink, RatingCategory, TournamentFormat, TournamentRank, TournamentState } from '#lib/types.ts';
+  CommunityLink, RatingCategory, TournamentFormat, TournamentRank, TournamentState, OnlinePlatform } from '#lib/types.ts';
 import type { TournamentEvent } from './engine';
 import { expandRolesForFilter } from './roles';
 import { normalizeSearch, searchTokens } from './utils';
@@ -744,6 +744,7 @@ export interface TournamentListItem {
   format: TournamentFormat;
   rank: TournamentRank;
   online: boolean;
+  platform?: OnlinePlatform | null;
   start: string | null;
   finish: string | null;
   timezone: string;
@@ -764,6 +765,7 @@ function projectTournament(t: Tournament): TournamentListItem {
     format: t.format,
     rank: t.rank,
     online: t.online,
+    platform: t.platform,
     start: t.start,
     finish: t.finish,
     timezone: t.timezone,

@@ -85,11 +85,12 @@ pub fn table_label(tournament: &JsonValue, table_idx: usize) -> (Option<String>,
     (None, number)
 }
 
-pub const CONFIG_FIELDS: [&str; 31] = [
+pub const CONFIG_FIELDS: [&str; 32] = [
     tournament_config::NAME,
     tournament_config::FORMAT,
     tournament_config::RANK,
     tournament_config::ONLINE,
+    tournament_config::PLATFORM,
     tournament_config::START,
     tournament_config::FINISH,
     tournament_config::TIMEZONE,
@@ -149,6 +150,17 @@ fn validate_config_fields(config: &JsonValue) -> Result<(), EngineError> {
             tournament_config::DECKLISTS_MODE,
         )?;
     }
+    if config.has_key(tournament_config::PLATFORM) && !config[tournament_config::PLATFORM].is_null()
+    {
+        match config[tournament_config::PLATFORM].as_str() {
+            Some(p) => validate_enum(
+                p,
+                &["JOL", "Lackey", "Unsanctioned"],
+                tournament_config::PLATFORM,
+            )?,
+            None => return Err(EngineError::internal("Invalid platform")),
+        }
+    }
     if config.has_key(tournament_config::NAME) {
         if let Some(n) = config[tournament_config::NAME].as_str() {
             if n.trim().is_empty() {
@@ -194,19 +206,23 @@ fn resolve_live_round(rounds: &JsonValue, round: Option<usize>) -> Result<usize,
     Ok(target)
 }
 
-/// Ranked events forbid proxies/multideck; only Standard/Limited can be ranked. Callers
-/// must pass the MERGED view (config over current tournament).
+/// Ranked events forbid proxies/multideck; only Standard/Limited on a sanctioned
+/// platform can be ranked. Callers must pass the MERGED view.
 fn validate_rank_legality(
     format: &str,
     rank: &str,
     proxies: bool,
     multideck: bool,
+    platform: &str,
 ) -> Result<(), EngineError> {
     if rank.is_empty() {
         return Ok(());
     }
     if !matches!(format, "Standard" | "Limited") {
         return Err(EngineError::FormatForbidsRank);
+    }
+    if platform == "Unsanctioned" {
+        return Err(EngineError::PlatformForbidsRank);
     }
     if proxies {
         return Err(EngineError::RankForbidsProxies);
@@ -241,8 +257,19 @@ pub fn create_tournament(config_json: &str, actor_json: &str) -> Result<String, 
     }
 
     validate_config_fields(&config)?;
+    let format = config[tournament_config::FORMAT]
+        .as_str()
+        .unwrap_or("Standard");
+    let online = config[tournament_config::ONLINE].as_bool().unwrap_or(false);
+    let platform = if online {
+        config[tournament_config::PLATFORM]
+            .as_str()
+            .ok_or(EngineError::PlatformRequired)?
+    } else {
+        ""
+    };
     validate_rank_legality(
-        config[tournament_config::FORMAT].as_str().unwrap_or(""),
+        format,
         config[tournament_config::RANK].as_str().unwrap_or(""),
         config[tournament_config::PROXIES]
             .as_bool()
@@ -250,6 +277,7 @@ pub fn create_tournament(config_json: &str, actor_json: &str) -> Result<String, 
         config[tournament_config::MULTIDECK]
             .as_bool()
             .unwrap_or(false),
+        platform,
     )?;
     validate_finish_after_start(
         config[tournament_config::START].as_str().unwrap_or(""),
@@ -268,9 +296,6 @@ pub fn create_tournament(config_json: &str, actor_json: &str) -> Result<String, 
         .unwrap_or("")
         .to_string();
     let now = config[arg::NOW].as_str().unwrap_or("").to_string();
-    let format = config[tournament_config::FORMAT]
-        .as_str()
-        .unwrap_or("Standard");
 
     let tournament = json::object! {
         tournament::UID => if uid.is_empty() { json::JsonValue::Null } else { uid.into() },
@@ -278,7 +303,12 @@ pub fn create_tournament(config_json: &str, actor_json: &str) -> Result<String, 
         tournament::NAME => name,
         tournament::FORMAT => format,
         tournament::RANK => config[tournament_config::RANK].as_str().unwrap_or(""),
-        tournament::ONLINE => config[tournament_config::ONLINE].as_bool().unwrap_or(false),
+        tournament::ONLINE => online,
+        tournament::PLATFORM => if online {
+            platform.into()
+        } else {
+            json::JsonValue::Null
+        },
         tournament::START => config[tournament_config::START].clone(),
         tournament::FINISH => config[tournament_config::FINISH].clone(),
         tournament::TIMEZONE => config[tournament_config::TIMEZONE].as_str().unwrap_or(""),
@@ -2917,12 +2947,30 @@ fn apply_event(
 
             validate_config_fields(config)?;
 
-            // Only when the edit touches one of the four keys, on the merged view — an
+            let merged_online = if config.has_key(tournament_config::ONLINE) {
+                config[tournament_config::ONLINE].as_bool().unwrap_or(false)
+            } else {
+                tournament[tournament::ONLINE].as_bool().unwrap_or(false)
+            };
+            let merged_platform = if !merged_online {
+                ""
+            } else if config.has_key(tournament_config::PLATFORM) {
+                config[tournament_config::PLATFORM].as_str().unwrap_or("")
+            } else {
+                tournament[tournament::PLATFORM].as_str().unwrap_or("")
+            };
+            if merged_online && merged_platform.is_empty() {
+                return Err(EngineError::PlatformRequired);
+            }
+
+            // Only when the edit touches a legality key, on the merged view — an
             // already-illegal stored combo (legacy import) must not block unrelated edits.
             if config.has_key(tournament_config::RANK)
                 || config.has_key(tournament_config::FORMAT)
                 || config.has_key(tournament_config::PROXIES)
                 || config.has_key(tournament_config::MULTIDECK)
+                || config.has_key(tournament_config::PLATFORM)
+                || config.has_key(tournament_config::ONLINE)
             {
                 let merged_str = |field: &str| -> String {
                     if config.has_key(field) {
@@ -2939,10 +2987,11 @@ fn apply_event(
                     }
                 };
                 validate_rank_legality(
-                    &merged_str("format"),
-                    &merged_str("rank"),
-                    merged_bool("proxies"),
-                    merged_bool("multideck"),
+                    &merged_str(tournament::FORMAT),
+                    &merged_str(tournament::RANK),
+                    merged_bool(tournament::PROXIES),
+                    merged_bool(tournament::MULTIDECK),
+                    merged_platform,
                 )?;
             }
 
@@ -3006,6 +3055,10 @@ fn apply_event(
                 if config.has_key(field) {
                     tournament[field] = config[field].clone();
                 }
+            }
+
+            if !tournament[tournament::ONLINE].as_bool().unwrap_or(false) {
+                tournament[tournament::PLATFORM] = JsonValue::Null;
             }
 
             if tournament[tournament::FORMAT].as_str() == Some("Storyline") {

@@ -47,6 +47,8 @@ def _description(pub: dict) -> str:
         parts.append(date)
     if pub.get("online"):
         parts.append("Online")
+        if platform := pub.get("platform"):
+            parts.append(str(platform))
     elif country := pub.get("country"):
         parts.append(str(country))
     return " · ".join(parts) or SITE_DESCRIPTION

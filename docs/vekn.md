@@ -60,7 +60,8 @@ corrections and a rescored final all reach the archive, the open pull request
 taking the new file and a merged one getting a fresh request when its cards or
 winner moved (below); on a config edit
 of the Finished event that moves its country or online flag, the header's place,
-while its pull request is still open;
+while its pull request is still open, or that toggles `platform` across
+`Unsanctioned`;
 and on go-online for a
 tournament finished offline. In a multideck event the archived deck is the one
 stamped at the finals index; none on record is `no_deck`.
@@ -74,7 +75,8 @@ archive (`external_ids['twda']`, whose event code is the archive's own file key 
 no rounds on record (a rounds-less import, whose header could state no `NR`),
 fewer than 10 players by `attested_player_count` — proxies count, as they do for
 the rating — unranked per the engine's
-`ranking_eligibility` (the same predicate as the ranked badge — the championship
+`ranking_eligibility` (the same predicate as the ranked badge, including
+`Unsanctioned` online platforms — the championship
 rank axis never gates TWDA), no event code yet, no place (neither a country nor
 the online flag, which would publish an empty place line — setting one submits),
 GitHub App unconfigured, or the winner has no deck the engine's `validate_deck`

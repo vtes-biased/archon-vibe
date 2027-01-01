@@ -341,11 +341,14 @@ class TestTournamentPublic:
         offline = compute_public(ObjectType.TOURNAMENT, _make_tournament(online=False))
         online = compute_public(
             ObjectType.TOURNAMENT,
-            _make_tournament(online=True, venue_url="https://discord.gg/private"),
+            _make_tournament(
+                online=True, platform="JOL", venue_url="https://discord.gg/private"
+            ),
         )
         assert offline is not None and online is not None
         assert offline["venue_url"] == "https://example.com"
         assert "venue_url" not in online
+        assert online["platform"] == "JOL"
         assert online["venue"] == "Le Dernier Bar"
 
 
@@ -690,6 +693,7 @@ _TOURNAMENT_MEMBER_VISIBLE = {
     "format",
     "rank",
     "online",
+    "platform",
     "start",
     "finish",
     "timezone",

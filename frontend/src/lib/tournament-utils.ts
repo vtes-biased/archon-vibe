@@ -1,4 +1,4 @@
-import type { RatingCategory, Sanction, Tournament, TournamentState, TournamentRank } from "./types";
+import type { OnlinePlatform, RatingCategory, Sanction, Tournament, TournamentState, TournamentRank } from "./types";
 import type { BadgeTone } from "./components/Badge.svelte";
 import { attestedPlayerCount, buildSanctionsPayload, computeRatingPoints, computeRatingVpGw, displayStandings, rankingEligibility } from "./engine";
 import { formatScore } from "./utils";
@@ -117,6 +117,14 @@ export function computeStandings(tournament: Tournament | null, sanctions: Sanct
 
 /** Deliberately NOT initials: "NC"/"CC" invert across the languages we ship (Campeonato Nacional,
  * Championnat National), and full rank names made the header wrap — one word each is the middle. */
+export function platformLabel(platform: OnlinePlatform): string {
+  switch (platform) {
+    case "JOL": return "JOL";
+    case "Lackey": return "Lackey";
+    case "Unsanctioned": return m.platform_unsanctioned();
+  }
+}
+
 export function rankBadgeLabel(rank: TournamentRank): string {
   if (rank === 'National Championship') return m.promo_rank_national();
   if (rank === 'Continental Championship') return m.promo_rank_continental();
@@ -210,13 +218,14 @@ export function eventUrl(baseUrl: string, t: { uid: string; event_code?: string 
 
 export type RankedStatus =
   | { ranked: true }
-  | { ranked: false; reason: "few_players" | "open_rounds" | "no_results" | "storyline" }
+  | { ranked: false; reason: "few_players" | "open_rounds" | "no_results" | "storyline" | "unsanctioned_platform" }
   | null;
 
 /** VEKN rules 3.1/3.1.6: ranked needs ≥8 players, decided by the engine's
  * ranking_eligibility (same predicate backend ratings.py inclusion-filters on). null = indeterminate. */
 export function rankedStatus(t: Tournament): RankedStatus {
   if (t.format === "Storyline") return { ranked: false, reason: "storyline" };
+  if (t.online && t.platform === "Unsanctioned") return { ranked: false, reason: "unsanctioned_platform" };
   if (t.open_rounds || t.self_organized_rounds) return { ranked: false, reason: "open_rounds" };
   if (t.state === "Finished") {
     // Length, not presence: imported rows often carry empty arrays.
@@ -224,7 +233,7 @@ export function rankedStatus(t: Tournament): RankedStatus {
     const verdict = rankingEligibility(t);
     if (verdict === null) return null;
     if (verdict === "eligible") return { ranked: true };
-    return { ranked: false, reason: verdict as "few_players" | "open_rounds" | "no_results" | "storyline" };
+    return { ranked: false, reason: verdict as "few_players" | "open_rounds" | "no_results" | "storyline" | "unsanctioned_platform" };
   }
   if (t.state === "Waiting" || t.state === "Playing") {
     if (!t.players) return null;

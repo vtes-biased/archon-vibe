@@ -226,6 +226,7 @@ export interface PromoLedgerEntry {
 export type TournamentState = "Planned" | "Registration" | "Waiting" | "Playing" | "Finished";
 export type TournamentFormat = "Standard" | "V5" | "Limited" | "Storyline";
 export type TournamentRank = "" | "National Championship" | "Continental Championship";
+export type OnlinePlatform = "JOL" | "Lackey" | "Unsanctioned";
 export type StandingsMode = "Private" | "Cutoff" | "Top 10" | "Public";
 export type DeckListsMode = "Winner" | "Finalists" | "All";
 
@@ -342,6 +343,7 @@ export interface Tournament extends BaseObject {
   format: TournamentFormat;
   rank: TournamentRank;
   online: boolean;
+  platform?: OnlinePlatform | null;
   start: string | null;
   finish: string | null;
   timezone: string;

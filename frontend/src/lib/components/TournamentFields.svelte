@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import type { TournamentFormat, TournamentRank, StandingsMode, DeckListsMode, League } from "#lib/types.ts";
+  import type { TournamentFormat, TournamentRank, OnlinePlatform, StandingsMode, DeckListsMode, League } from "#lib/types.ts";
   import type { VenueInfo } from "#lib/db.ts";
   import { getSortedCountries, getCountryFlag } from "#lib/geonames.ts";
   import { getAllLeagues } from "#lib/db.ts";
@@ -23,6 +23,7 @@
     max_players: number;
     self_organized_rounds: boolean;
     online: boolean;
+    platform: OnlinePlatform | "";
     country: string;
     city: string;
     city_geoname_id: number | null;
@@ -71,6 +72,7 @@
   const countries = getSortedCountries();
   const timezones = Intl.supportedValuesOf("timeZone");
   const auth = $derived(getAuthState());
+  const rankBlockedByPlatform = $derived(values.online && values.platform === "Unsanctioned");
 
   let allActiveLeagues = $state<League[]>([]);
   $effect(() => {
@@ -199,7 +201,7 @@
       <select
         id={id("rank")}
         value={values.rank}
-        disabled={disabled || disabledFields.has("rank") || values.format === "V5" || values.format === "Storyline"}
+        disabled={disabled || disabledFields.has("rank") || values.format === "V5" || values.format === "Storyline" || rankBlockedByPlatform}
         onchange={(e) => {
           const rank = (e.target as HTMLSelectElement).value;
           // Championships forbid proxies/multideck (engine-enforced): clear the local values only —
@@ -220,6 +222,8 @@
         <p class="text-xs text-ink-faint mt-1">{m.tfield_rank_v5_hint()}</p>
       {:else if values.format === "Storyline"}
         <p class="text-xs text-ink-faint mt-1">{m.tfield_rank_storyline_hint()}</p>
+      {:else if rankBlockedByPlatform}
+        <p class="text-xs text-ink-faint mt-1">{m.tfield_rank_unsanctioned_hint()}</p>
       {/if}
     </div>
   </div>
@@ -345,19 +349,48 @@
       {disabled}
       onchange={(e) => {
         const checked = (e.target as HTMLInputElement).checked;
-        handleInput("online", checked);
         if (checked) {
-          handleInput("proxies", false);
+          values.proxies = false;
+          if (!values.venue) {
+            values.venue = OFFICIAL_DISCORD_VENUE;
+            values.venue_url = OFFICIAL_DISCORD_INVITE;
+          }
+          if (values.platform === "Unsanctioned") values.rank = "";
+        } else {
+          values.platform = "";
         }
-        if (checked && !values.venue) {
-          handleInput("venue", OFFICIAL_DISCORD_VENUE);
-          handleInput("venue_url", OFFICIAL_DISCORD_INVITE);
-        }
+        handleInput("online", checked);
       }}
       class="w-5 h-5 rounded border-line-strong bg-surface-card text-accent focus:ring-accent"
     />
     <span class="text-sm text-ink-bright">{m.tfield_online()}</span>
   </label>
+
+  {#if values.online}
+    <div>
+      <label class="block text-sm text-ink-muted mb-1" for={id("platform")}>{m.tfield_platform()} <span class="text-link text-xs">({m.common_required()})</span></label>
+      <select
+        id={id("platform")}
+        required
+        value={values.platform}
+        {disabled}
+        onchange={(e) => {
+          const platform = (e.target as HTMLSelectElement).value as OnlinePlatform | "";
+          if (platform === "Unsanctioned") values.rank = "";
+          handleInput("platform", platform);
+        }}
+        class="w-full px-3 py-2 min-h-[44px] text-sm bg-surface-card border rounded-lg text-ink-bright {values.platform ? 'border-line-strong' : 'border-accent-strong/50'}"
+      >
+        <option value="">{m.tfield_select_platform()}</option>
+        <option value="JOL">JOL</option>
+        <option value="Lackey">Lackey</option>
+        <option value="Unsanctioned">{m.platform_unsanctioned()}</option>
+      </select>
+      {#if values.platform === "Unsanctioned"}
+        <p class="text-xs text-ink-faint mt-1">{m.tfield_platform_unsanctioned_hint()}</p>
+      {/if}
+    </div>
+  {/if}
 
   {#if !values.online}
     <div>

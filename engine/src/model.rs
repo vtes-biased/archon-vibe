@@ -277,6 +277,7 @@ pub mod tournament {
     pub const ONLINE: &str = "online";
     pub const OPEN_ROUNDS: &str = "open_rounds";
     pub const ORGANIZERS_UIDS: &str = "organizers_uids";
+    pub const PLATFORM: &str = "platform";
     pub const PLAYERS: &str = "players";
     pub const PROMO_STOCK_SOURCE_UID: &str = "promo_stock_source_uid";
     pub const PROMOS_DISTRIBUTED: &str = "promos_distributed";
@@ -321,6 +322,7 @@ pub mod tournament_config {
     pub const NAME: &str = "name";
     pub const ONLINE: &str = "online";
     pub const OPEN_ROUNDS: &str = "open_rounds";
+    pub const PLATFORM: &str = "platform";
     pub const PROXIES: &str = "proxies";
     pub const RANK: &str = "rank";
     pub const REGISTRATION_URL: &str = "registration_url";

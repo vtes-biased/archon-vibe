@@ -12,11 +12,12 @@ server (PyO3) behave identically.
 | Setting | Values | Notes |
 |---|---|---|
 | Format | Standard, V5, Limited, Storyline | V5 refuses a deck holding a card outside its card pool — below; Limited checks only unknown cards, the banned list and the 90-card library maximum (§7.2.1 ties the minimums to the booster count and drops the group rule), so draft events run as Limited; Storyline takes no decklist at all — below |
-| Rank | Standard, National, Continental | National and Continental earn the rating coefficient bonus and are engine-blocked from proxies and multideck, at create and at config edit |
+| Rank | Standard, National, Continental | National and Continental earn the rating coefficient bonus and are engine-blocked from proxies, multideck, non-Standard/Limited formats, and `Unsanctioned` online events, at create and at config edit |
 | Proxies | yes/no | Standard rank only |
 | Multideck | yes/no | Standard rank only; frozen once a round exists, since the flag re-keys every deck read |
 | Decklist required | yes/no | organizer choice |
 | Online | yes/no | the venue URL is the meeting place |
+| `platform` | `JOL`, `Lackey`, `Unsanctioned` | **required when online**, cleared to `null` for in-person events, enforced in the engine on create and `UpdateConfig` across online and offline paths. `Unsanctioned` excludes the event from online ratings, TWDA submission, and championship ranks; pre-backfill legacy online records carry `null` and stay eligible until classified |
 | `city`, `city_geoname_id` | a GeoNames city (>15,000 pop.) of the event's country | **required unless online**: names the community the event belongs to — usually the nearest large city, not the exact location (which goes in `address`) — so organizers and the IC can gauge community size and turnout, which is why only larger cities are offered. The backend refuses a create, or a config edit, that leaves an in-person event without one — so the first edit of an older event asks for it — and names the city itself from the id; online clears it. The TWDA sync fills an empty one and never rewrites it ([vekn](vekn.md#inbound)) |
 | `registration_url` | URL, empty = none | the external page taking the sign-ups; setting it closes Archon's own sign-up — the engine refuses `Register` and self-`Unregister`, below — points the player's Register button at that page, and surfaces the paid-registrations CSV import in the action bar |
 | `max_rounds` | int, 0 = uncapped | per-player round cap |
@@ -34,9 +35,10 @@ server (PyO3) behave identically.
 predicate behind the rating inclusion filter, the ranked/unranked badge and the
 RtP column: at least 8 players who played — no final required, per the Rules
 Director's ruling ([domain](domain/vekn.md#ratings)) — never for open-rounds or
-self-organized events, never for a Storyline event (`storyline`), and never for a
-row with no play data at all (`no_results` — an archival record carries a winner
-but nothing that was played). The winner/finalist rating bonus and the +1
+self-organized events, never for a Storyline event (`storyline`), never for an
+online event on an `Unsanctioned` platform (`unsanctioned_platform`), and never
+for a row with no play data at all (`no_results` — an archival record carries a
+winner but nothing that was played). The winner/finalist rating bonus and the +1
 tournament-win GW remain gated on `final_played` ([hazards](hazards.md)).
 
 **Two counts, two questions.** `players_with_rounds` answers *who played* — seats

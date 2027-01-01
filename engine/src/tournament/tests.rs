@@ -3720,6 +3720,116 @@ fn test_update_config_v5_forbids_championship_rank() {
 }
 
 #[test]
+fn test_online_platform_required_cleared_and_rank_gated() {
+    let actor = json::object! {
+        uid: "org-1",
+        roles: ["IC"],
+        is_organizer: true,
+        can_organize_league_uids: [],
+    }
+    .dump();
+    let org = make_organizer();
+    let patch = |cfg: json::JsonValue| json::object! { type: "UpdateConfig", config: cfg };
+
+    let missing = json::object! { name: "Online Event", online: true }.dump();
+    assert_eq!(
+        create_tournament(&missing, &actor).unwrap_err().code(),
+        "tournament.platform_required"
+    );
+
+    let unsanctioned_nc = json::object! {
+        name: "Bad NC",
+        online: true,
+        platform: "Unsanctioned",
+        rank: "National Championship",
+    }
+    .dump();
+    assert_eq!(
+        create_tournament(&unsanctioned_nc, &actor)
+            .unwrap_err()
+            .code(),
+        "tournament.platform_forbids_rank"
+    );
+
+    let jol_created = json::parse(
+        &create_tournament(
+            &json::object! { name: "JOL Cup", online: true, platform: "JOL" }.dump(),
+            &actor,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(jol_created["platform"].as_str(), Some("JOL"));
+
+    let irl_created = json::parse(
+        &create_tournament(
+            &json::object! { name: "IRL Event", online: false, platform: "Lackey" }.dump(),
+            &actor,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert!(irl_created["platform"].is_null());
+
+    let irl = make_tournament();
+    assert_eq!(
+        run_event(&irl, &patch(json::object! { online: true }), &org)
+            .unwrap_err()
+            .code(),
+        "tournament.platform_required"
+    );
+    assert_eq!(
+        run_event(
+            &jol_created,
+            &patch(json::object! { platform: json::JsonValue::Null }),
+            &org
+        )
+        .unwrap_err()
+        .code(),
+        "tournament.platform_required"
+    );
+
+    let switched_irl = json::parse(
+        &run_event(&jol_created, &patch(json::object! { online: false }), &org).unwrap(),
+    )
+    .unwrap();
+    assert!(switched_irl["platform"].is_null());
+
+    let mut jol_nc = jol_created.clone();
+    jol_nc["rank"] = "National Championship".into();
+    assert_eq!(
+        run_event(
+            &jol_nc,
+            &patch(json::object! { platform: "Unsanctioned" }),
+            &org
+        )
+        .unwrap_err()
+        .code(),
+        "tournament.platform_forbids_rank"
+    );
+    let cleared = json::parse(
+        &run_event(
+            &jol_nc,
+            &patch(json::object! { platform: "Unsanctioned", rank: "" }),
+            &org,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(cleared["platform"].as_str(), Some("Unsanctioned"));
+    assert_eq!(
+        run_event(
+            &cleared,
+            &patch(json::object! { rank: "Continental Championship" }),
+            &org
+        )
+        .unwrap_err()
+        .code(),
+        "tournament.platform_forbids_rank"
+    );
+}
+
+#[test]
 fn test_update_config_finish_before_start() {
     // A finish-only patch must be ordered against the STORED start, and the two sides carry
     // different precisions (form posts minutes, store keeps seconds), so only a real inversion fails.

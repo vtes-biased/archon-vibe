@@ -25,6 +25,7 @@
     max_players: 0,
     self_organized_rounds: false,
     online: false,
+    platform: "",
     country: "",
     city: "",
     city_geoname_id: null,
@@ -47,7 +48,7 @@
     finals_time: 0,
   });
 
-  let answers = $state<WizardAnswers>({ setting: "", kind: "", home: "", doors: "", offlineVenue: false });
+  let answers = $state<WizardAnswers>({ setting: "", platform: "", kind: "", home: "", doors: "", offlineVenue: false });
   let showForm = $state(currentParams().has("form"));
   let answered = $state(false);
 
@@ -63,6 +64,7 @@
   const missingFields = $derived([
     ...(!values.name.trim() ? [m.tfield_name_label()] : []),
     ...(!values.start ? [m.tfield_start()] : []),
+    ...(values.online && !values.platform ? [m.tfield_platform()] : []),
     ...(!values.online && !values.country ? [m.common_country()] : []),
     ...(!values.online && !values.city_geoname_id ? [m.common_city()] : []),
   ]);
@@ -95,6 +97,10 @@
       error = m.err_tournament_finish_before_start();
       return;
     }
+    if (values.online && !values.platform) {
+      error = m.tournament_new_error_platform_required();
+      return;
+    }
     if (!values.online && !values.country) {
       error = m.tournament_new_error_country_required();
       return;
@@ -113,6 +119,7 @@
         format: values.format,
         rank: values.rank,
         online: values.online,
+        platform: values.online ? values.platform || null : null,
         start: values.start || null,
         finish: values.finish || null,
         country: values.country || null,

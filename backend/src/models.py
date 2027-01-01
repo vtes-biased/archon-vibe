@@ -551,6 +551,12 @@ class TournamentRank(StrEnum):
     CC = "Continental Championship"
 
 
+class OnlinePlatform(StrEnum):
+    JOL = "JOL"
+    LACKEY = "Lackey"
+    UNSANCTIONED = "Unsanctioned"
+
+
 class TournamentMinimal(BaseObject, kw_only=True):
     name: str
     format: TournamentFormat = TournamentFormat.Standard
@@ -558,6 +564,14 @@ class TournamentMinimal(BaseObject, kw_only=True):
         TournamentRank.BASIC
     )
     online: bool = False
+    platform: Annotated[
+        OnlinePlatform | None,
+        msgspec.Meta(
+            description="Play platform for an online event (`JOL`, `Lackey`, or "
+            "`Unsanctioned`). Null for in-person events and for legacy online "
+            "records that predate the field."
+        ),
+    ] = None
     start: Annotated[
         datetime | None,
         msgspec.Meta(

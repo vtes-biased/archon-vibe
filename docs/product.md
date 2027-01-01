@@ -171,10 +171,13 @@ browse events without one. A visitor who already has a session goes straight to 
 tournament list. Shape and the decisions behind it: [design](design.md#landing).
 
 **Tournament creation starts from the event, not the fields.** `/tournaments/new`
-asks where it is played, what kind of event it is, where the games happen or what
-happens at the door, and the deck rules — then hands over the ordinary
-configuration form prefilled for that archetype, followed by the steps that need a
-tournament to exist first. The plain form stays one click away. The long-running
+asks where it is played, which platform (`JOL`, `Lackey`, or `Unsanctioned`) when
+online, what kind of event it is, where the games happen or what happens at the
+door, and the deck rules — then hands over the ordinary configuration form
+prefilled for that archetype, followed by the steps that need a tournament to
+exist first. The plain form stays one click away. Online event pages and list
+rows show the platform alongside Online, and `Unsanctioned` events display the
+unranked reason immediately. The long-running
 open-round archetype is an **open series**, never a league: `/leagues` is a
 different object. **There is no payment-tracking flag** — per-player payment
 status is always present, and "paid or free" only steers the guidance, so a stored

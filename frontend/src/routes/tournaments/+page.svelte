@@ -9,7 +9,7 @@
   import { canCreateTournament } from "#lib/engine.ts";
   import { isBrowserOnline } from "#lib/stores/connectivity.svelte.ts";
   import type { TournamentFormat } from "#lib/types.ts";
-  import { getStateTone, translateTournamentState } from "#lib/tournament-utils.ts";
+  import { getStateTone, translateTournamentState, platformLabel } from "#lib/tournament-utils.ts";
   import Badge from "#lib/components/Badge.svelte";
   import InlineNotice from "#lib/components/InlineNotice.svelte";
   import SegmentedToggle from "#lib/components/SegmentedToggle.svelte";
@@ -528,7 +528,7 @@
                     <span>· {tournament.rank}</span>
                   {/if}
                   {#if tournament.online}
-                    <span>· {m.tournaments_online()}</span>
+                    <span>· {tournament.platform ? `${m.tournaments_online()} · ${platformLabel(tournament.platform)}` : m.tournaments_online()}</span>
                   {/if}
                   {#if tournament.league_uid && leagueNames[tournament.league_uid]}
                     <span class="text-info/70">· {leagueNames[tournament.league_uid]}</span>
@@ -555,7 +555,7 @@
                   {#if tournament.country}
                     {getCountryFlag(tournament.country)} {countries[tournament.country]?.name || tournament.country}
                   {:else if tournament.online}
-                    {m.tournaments_online()}
+                    {tournament.platform ? `${m.tournaments_online()} · ${platformLabel(tournament.platform)}` : m.tournaments_online()}
                   {:else}
                     —
                   {/if}
