@@ -42,7 +42,7 @@ no code to lint against: check their sources instead.
   provider.
 - [public-api](public-api.md) — the read-only `/v1` API for third parties: its
   endpoints, its JSON Lines streams, and the lint that keeps it apart from the app.
-- [vekn](vekn.md) — push, pull, TWDA, and the legacy archon sync.
+- [vekn](vekn.md) — TWDA, judge directory sync, legacy archon sync, and the VEKN decommission record.
 - [vekn-decommission](vekn-decommission.md) — the evidence for the work waiting on
   the VEKN syncs to retire, which cannot be reconstructed afterwards.
 - [post-deploy](post-deploy.md) — the actions a production deploy unlocks, each

@@ -20,8 +20,9 @@ There is **no frontend unit-test framework** — Playwright E2E only.
 **Backend** — `mise run test-backend` is canonical: it rebuilds the PyO3 engine
 into the venv only when `engine/src`, `engine/Cargo.toml` or `engine/Cargo.lock`
 are newer than the installed extension, brings the `db` container up if needed,
-runs pytest (forwarding extra arguments like `-k sanctions`), then runs the
-index-drift check ([hazards](hazards.md)), then stops the DB.
+runs pytest (forwarding extra arguments like `-k sanctions`), runs the
+index-drift check ([hazards](hazards.md)) when pytest succeeds, then stops the DB
+if it started it.
 `conftest.py` points at a separate `archon_test` database on `:5433`,
 **auto-creates it** (refusing the dev `archon` database by name), and sets
 `synchronous_commit = off` on the test database only — never touching the dev
@@ -117,11 +118,13 @@ public sync — kept on `users.spec.ts` ("loads users via SSE") and
 `tournament.spec.ts` so that resync path stays covered. Sync helpers wait on the
 `[data-sync-state="synced"]` indicator and on the first rendered row.
 
-Coverage: `users.spec.ts` (app load, SSE streaming, user list, profile page,
-sanction modal); `tournament.spec.ts` (the full nominal arc — create, register 8
+Coverage: `users.spec.ts` (app load, SSE streaming, Community tab and country
+switcher, login page, user list, profile and edit pages, sanction modal);
+`tournament.spec.ts` (the full nominal arc — create, register 8
 players, check in, upload and replace a decklist, score 2 rounds through the UI
-with a seating change and an in-event caution, random toss, finals, winner banner,
-rating points on the rankings page); `leagues.spec.ts` (creation, detail, list).
+with a seating change and an in-event caution, top-5 tie blocker and edit/random
+toss, finals, winner banner, rating points on the rankings page);
+`leagues.spec.ts` (creation, detail, list).
 
 **Everything goes through the real UI — no direct API calls.** The suite drives the
 organizer console throughout, so its mutations are optimistic, and server POSTs are

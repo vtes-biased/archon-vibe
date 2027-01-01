@@ -731,7 +731,7 @@ which `deploy/setup.py` enforces.
 
 **A `ClientTimeout` breach raises `asyncio.TimeoutError`, not an
 `aiohttp.ClientError`**, so `except aiohttp.ClientError` misses timeouts on every
-external-proxy route — feedback, TWDA, web push ([vekn](vekn.md#outage-resilience)).
+external-proxy route — feedback, TWDA, web push.
 
 **`EXPLAIN` the `DECLARE … CURSOR FOR`, not the bare `SELECT`** — a named cursor is
 costed with `cursor_tuple_fraction` and can report a different scan than the one

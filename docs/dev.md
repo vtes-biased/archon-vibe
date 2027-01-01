@@ -7,7 +7,8 @@ tool `mise.toml` names, at the versions `mise.lock` records; `mise run update` m
 both. CI jobs install their tools with `jdx/mise-action` from the same `mise.lock`,
 each only the ones it needs; two builds bring their own toolchain instead, the
 engine wheel (`PyO3/maturin-action`'s stable Rust) and the e2e stack
-(`frontend/Dockerfile.test`'s `rust:slim` and `node:24-slim` images). Python comes from `.python-version`, which deploy reads too, and stays
+(`backend/Dockerfile`'s `rust:slim` + `python:3.14-slim`, and
+`frontend/Dockerfile.test`'s `rust:slim` + `node:24-slim` images). Python comes from `.python-version`, which deploy reads too, and stays
 at the default Python of production's Ubuntu LTS, not the newest release (beta's
 Debian is not the reference);
 deploy installs that version through uv, never the distro's own interpreter. Two places
@@ -169,7 +170,7 @@ each gate also keeps its own `mise run <gate>` task:
   importing in-function fails too. It runs in CI, on the lint job.
 
 In dev only the **database** runs in Docker; backend and frontend run natively. The
-compose file is **not** production-hardened — uvicorn reload, a default password.
+compose file is **not** production-hardened — default password, dev/test layout.
 Its `test` profile backs `mise run test-e2e` ([testing](testing.md)).
 
 ## Deployment
@@ -186,7 +187,7 @@ and **one month**, the privacy policy's promise that server logs are kept only
 briefly, and **no fail2ban** — it holds ~70 MB, and sshd refuses passwords
 anyway. Every uv call runs `--no-cache`,
 so a deploy leaves no build cache behind. PostgreSQL is sized to the pools that actually connect — 20 slots against
-the app's 8 and the public API's 4, leaving the superuser reserve of 3 and
+the app's 8 and the public API's 2, leaving the superuser reserve of 3 and
 headroom for pg_dump and ad-hoc psql — not to a client count the box never sees.
 
 **Production commits with `synchronous_commit=off`**, because the provider's volume
@@ -540,12 +541,18 @@ default is cleared on reboot.
 `WEBAUTHN_ORIGIN`, which must exactly match what the browser sees. Discord OAuth
 needs `DISCORD_CLIENTID`, `DISCORD_SECRET` and `DISCORD_REDIRECT_URI`, plus
 `DISCORD_BOT_TOKEN` from the **same application** for Linked Roles
-([discord](discord.md)). Magic links need the `MAIL_*` SMTP set.
+([discord](discord.md)). GitHub OAuth profile linking needs
+`GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_SECRET` and
+`GITHUB_OAUTH_REDIRECT_URI`. Magic links need the `MAIL_*` SMTP set.
 
 **External syncs** — `JUDGE_SYNC_ENABLED` ([vekn](vekn.md#feature-flags)).
 
 **Community link checks** — `LINK_CHECKS_ENABLED`, on unless `false`
 ([architecture](architecture.md#community-links)).
+
+**In-app feedback** — `FEEDBACK_GITHUB_CLIENT_ID`, `FEEDBACK_GITHUB_PRIVATE_KEY`
+and `FEEDBACK_GITHUB_INSTALLATION_ID` (a dedicated GitHub App with `Issues:write`
+on `vtes-biased/archon-vibe`; any unset returns 503).
 
 **Web Push** — `VAPID_PRIVATE_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT`; generate
 with `mise run vapid-keys`. The private key is a deploy secret. The

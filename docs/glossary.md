@@ -75,7 +75,7 @@ especially for house-format and beta-ish features.
 | seat (position) | Siège (unit) / Placement (concept) | asiento | assento | posto |
 | open seat | Placement libre | asiento libre | assento livre | posto libero |
 | move here | Déplacer ici | mover aquí | mover aqui | sposta qui |
-| seed (ranking) | Tête de série | cabeza de serie⁴ | cabeça de chave | testa di serie |
+| seed (ranking) | Tête de série | cabeza de serie⁴ | cabeça de chave⁴ | testa di serie⁴ |
 | name card (finals ritual) | carte nominative | tarjeta (con su nombre) | cartão (com seu nome) | cartellino (con il nome) |
 | row / gap (finals ritual) | rangée / espace | fila / hueco | fileira / espaço | fila / spazio |
 | lowest qualifier | tête de série la plus basse | cabeza de serie más baja | cabeça de chave mais baixa | testa di serie più bassa |
@@ -93,8 +93,8 @@ especially for house-format and beta-ish features.
 | set (a score, verb) | saisir | establecer | definir | impostare |
 | locked (a score) | verrouillé | bloqueada/os | bloqueada/os | bloccato |
 | sanction | sanction | sanción | sanção | sanzione |
-| caution (milder level) | Avertissement⁷ | advertencia verbal | advertência verbal | avvertimento verbale |
-| warning (stronger level) | Alerte⁷ | advertencia | advertência | avvertimento |
+| caution (milder level) | Avertissement⁷ | Precaución⁷ | Advertência⁷ | Avvertimento⁷ |
+| warning (stronger level) | Alerte⁷ | Advertencia⁷ | Aviso⁷ | Richiamo⁷ |
 | disqualification | disqualification | descalificación | desqualificação | squalifica |
 | league | ligue | liga | liga | campionato |
 | offline mode | mode hors ligne | modo sin conexión | modo offline | modalità offline |
@@ -102,7 +102,7 @@ especially for house-format and beta-ish features.
 | upon reconnection | lors de la reconnexion | al reconectar | quando reconectar | alla riconnessione |
 | deck / decklist | Deck | mazo / lista de mazo⁸ | deck / lista de deck | deck / lista del mazzo⁸ |
 | drop out | Abandonner | retirar(se) | desistir | Abbandona |
-| drop player (organizer) | Retirer le joueur | Retirar jugador | Retirar jogador | Ritira giocatore |
+| drop player (organizer) | Déclarer l'abandon | Retirar jugador | Retirar jogador | Ritira giocatore |
 | remove player | Retirer le joueur | eliminar jugador | remover jogador | rimuovi giocatore |
 | predator / prey | Prédateur / Proie | depredador / presa | predador / presa | predatore / preda |
 | game win | victoire de partie | victoria de partida | vitória de partida | game win¹ |
@@ -127,7 +127,7 @@ especially for house-format and beta-ish features.
 | registration desk | bureau des inscriptions | mostrador de inscripciones | balcão de inscrições | banco iscrizioni |
 | add | ajouter | añadir | adicionar | aggiungere |
 | Constructed / Limited | Construit / Limité¹¹ | Constructed / Limited | Constructed / Limited | Constructed / Limited |
-| rating points | points de rating | puntos de rating | pontos de classificação¹² | punti rating |
+| rating points | points de rating | puntos de rating | pontos de rating / pontos de classificação¹² | punti rating |
 | play record (profile tab) | Historique de jeu | Historial de juego | Histórico de partidas | Storico di gioco |
 | in-person | en présentiel | presencial(es) | presencial(is) | in presenza |
 | best N tournaments | N meilleurs tournois | mejores N torneos | melhores N torneios | migliori N tornei |
@@ -170,14 +170,18 @@ labels; in a sentence "the final" is singular in all four.
 ³ Italian *posti*/*disposizione* for regular rounds, *seduta* for the finals
 seating ritual specifically.
 ⁴ The Spanish UI label `finals_seed` renders a literal "Semilla #{n}" while prose
-uses the correct official *cabeza de serie*. The two disagree in-file. Use *cabeza
-de serie* for new prose; don't silently fix the label.
+uses the correct official *cabeza de serie*, and `pt`/`it` `finals_seed` and
+`tournament_seed` keep literal English "Seed #{n}". Use the localized term for new
+prose; don't silently change the labels.
 ⁵ French check-in is *pointer/pointage/pointé* everywhere — state badge, player
 guide and organizer guide alike — and never reflexive (*se pointer* is slang).
 *Enregistrer* means save/record only. Never "En attente".
 ⁶ Italian *giudice*, never *arbitro*.
-⁷ French sanction levels are counter-intuitive: the *milder* level (Caution) takes
-the more formal-sounding word. Grep `sanction_level_caution` /
+⁷ Sanction level labels are counter-intuitive across locales (e.g. French uses
+*Avertissement* for Caution and *Alerte* for Warning; Portuguese uses *Advertência*
+for Caution and *Aviso* for Warning; Italian uses *Avvertimento* for Caution and
+*Richiamo* for Warning, while guide prose in `es`/`it` uses *advertencia verbal* /
+*avvertimento verbale*). Always grep `sanction_level_caution` /
 `sanction_level_warning` rather than reasoning from the English.
 ⁸ *mazo* (es) and *mazzo* (it) exist, but UI labels keep "deck". The
 `og_deck_management` guide is the exception and uses its own doc-level word.
@@ -189,8 +193,9 @@ registrar/registrare family is kept for account sign-up (es/it), recording, VEKN
 sanctioning and OAuth-app or passkey registration.
 ¹¹ French translates these; es/pt/it keep the English loanwords. Always check the
 locale's own tab labels.
-¹² Portuguese breaks from the others and translates "rating" here. Never "pontos
-de rating" in pt.
+¹² Portuguese is split between *pontos de rating* (dominant in the file) and
+*pontos de classificação* (used in a few legend/hint keys); check immediate sibling
+keys.
 ¹³ "promo" is feminine in all four despite the -o. French's invariable "ces promos"
 hides the risk — always check demonstratives and articles in es/pt/it.
 ¹⁴ Portuguese uses *movimentação*, not *movimento*, which is held by the
@@ -203,14 +208,13 @@ reference-document titles, and "Tournament Winning Deck Archive (TWDA)".
 
 **Traps**
 
-- The tournament rank `<select>` renders **literal English** option values for
-  every locale — they are raw enum values, not message keys. A translated rank term
-  in prose does not imply a translated dropdown.
+- The tournament rank `<select>` localizes the Basic option (`tfield_rank_basic`)
+  but renders `"National Championship"` and `"Continental Championship"` as
+  **literal English** option values in every locale. A translated rank term in
+  prose does not imply a translated dropdown.
 - "disputed" (a disputed table result) must not use the disputer/disputar family:
   that verb already means "to play a round" in these files. Use
   contestée / en disputa / em disputa / contestato.
-- "VP" stays the bare abbreviation everywhere except one outlier that translates it
-  to "PV". Follow the dominant "VP" for new strings.
 - The Waiting state **displays as Check-in**; grep `state_checkin` before naming
   it.
 

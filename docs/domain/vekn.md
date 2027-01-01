@@ -170,12 +170,12 @@ not about our code.)*
 A player's `rtp` on vekn.net can be **higher than ours and still be wrong**. VEKN
 stores `vp` (preliminary) and `vpf` (finals) per player and its rating adds them.
 Legacy archon pushed `vp` already including the finals VP, so every finalist it
-uploaded carries `4 × vpf` too many points upstream. Our push sends prelim `vp`
-with `vpf` separate, and is correct.
+uploaded carries `4 × vpf` too many points upstream. Archon's push sent prelim `vp`
+with `vpf` separate, and was correct.
 
 An inflated upstream value is then frozen there and unfixable through the API,
-because the results upload is write-once. Observed behaviour is that vekn.net
-keeps the `rtp` we push rather than re-deriving it from its own roster — verified
+because the results upload is write-once. Observed behaviour was that vekn.net
+kept the `rtp` pushed to it rather than re-deriving it from its own roster — verified
 on vekn event 13453, where it stored our N=20 figures against a 19-row roster of
 its own — but not universally, so do not rely on it either way.
 

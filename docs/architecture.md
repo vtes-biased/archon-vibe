@@ -7,7 +7,7 @@ business logic on the frontend (WASM) and backend (PyO3). Works online or offlin
 
 - **Frontend** — Svelte 5 (runes) + SvelteKit 3 with `adapter-static` (SPA), Vite,
   TypeScript, Tailwind v4, IndexedDB, PWA service workers. `idb`,
-  `lucide-svelte`, `marked` + `dompurify`, Paraglide for i18n. Kit's configuration
+  `@lucide/svelte`, `marked` + `dompurify`, Paraglide for i18n. Kit's configuration
   is the `sveltekit({...})` call in `vite.config.ts`; there is no `svelte.config.js`.
   `src/lib` is imported as `#lib/<file>.<ext>`, a subpath import declared in
   `package.json`. The service worker lives in `src/service-worker/` as its own
@@ -159,7 +159,7 @@ split across.
 The lifespan runs it right after `init_db`, before the app serves — the only work
 besides the schema load that may hold a restart, so its guards read through
 `batch_read_connection` rather than risk the 30s request guard on a cold cache.
-**Not** from `init_db` itself, which fourteen ops scripts call and which a report-only run
+**Not** from `init_db` itself, which ten ops scripts call and which a report-only run
 must never mutate through. A failure propagates and the process does not serve:
 the rows an entry targets are exactly the ones the running code cannot read, so
 serving half-migrated restores the outage the mechanism removes, unbounded and
@@ -387,12 +387,16 @@ rebuilds both targets; build one directly with `wasm-pack` or `maturin develop`
 | Module | Owns |
 |---|---|
 | `lib.rs` | entry point, WASM and PyO3 bindings |
+| `model.rs` | canonical stored field-name constants checked by `model-drift` |
 | `permissions.rs` | every authorization predicate — see [access](access.md) |
 | `sanctions.rs` | the Judges Guide v2 penalty reference (categories, labels, baselines, escalation ladder); `sanction_reference_json` |
+| `community.rs` | community-link platform table, `link_key`, `detect`, `community_link_reference_json` |
 | `seating/` | simulated annealing + staggered seatings |
 | `tournament/mod.rs` | event processing, state machine, finals, `table_label` |
+| `tournament/scoring.rs` | VP validation (`check_table_vps`), table scoring, oust-order enumeration |
 | `tournament/standings.rs` | standings, rating VP/GW, final placement |
 | `tournament/sanctions.rs` | SA effective-round resolution (distinct from `sanctions.rs`) |
+| `tournament/raffle.rs` | raffle pool eligibility and seeded draws |
 | `deck.rs` | deck parse/validate, TWDA export, `library_type_order_json` |
 | `ratings.rs` | rating points, `ranking_eligibility`, the two player counts |
 | `league.rs` | league standings (RTP/Score/GP) |
@@ -526,7 +530,7 @@ than a suffixed name string.
 
 **DeckObject** fields: `tournament_uid`, `user_uid`, `round`, `name`, `comments`,
 `cards` (card_id → count), `attribution`, `private`, `public`, `winner`,
-`finalist`. The engine sets the last three: `public` from `decklists_mode` plus
+`finalist`, `views`. The engine sets `public`, `winner` and `finalist`: `public` from `decklists_mode` plus
 tournament state (Winner / Finalists / All), `winner` from whether the owner won,
 and `finalist` from whether the owner made the final (or won) — facts the deck
 row cannot otherwise reach, and which the projections need to decide whether
@@ -660,8 +664,8 @@ editor surfaces unreported raffled promos as a dismissible pre-fill hint, and
 warns — never blocks — when a submitted report drives the submitter's own stock
 negative.
 
-Promo images are the one **unauthenticated** blob endpoint, so the service worker
-can cache them cache-first for offline raffle and picker display. The catalog sync
+Promo images are the one blob endpoint the service worker caches cache-first for
+offline raffle and picker display. The catalog sync
 also writes every active promo's image into that cache, because a device may go
 offline having never viewed the promo
 ([sync](sync.md#frontend-storage)).
@@ -692,7 +696,7 @@ unsanctions the event outright — that is not a trade-off left to the organizer
 carries `round_time` (seconds, 0 = no timer) and `finals_time` (0 = use
 `round_time`). Endpoints `POST /{uid}/timer/{start|pause|reset|add-time}` are
 organizer-only, online-only, Playing-state, and save-and-broadcast; extra time
-caps at 600s total.
+caps at 1800s (30 min) total.
 
 **Per-round lifecycle is backend, not engine.** Every round and finals lifecycle
 event resets the timer to a fresh full **paused** state and clears extra time.
@@ -813,18 +817,19 @@ broadcast propagates it to all clients. Versioned URLs are served
 `Cache-Control: public, max-age=31536000, immutable`; an unversioned request gets
 a short TTL. No client-side cache-busting is needed.
 
-| Asset | Table | Path field | Level | Endpoints |
+| Asset | Table | Path field | Path level | Endpoints (all GETs unauthenticated) |
 |---|---|---|---|---|
 | User avatar | `avatars` | `avatar_path` | member | `POST/GET/DELETE /api/users/{uid}/avatar` |
 | Tournament banner | `banners` | `banner_path` | public | `POST/GET/DELETE /api/tournaments/{uid}/banner` |
-| Promo image | `promo_images` | `image_path` | public, **unauthenticated** GET | `POST/GET/DELETE /api/promos/{uid}/image` |
-| Link preview | `link_thumbnails` | a community link's `thumbnail` | public, **unauthenticated** GET | `GET /api/link-thumbnails/{key}` |
+| Promo image | `promo_images` | `image_path` | public | `POST/GET/DELETE /api/promos/{uid}/image` |
+| Link preview | `link_thumbnails` | a community link's `thumbnail` | public | `GET /api/link-thumbnails/{key}` |
 
 URL shape `/api/{users|tournaments|promos}/{uid}/{avatar|banner|image}?v=<epoch-ms>`,
 and `/api/link-thumbnails/{key}?v=<epoch-ms>` for link previews.
 `banner_path` is public so it can serve as the `og:image` for share links.
 
-Avatars are cropped client-side and compressed server-side. Banner upload is
+Avatars are cropped and WebP-compressed client-side; the server validates content
+type and the 1 MB limit. Banner upload is
 organizer-gated, 1 MB, webp/png/jpeg, and blocked while offline so `banner_path`
 cannot diverge from the device snapshot and get overwritten at go-online. Promo
 image upload is IC-gated with the same limits and needs no offline guard, catalog
@@ -919,8 +924,8 @@ Bluesky, Reddit — which therefore cannot be content, refused by the backend an
 not offered by the editor). Social platforms default to `community`. Python
 builds `LINK_DEFAULT_PLACEMENT` and `LINK_MEDIA` from it at import and raises
 if the enum has drifted; the frontend reads it through
-`getCommunityLinkReference()`. Adding a platform is a row there plus a label,
-colour and icon in `CommunityLinkPills.svelte`.
+`getCommunityLinkReference()`. Adding a platform is a row there plus a label and
+colour in `CommunityLinkPills.svelte` and its icon in `CommunityLinkIcon.svelte`.
 
 **Three kinds, one vocabulary**: `community` (a group, club, server or social
 page listed in each of its countries' scenes, or under Worldwide when it lists
@@ -1133,8 +1138,7 @@ render to either destination: the clipboard, or a `.txt` download named by the
 event code. There is no report endpoint; the server has no input the device
 lacks, and a download navigation cannot carry the bearer token anyway. Every
 deck view also copies its own decklist through `formatDeckText`, the deck
-renderer `generateResultsText` uses: TWDA-style text that VDB's import reads.
-Sharing also produces a canvas-rendered PNG, from the finished-tournament views. The
+renderer `generateResultsText` uses: TWDA-style text that VDB's import reads. The
 player-facing copy-results action shares text plus the link only, with no image
 generation of its own — the OG stub below already turns the shared link into the
 picture card.

@@ -1,14 +1,12 @@
 # VEKN decommission — evidence
 
-The evidence for the work tied to retiring the VEKN syncs, kept because it cannot be
-reconstructed afterwards. The asks themselves, their triggers and what each one owes
-are in [`WATCH.md`](../WATCH.md).
+The historical evidence for the work tied to retiring the VEKN syncs, kept because
+it cannot be reconstructed afterwards.
 
 The two stages are the retirement stages in [vekn](vekn.md#decommission), which is
-where what retires and in what order is settled. Stage 1 (tournament calendar sync)
+where what retired and in what order is settled. Stage 1 (tournament calendar sync)
 retired on 2026-11-24 and Stage 2 (member roster sync and push) retired on
-2026-11-27; once deployed, the curation items below are locally actionable without
-upstream re-creating deleted rows or overwriting corrections.
+2026-11-27; all post-retirement curation items below are resolved on production.
 
 ## Stage 1 — post-retirement tournament corpus curation
 
@@ -22,7 +20,7 @@ Resolved on prod **2026-11-28** after Stage 1 retired the tournament sync:
   - Different cities or separate convention sessions with distinct TWDA entries: `Forced March` (`11252` Barberà del Vallès vs `11263` Madrid), `Origins Constructed` (`9188` 11:00 `2019oc1co` vs `9189` 16:00 `2019oc2co`), `V:TES Constructed Tournament` (`8896` 11:00 `2018ot1co` vs `8897` 16:00 `2018ot2co`), `Torneio Draft de Lords of the Night` (`2717` Rio de Janeiro vs `3270` Vitória).
   - Completely disjoint player rosters (`shared = 0` on prod): `Last Stand` (`5543` 7p vs `5700` 20p), `Praxis Seizure: Barcelona` (`1329` 21p vs `34` 35p), `Ropecon ECQ` (`5518` 35p vs `6067` 20p).
 - **Shared `external_ids.vekn` blind spot:** verified **0** live tournaments share a `vekn` id on prod.
-- **Deliberately excluded (unchanged):** 98 `Imported VTES Event` groups (2004–2005) and 70 groups over 4 copies (`PROBE_GROUP_CAP`) — placeholder-shaped distinct legacy events.
+- **Deliberately excluded (unchanged):** 98 `Imported VTES Event` groups (2004–2005) and 70 groups over 4 copies — placeholder-shaped distinct legacy events.
 
 #### The day-boundary detection blind spot
 

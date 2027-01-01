@@ -30,32 +30,34 @@ Archon provides tournament organization, player management, and community admini
 ### Organizational Hierarchy
 - **Inner Circle (IC)**: Permanent administrators with full system access
 - **National Coordinators (NC)**: Appointed by ICs, manage country-level operations
-- **Princes**: Appointed by ICs or NCs, organize tournaments
+- **Princes**: Appointed by ICs or NCs, organize tournaments and leagues
 - **Rulemongers**: Rules experts appointed by ICs
-- **Judges**: Appointed by Rulemongers, enforce tournament rules
-- **Playtest Coordinators (PTC)**: Appointed by ICs, manage card playtesting
-- **Playtesters (PT)**: Designated by PTCs, test new cards and mechanics
+- **Judges & Sheriffs**: Synced from the VTES Exams judge directory
+- **Playtest Coordinators (PTC)**: Appointed by ICs, manage card playtesting and NDAs
+- **Playtesters (PT)**: Designated by PTCs or ICs (requires signed NDA)
 - **Ethics Committee**: Handle player conduct issues, appointed by ICs
+- **Developers (DEV)**: Appointed by ICs, manage third-party OAuth clients
 
 ### Tournament Management
 - Tournament creation by Princes, NCs, or ICs
 - Collaborative organization with any VEKN member
-- Player registration and check-in
-- Preliminary rounds (tables of 4-5 players)
-- Player drop/rejoin between rounds
-- Finals table (top 5 players)
-- Scoring: Game Wins (GW), Victory Points (VP), Tournament Points (TP)
+- Player registration, waitlists, and QR check-in
+- Preliminary rounds (tables of 4-5 players) and finals table (top 5 players)
+- Player drop/rejoin between rounds, seating overrides, shared round timer, raffles, and promo reporting
+- Scoring: Game Wins (GW), Victory Points (VP), Tournament Points (TP), and VEKN ratings
+- Leagues, decklist collection & TWDA auto-PR, community directory, and a read-only `/v1` Public API
 
 ### Sanctions System
 
-**In-Tournament** (issued by organizers/judges):
+**In-Tournament** (issued by tournament organizers, Ethics Committee, or ICs):
 - **Caution**: Informative only, tournament-local
 - **Warning**: Visible across tournaments for 18 months
+- **Standings Adjustment**: −1 VP penalty, visible across tournaments for 18 months
 - **Disqualification**: Excludes from tournament, visible for 18 months
 
 **Out-of-Tournament** (issued by Ethics Committee or ICs):
-- **Suspension**: Up to 18 months
-- **Permanent Ban**: Indefinite exclusion
+- **Probation**: Up to 18 months
+- **Suspension**: Up to 18 months, or permanent when issued with no end date
 
 ## Technical Architecture
 
@@ -77,14 +79,14 @@ Archon is designed to work seamlessly online or offline, crucial for tournament 
 
 See the [docs](docs/index.md) for the full technical and product reference —
 [architecture](docs/architecture.md), [sync](docs/sync.md),
-[tournaments](docs/tournaments.md), and the [VEKN domain](docs/domain/tournament-rules.md)
-the app implements.
+[tournaments](docs/tournaments.md), [public API](docs/public-api.md), and the
+[VEKN domain](docs/domain/tournament-rules.md) the app implements.
 
 ## Development
 
 ### Prerequisites
 
-Install [mise](https://mise.jdx.dev) and a container runtime ([Docker Desktop](https://www.docker.com/) or [OrbStack](https://orbstack.dev/)) for the dev database and deployment. mise installs every other tool the repo's `mise.toml` names: Rust, Node, uv, wasm-pack and Python.
+Install [mise](https://mise.jdx.dev) and a container runtime ([Docker Desktop](https://www.docker.com/) or [OrbStack](https://orbstack.dev/)) for the dev database and isolated E2E tests. mise installs every other tool the repo's `mise.toml` names: Rust, Node, uv, wasm-pack and Python.
 
 ### Setup
 
@@ -115,21 +117,22 @@ mise run dev-stop
 
 ```bash
 mise tasks            # List all commands
-mise run test         # Run all tests (engine + backend + frontend)
+mise run test         # Run all checks and tests (engine + lint-check + backend + frontend)
 mise run lint         # Lint and auto-fix
+mise run dev-api      # Start the read-only Public API on :8001
 mise run dev-reset    # Reset dev database
 ```
 
 ### Deployment
 
-In dev, only the **database** runs in Docker (`localhost:5433`); the backend and frontend run natively (`mise run dev`). Real deployment is wheels + systemd: beta and production with pyinfra under `deploy/` — there is no Docker production path. The compose backend image self-builds the engine (`backend/Dockerfile` runs `maturin build --release`); the `test` profile services back `mise run test-e2e`.
+In dev, only the **database** runs in Docker (`localhost:5433`); the backend and frontend run natively (`mise run dev`). Real deployment is wheels + systemd: beta and production with pyinfra under `deploy/` — there is no Docker production path. The compose backend image self-builds the engine (`backend/Dockerfile` runs `maturin build --profile release-fast`); the `test` profile services back `mise run test-e2e`.
 
 | Service | Host port | |
 |---|---|---|
 | backend | 8000 | Litestar (`DATABASE_URL` → `db:5432`) |
 | db | 5433 → 5432 | PostgreSQL 17, volume `postgres_data` |
 
-This compose file is **not** production-hardened (uvicorn reload, default DB password). If a container port (8000/5433) is already in use, change the mapping in `docker-compose.yml`.
+This compose file is **not** production-hardened (default DB password, single-container dev/test setup). If a container port (8000/5433) is already in use, change the mapping in `docker-compose.yml`.
 
 ## Configuration
 
@@ -165,8 +168,17 @@ Copy `.env.example` to `.env` and configure as needed. **Local dev works without
 | `DISCORD_CLIENTID` | _(empty)_ | From [Discord Developer Portal](https://discord.com/developers/applications) → your app |
 | `DISCORD_SECRET` | _(empty)_ | From Discord Developer Portal → your app → OAuth2 |
 | `DISCORD_REDIRECT_URI` | `http://localhost:8000/auth/discord/callback` | Callback URL. Must match what's registered in Discord Developer Portal. Pattern: `{your-backend-url}/auth/discord/callback` |
+| `DISCORD_BOT_TOKEN` | _(empty)_ | Bot token from the same Discord app, for Linked Roles metadata registration |
 
 Setup: Create an app at [Discord Developer Portal](https://discord.com/developers/applications), add the redirect URI under OAuth2 → Redirects.
+
+### Authentication — GitHub OAuth (Profile Linking)
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `GITHUB_OAUTH_CLIENT_ID` | _(empty)_ | GitHub OAuth App client ID (for linking a GitHub account on member profiles) |
+| `GITHUB_OAUTH_SECRET` | _(empty)_ | GitHub OAuth App client secret |
+| `GITHUB_OAUTH_REDIRECT_URI` | `http://localhost:8000/auth/github/callback` | Callback URL registered in the GitHub OAuth App |
 
 ### Authentication — Email (Magic Links)
 
@@ -179,11 +191,23 @@ Setup: Create an app at [Discord Developer Portal](https://discord.com/developer
 | `MAIL_FROM` | `noreply@archon.local` | Sender address |
 | `MAIL_USE_TLS` | `true` | Enable TLS for SMTP |
 
-### External Syncs
+### External Syncs & Background Jobs
 
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `JUDGE_SYNC_ENABLED` | `false` | Enable daily VTES Exams judge directory sync |
+| `LINK_CHECKS_ENABLED` | `true` | Enable scheduled reachability checks on community links |
+
+### Web Push & In-App Feedback
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `VAPID_PRIVATE_KEY` | _(empty)_ | VAPID private key (generate with `mise run vapid-keys`; leave blank to disable Web Push) |
+| `VAPID_PUBLIC_KEY` | _(empty)_ | VAPID public key served at runtime via `/api/push/vapid-key` |
+| `VAPID_SUBJECT` | _(empty)_ | Contact `mailto:` URI for Web Push |
+| `FEEDBACK_GITHUB_CLIENT_ID` | _(empty)_ | Dedicated GitHub App client ID for in-app feedback issues |
+| `FEEDBACK_GITHUB_PRIVATE_KEY` | _(empty)_ | PEM key (file path or inline contents) |
+| `FEEDBACK_GITHUB_INSTALLATION_ID` | _(empty)_ | Installation ID on `vtes-biased/archon-vibe` |
 
 ### TWDA Auto-PR (Tournament Winning Deck Archive)
 

@@ -23,7 +23,8 @@ omitted from the rows below.
 | Capability | Who, besides IC |
 |---|---|
 | `sponsor_member`, `create_tournament` | NC, Prince — global (a visiting official can sponsor abroad) |
-| `edit_member_profile`, `manage_vekn`, `mark_deceased` | NC — own country |
+| `edit_member_profile` | NC — own country; the member themselves |
+| `manage_vekn`, `mark_deceased` | NC — own country |
 | `list_non_member` | NC, Prince — own country (the user's country; a countryless one, any NC or Prince) |
 | `export_members` | NC, Prince — global |
 | `merge_accounts` | NC — own country (same-country or countryless VEKN-less, roleless duplicate into a same-country member holding no elevated role: `IC`, `NC`, `Ethics`, `Rulemonger`, `PTC`, `DEV`) |

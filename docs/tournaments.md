@@ -255,7 +255,7 @@ is at the door.
 **Entering the tournament at all requires a `vekn_id`.** `Register`, `AddPlayer`
 and the `CheckIn` walk-in path each reject an empty one, so an official sponsors or
 links the account first. Offline play is the exception — it mints `TEMP-` ids that
-go-online resolves or turns into real members ([vekn](vekn.md#push-constraints)).
+go-online resolves or turns into real members ([vekn](vekn.md#member-identity-constraints)).
 
 **A `registration_url` closes self-service registration.** `Register` and
 self-`Unregister` are refused on such an event with
@@ -651,7 +651,7 @@ stamped there.
 **Scoring** — `SetScore` (`{player_uid, vp}` per seat), `Override` (organizer forces
 a table Finished, comment required), `Unoverride`.
 
-**Finals** — `SetToss`, `RandomToss`, `StartFinals`, `FinishFinals`.
+**Finals** — `SetToss`, `RandomToss`, `StartFinals`, `FinishFinals`, `CancelFinals`.
 
 **Decks** — `UpsertDeck`, `DeleteDeck`, `SetDeckAttribution`, `SetDeckPrivate`, `ViewDeck`. All deck mutations
 are engine `deck_ops` side effects; there are no REST deck endpoints.

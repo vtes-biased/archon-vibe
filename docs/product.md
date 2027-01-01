@@ -140,8 +140,8 @@ organizers, and organizers told when their event finished automatically. iOS req
 online events where Discord is the venue; Web Push serves in-person events. A
 dual-audience user may get both for the same event — deliberate, no dedup.
 
-**Social and discovery** — shareable finished-tournament image and text,
-per-tournament and per-league Open Graph crawler stubs, iCal feeds (personal,
+**Social and discovery** — shareable finished-tournament text,
+Open Graph crawler stubs for tournaments, leagues, help pages, and the site root, iCal feeds (personal,
 country, global), agenda matching with the member's own hide and add overrides,
 Upcoming and Past tabs over the list for members (Upcoming holds events dated
 today or later plus in-progress ones started within the last two days, soonest

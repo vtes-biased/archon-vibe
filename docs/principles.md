@@ -204,7 +204,7 @@ per-locale traps: [i18n](i18n.md).
 
 ## Dependencies and data
 
-Minimal dependencies, chosen against the offline constraint — `lucide-svelte`
+Minimal dependencies, chosen against the offline constraint — `@lucide/svelte`
 over `@iconify` because runtime icon fetching breaks offline; `pywebpush` owns the
 RFC 8291/8292 crypto we deliberately don't hand-roll while we own only the
 transport.

@@ -412,7 +412,7 @@ reconnect. Outside the syncs it is stamped when a member is minted — sponsor,
 create, or an organizer's registration issuing the id.
 
 **An official's edit**: IC, or the member's NC, sets the sponsor to any live
-VEKN member or clears it (`PATCH /users/{uid}/sponsor`). Setting keeps
+VEKN member or clears it (`PATCH /api/users/{uid}/sponsor`). Setting keeps
 `coopted_at` — the official corrects who, not when; clearing drops it. An
 account merge takes the survivor's sponsor, falling back to the absorbed
 account's.

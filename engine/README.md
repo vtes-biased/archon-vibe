@@ -6,15 +6,12 @@ Lightweight Rust engine for business logic, compiled to both WebAssembly (fronte
 
 ### For Python (Backend)
 ```bash
-# Install maturin
-uv tool install maturin
+# Build and install editable extension into the repo venv
+uv run maturin develop --manifest-path engine/Cargo.toml
 
-# Build wheel
+# Or build a release wheel
 cd engine
-maturin build --release
-
-# Install in venv
-uv pip install target/wheels/*.whl
+uv run maturin build --release
 ```
 
 ### For WebAssembly (Frontend)
@@ -46,13 +43,14 @@ Both backend and frontend Dockerfiles include Rust toolchain and build the engin
 from archon_engine import PyEngine
 
 engine = PyEngine()
-result = engine.process_event(event_json, objects_json)
 
-# Tournament event processing
-updated_tournament = engine.process_tournament_event(
+# Tournament event processing (returns JSON with updated tournament + deck_ops)
+result = engine.process_tournament_event(
     tournament_json,
     '{"type": "StartRound"}',
     '{"uid": "...", "roles": ["Prince"], "is_organizer": true}',
+    "[]",
+    "[]",
 )
 ```
 
@@ -62,13 +60,14 @@ import init, { WasmEngine } from './lib/engine';
 
 await init();
 const engine = new WasmEngine();
-const result = engine.processEvent(eventJson, objectsJson);
 
-// Tournament event processing
-const updatedTournament = engine.processTournamentEvent(
+// Tournament event processing (returns JSON with updated tournament + deck_ops)
+const result = engine.processTournamentEvent(
   tournamentJson,
   '{"type": "StartRound"}',
-  '{"uid": "...", "roles": ["Prince"], "is_organizer": true}'
+  '{"uid": "...", "roles": ["Prince"], "is_organizer": true}',
+  '[]',
+  '[]'
 );
 ```
 

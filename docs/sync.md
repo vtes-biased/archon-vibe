@@ -769,7 +769,7 @@ Minimal indexes only:
 
 | Store | Indexes |
 |---|---|
-| users | `by-name` |
+| users | `by-name`, `by-vekn` |
 | sanctions | `by-user`, `by-tournament` |
 | tournaments | `by-state`, `by-start`, `by-country`, `by-format`, `by-code`, `by-vekn` |
 | decks | `by-tournament`, `by-user` |
@@ -781,7 +781,8 @@ without a `getAll()` scan of the corpus, which is what the arrival path from a
 shared link would otherwise pay. `decks.by-user` earned its keep when a member
 profile started listing decklists.
 
-Only `sanctions`' two, `decks`' two, `tournaments.by-country`, `by-code` and
+Only `users.by-vekn` (`getUserByVekn`, for resolving `Member` deck credits),
+`sanctions`' two, `decks`' two, `tournaments.by-country`, `by-code` and
 `by-vekn` still have a query behind them — the rest lost theirs to the list
 projections below. They stay because dropping an index needs a `DB_VERSION` bump,
 and this schema's upgrade deletes every store: a full snapshot re-download for
@@ -967,8 +968,9 @@ Not all persistent server state flows through the projection pipeline.
 | Side table | Why it stays off |
 |---|---|
 | `avatars`, `banners` | binary blobs, served directly with a path string on the object |
-| `promo_images` | same, but served unauthenticated and cached cache-first by the service worker for offline raffle display |
+| `promo_images` | same, and cached cache-first by the service worker for offline raffle display |
 | `link_thumbnails` | same, keyed by the link's site; the server sets a content link's `thumbnail` path in a save of its own after the member's, so the image arrives as a second user broadcast |
+| `hidden_links` | moderator-hidden community-link keys persisted across member deletes and rewrites ([architecture](architecture.md#community-links)) |
 | `push_subscriptions` | send credentials — routing them through the pipeline would broadcast per-device push endpoints to every client |
 | `oauth_*` | OAuth state and token management |
 | `promo_ledger` | append-mostly inventory audit trail, officials-only, online-only back office |
