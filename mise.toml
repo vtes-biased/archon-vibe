@@ -3,10 +3,10 @@ lockfile = true
 idiomatic_version_file_enable_tools = ["python"]
 
 [tools]
-rust = { version = "latest", targets = "wasm32-unknown-unknown", components = "rustfmt,clippy" }
+rust = { version = "1.101", targets = "wasm32-unknown-unknown", components = "rustfmt,clippy" }
 node = "24"
-uv = "latest"
-"aqua:wasm-bindgen/wasm-pack" = "latest"
+uv = "0.14"
+"aqua:wasm-bindgen/wasm-pack" = "0.15"
 
 [tasks._engine-pyo3]
 description = "Build the PyO3 engine into the venv when engine sources changed"
