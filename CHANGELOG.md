@@ -10,7 +10,7 @@ these are player-facing lines, not developer notes.
 
 <!-- New entries go directly below this line. -->
 
-## Unreleased
+## v1.8.1 — 2027-01-02
 
 - Succubus Club is now a sanctioned online tournament platform alongside JOL and Lackey.
 
