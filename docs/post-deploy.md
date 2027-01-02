@@ -29,36 +29,3 @@ answers whether a given deploy has made it actionable — the same check
 `/post-deploy` already runs against a feedback issue's fix. An item states what
 gates it and why, what to run, what proves it worked, and what it owes afterwards:
 people to tell, and the docs text that dies with it.
-
-
-## Reclassify the existing Succubus Club events
-
-**Gated on the commit that added this section** (`git log -1 --format=%h
--S'Reclassify the existing Succubus Club events' -- docs/post-deploy.md`),
-which added `Succubus Club` as a sanctioned `OnlinePlatform`. Running earlier
-fails in the deployed engine.
-
-Preview against production (dry run — lists matching `Unsanctioned` online
-events, including **13736** `"Succubus Club"`
-`01a2048f-20c0-710d-a58b-4efa7bf3e1af` and **1DVP9D** `"New Years Blood 2027"`
-`01a2a472-2601-7110-99ef-224b49d0b085`, plus any newer `Unsanctioned` online
-event naming Succubus Club):
-
-    ssh archon.vekn.net "sudo -u archon bash -c 'set -a; . /etc/archon/archon-backend.env; set +a; \
-      /opt/archon/backend/.venv/bin/python /opt/archon/backend/scripts/reclassify_succubus_club.py'"
-
-Verify the same script on beta first (`deploy@57.129.110.107`, user
-`new_archon`, `/etc/new_archon/new-archon-backend.env`,
-`/opt/new_archon/backend/.venv/bin/python`), then apply on production with
-`--apply`:
-
-    ssh archon.vekn.net "sudo -u archon bash -c 'set -a; . /etc/archon/archon-backend.env; set +a; \
-      /opt/archon/backend/.venv/bin/python /opt/archon/backend/scripts/reclassify_succubus_club.py --apply'"
-
-The script updates each matched tournament through the engine's `UpdateConfig`,
-recomputes online ratings and runs `maybe_submit_twda` for finished ones, and
-regenerates snapshots. It worked when a re-run without `--apply` reports zero
-events, `13736` and `1DVP9D` show `Online · Succubus Club`, `13736` carries
-online ratings and its TWDA status moved off `unranked`. **Owes afterwards**:
-delete `backend/scripts/reclassify_succubus_club.py`, its test in
-`backend/tests/test_ratings.py`, and this section in the same commit.

@@ -6,7 +6,6 @@ from datetime import UTC, datetime
 import msgspec
 import pytest
 from archon_engine import PyEngine
-from scripts.reclassify_succubus_club import reclassify
 from src import db
 from src.models import (
     CategoryRating,
@@ -16,7 +15,6 @@ from src.models import (
     Sanction,
     Tournament,
     TournamentRatingEntry,
-    TournamentState,
     TwdaOutcome,
     User,
 )
@@ -620,74 +618,6 @@ async def test_reclassifying_unsanctioned_to_succubus_club_rates_and_triggers_tw
     assert rated.constructed_online.total > 0
     assert [e.tournament_uid for e in rated.constructed_online.tournaments] == [
         event.uid
-    ]
-
-
-@pytest.mark.asyncio
-async def test_reclassify_succubus_club_script(test_db):
-    now = datetime.now(UTC)
-    uids = [f"sc-script-p{i}" for i in range(10)]
-    for i, uid in enumerate(uids):
-        await db.save_user(
-            User(uid=uid, modified=now, name=f"Player {i}", vekn_id=f"92000{i:02d}")
-        )
-
-    seats = [{"player_uid": u, "result": {"vp": 0.5, "gw": 0, "tp": 36}} for u in uids]
-    finished_sc = _make_tournament(
-        uid="01a2048f-20c0-710d-a58b-4efa7bf3e1af",
-        name="Succubus Club",
-        online=True,
-        platform=OnlinePlatform.UNSANCTIONED,
-        event_code="13736",
-        start=now.replace(tzinfo=None).isoformat(),
-        finish=now.replace(tzinfo=None).isoformat(),
-        winner=uids[0],
-        players=[{"user_uid": u, "state": "Finished"} for u in uids],
-        rounds=[
-            [
-                {"seating": seats[:5], "state": "Finished"},
-                {"seating": seats[5:], "state": "Finished"},
-            ]
-        ],
-        standings=[{"user_uid": u, "gw": 0.0, "vp": 0.5, "tp": 36} for u in uids],
-    )
-    upcoming_sc = _make_tournament(
-        uid="t-upcoming-sc",
-        name="New Event",
-        description="Games will be played on SUCCUBUS CLUB and Discord.",
-        state=TournamentState.REGISTRATION,
-        online=True,
-        platform=OnlinePlatform.UNSANCTIONED,
-        event_code="SC001",
-    )
-    tts_event = _make_tournament(
-        uid="t-tts",
-        name="TTS Event",
-        online=True,
-        platform=OnlinePlatform.UNSANCTIONED,
-        event_code="TTS01",
-    )
-    for t in (finished_sc, upcoming_sc, tts_event):
-        await db.save_object_from_model(ObjectType.TOURNAMENT, t)
-
-    assert await reclassify(apply=False) == []
-    changed = await reclassify(apply=True)
-    assert set(changed) == {finished_sc.uid, upcoming_sc.uid}
-    assert await reclassify(apply=True) == []
-
-    reloaded_fin = await db.get_tournament_by_uid(finished_sc.uid)
-    reloaded_up = await db.get_tournament_by_uid(upcoming_sc.uid)
-    reloaded_tts = await db.get_tournament_by_uid(tts_event.uid)
-    assert reloaded_fin and reloaded_fin.platform == OnlinePlatform.SUCCUBUS_CLUB
-    assert reloaded_fin.twda_status is not None
-    assert reloaded_fin.twda_status.reason == "not_configured"
-    assert reloaded_up and reloaded_up.platform == OnlinePlatform.SUCCUBUS_CLUB
-    assert reloaded_tts and reloaded_tts.platform == OnlinePlatform.UNSANCTIONED
-
-    rated = await db.get_user_by_uid(uids[0])
-    assert rated is not None and rated.constructed_online is not None
-    assert [e.tournament_uid for e in rated.constructed_online.tournaments] == [
-        finished_sc.uid
     ]
 
 
